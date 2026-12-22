@@ -1,0 +1,279 @@
+# IOTA Analyzer — Verified Centralized Exchange (CEX) Custody & Unattributed Cluster Registry
+#
+# Transparent, audit-backed registry of liquid CEX custody wallets AND cryptographically-linked
+# unattributed exchange-like clusters on IOTA Mainnet.
+#
+# Strict Accounting Rules:
+#   1. Named Verified Exchanges (`exchanges`) ONLY include explicitly verified, publicly evidenced
+#      liquid hot/cold wallets (or clearly marked `partial_legacy_only` official disclosures).
+#   2. Unattributed On-Chain Clusters (`unattributed_clusters`) represent cryptographically-linked
+#      hot<->cold exchange-like infrastructures discovered via on-chain flow clustering. They MUST
+#      remain strictly separated from named exchanges — ZERO exchange-name guessing!
+#   3. Validator staking pool addresses (e.g., Binance validator 0x6dc06b...) MUST be excluded from
+#      liquid CEX custody balances because they commingle delegated staking funds. Off-chain /
+#      wrapped balances (e.g., Binance BEP-20 IOTA on BSC) are likewise excluded from native L1.
+#   4. Inflow / outflow / netflow analytics exclude internal same-exchange / same-cluster hot<->cold
+#      transfers and tag Move gas-sponsored sweep batches separately from user deposits.
+#   5. Every UI view and JSON snapshot MUST disclose both Named Verified CEX coverage and
+#      Unattributed Cluster coverage (tracked IOTA / circulating IOTA) and explicitly list pending venues.
+
+schema_version: "1.2.1"
+network: "iota-mainnet"
+verified_at_utc: "2026-12-22T19:30:00Z"
+
+accounting_rules:
+  unit: "IOTA"
+  exclude_internal_hot_cold_transfers: true
+  exclude_validator_staking_pools: true
+  apply_gas_sponsor_sweep_heuristic: true
+  disclose_tracked_coverage_ratio: true
+  separate_unattributed_clusters: true
+  zero_exchange_name_guessing: true
+
+exchanges:
+  - id: "kucoin"
+    name: "KuCoin"
+    status: "verified_live"
+    source_type: "defillama_proof_of_reserves_adapter"
+    source_url: "https://github.com/DefiLlama/DefiLlama-Adapters/blob/main/projects/kucoin/index.js#L745-L751"
+    wallets:
+      - label: "KuCoin #1"
+        address: "0xf1b15744168d00661fe0ca19095b5b79405a6dcf2414896fdb5f11d7d1327e61"
+        role: "custody_cold_or_hot"
+        verified_live: true
+      - label: "KuCoin #2"
+        address: "0x96af1639b31210ff22641fb2e19085a4fae0a5c6d8a282b9452208427cd04f9f"
+        role: "custody_cold_or_hot"
+        verified_live: true
+      - label: "KuCoin #3"
+        address: "0xc2e0c96a5d1139af04516650328b4b087522c1f6c2d51f665a45967d4c2caee1"
+        role: "custody_cold_or_hot"
+        verified_live: true
+      - label: "KuCoin #4 (Cold — Verified On-Chain Change Proof)"
+        address: "0xe333663e52ee372055b2b2ecf895636b998fb2e3a5fc768c8c2ff2a7299c945a"
+        role: "cold_wallet"
+        verified_live: true
+    excluded_addresses: []
+    notes: "Three mainnet custody addresses published in DefiLlama's KuCoin CEX adapter PLUS KuCoin #4 (0xe333663e..., 20.00M IOTA) cryptographically verified via 6-of-6 closed-loop TX ledger exclusively with KuCoin #2/#3 including the Dec 15 atomic sweep (Enc7wGB3ie7gxomYtKhLLyFJnFA7unBmCTE2JnBu35Mj) routing 20,000,000 IOTA to KuCoin #4 and 253,312.15 IOTA change directly back to KuCoin #3 (pending DefiLlama PoR adapter sync)."
+
+  - id: "gate-io"
+    name: "Gate.io"
+    status: "verified_live"
+    source_type: "defillama_proof_of_reserves_adapter"
+    source_url: "https://github.com/DefiLlama/DefiLlama-Adapters/blob/main/projects/gate-io/index.js#L816-L820"
+    wallets:
+      - label: "Gate.io #1"
+        address: "0x62f36b79d7ea8ae189491854edd9318b29c75346792177b230a95f333ffa53ad"
+        role: "custody_cold_or_hot"
+        verified_live: true
+    excluded_addresses: []
+    notes: "Mainnet custody address published in DefiLlama's Gate.io CEX adapter and verified live via iotax_getBalance."
+
+  - id: "bitfinex"
+    name: "Bitfinex"
+    status: "partial_legacy_only"
+    source_type: "official_exchange_wallet_disclosure"
+    source_url: "https://github.com/bitfinexcom/pub/blob/main/wallets.txt"
+    wallets:
+      - label: "Bitfinex Legacy Cold #1"
+        address: "0x7fe6e7f848047a222e257a2556c28f898b785748bfd311bbecd0f5aac0d66e7f"
+        role: "cold_wallet"
+        verified_live: true
+    excluded_addresses: []
+    notes: "Legacy Stardust cold address rotated prior to May 2025 Genesis — partial residual only (58,609.14 IOTA untouched since Genesis), does not represent active Bitfinex Rebased hot/cold custody."
+
+  - id: "binance"
+    name: "Binance"
+    status: "seed_pending"
+    source_type: "pending_seed_verification"
+    source_url: null
+    wallets: []
+    excluded_addresses:
+      - address: "0x6dc06b49261ceac6420a7132dcc13fb95e33d9e163fb6132187b740886b16691"
+        reason: "Active IOTA Rebased validator address ('binance', ~131.5M IOTA staking pool). Excluded from liquid CEX custody to avoid conflating delegated validator stake with exchange orderbook liquidity."
+    notes: "Binance Proof-of-Reserves adapter does not yet publish native IOTA Rebased Move liquid hot/cold addresses. Note: CoinMarketCap's reported ~82.2M IOTA balance for Binance reflects BEP-20 wrapped IOTA on BNB Smart Chain (BSC), not native IOTA L1 custody. Validator staking pool 0x6dc06b... is strictly excluded."
+
+  - id: "okx"
+    name: "OKX"
+    status: "seed_pending"
+    source_type: "pending_seed_verification"
+    source_url: null
+    wallets: []
+    excluded_addresses: []
+    notes: "Active spot and perpetuals venue (IOTA-USDT, IOTA-USDT-SWAP). On-chain Move custody addresses await verified deposit/withdrawal seed attribution."
+
+  - id: "upbit"
+    name: "Upbit"
+    status: "seed_pending"
+    source_type: "pending_seed_verification"
+    source_url: null
+    wallets: []
+    excluded_addresses: []
+    notes: "Major KRW spot liquidity venue. On-chain Move hot/cold addresses await verified seed attribution."
+
+  - id: "mexc"
+    name: "MEXC"
+    status: "seed_pending"
+    source_type: "pending_seed_verification"
+    source_url: null
+    wallets: []
+    excluded_addresses: []
+    notes: "On-chain Move custody addresses await verified deposit/withdrawal seed attribution."
+
+  - id: "bybit"
+    name: "Bybit"
+    status: "seed_pending"
+    source_type: "pending_seed_verification"
+    source_url: null
+    wallets: []
+    excluded_addresses: []
+    notes: "Lists IOTAUSDT linear perpetuals (no spot IOTAUSDT pair currently listed). Custody wallets pending if/when spot withdrawals are enabled."
+
+  - id: "bitvavo"
+    name: "Bitvavo"
+    status: "seed_pending"
+    source_type: "pending_seed_verification"
+    source_url: null
+    wallets: []
+    excluded_addresses: []
+    notes: "Major EUR spot venue. On-chain Move custody addresses await verified deposit/withdrawal seed attribution."
+
+  - id: "bithumb"
+    name: "Bithumb"
+    status: "seed_pending"
+    source_type: "pending_seed_verification"
+    source_url: null
+    wallets: []
+    excluded_addresses: []
+    notes: "Major KRW spot venue. On-chain Move custody addresses await verified deposit/withdrawal seed attribution."
+
+# ----------------------------------------------------------------------------
+# Unattributed On-Chain Exchange Clusters (U1–U5)
+# ----------------------------------------------------------------------------
+# Cryptographically-linked hot<->cold exchange-like wallet infrastructures
+# identified strictly from live IOTA Mainnet graph topology and balance flows.
+# ZERO exchange names are guessed or attached without verified public disclosure
+# or deposit/withdrawal seed attribution.
+
+unattributed_clusters:
+  - id: "cluster_u1"
+    name: "Cluster U1 — Mega-Retail Hub & Cold Stack"
+    status: "unattributed_cluster"
+    primary_hot_wallet: "0xecca037e897e576159396b5197bc7e620d39c8f16fd7b4d2d299558eba6c6a8d"
+    fingerprint: "1,408 unique withdrawal recipients / 30d; 5 cryptographically linked hot+cold vaults (~554M IOTA)"
+    wallets:
+      - label: "Cluster U1 Hot Wallet"
+        address: "0xecca037e897e576159396b5197bc7e620d39c8f16fd7b4d2d299558eba6c6a8d"
+        role: "hot_wallet"
+        verified_live: true
+      - label: "Cluster U1 Cold Wallet"
+        address: "0xd39c0e05ea7f1be84f9cf987b2f903de6074723d65fdee1d65b48f637d16eeb4"
+        role: "cold_wallet"
+        verified_live: true
+      - label: "Cluster U1 Rotated Hot Wallet"
+        address: "0x5b8bc6d08c969775fea5bb15a712cbfad696cda1c6fb1354f4262f356dc40d7a"
+        role: "rotated_hot_wallet"
+        verified_live: true
+      - label: "Cluster U1 Cold Staging"
+        address: "0x51c55f985d6d42947778c854a650d376735c220465b4b6abe9d638b0ccc9e8eb"
+        role: "cold_staging"
+        verified_live: true
+      - label: "Cluster U1 Replenishment Vault"
+        address: "0x8faecad6b6ee729b1a6759bde4a15dd0361f28af73da5f384d31061920ca3a16"
+        role: "replenishment_vault"
+        verified_live: true
+    excluded_addresses:
+      - address: "0x2c906c6d64cd675290d61e8b83e34db35f251a43c90da9d8e4add63a916b9be2"
+        reason: "Proven IOTA Foundation Operations / Ecosystem Treasury (~25.10M IOTA; excised 2026-12-22 and moved to registry/genesis_whales.yaml under foundation_ops). Funded official IF validator registration (validator.r.mainnet.iota.cafe), IF framework deployer 0x56afb2ed..., Vesting Vault #2 gas top-ups, IF onboarding sponsor 0x855ded9c..., Salus v2 sponsor 0x2cbd3628..., GiveRep pools, and Dec 16 gate contract; 0 external CEX sweep sponsorships and one-way withdrawals from both Cluster U1 and Cluster U4."
+
+  - id: "cluster_u2"
+    name: "Cluster U2 — Mega Cold Vault & 5-Wallet Hot Pool"
+    status: "unattributed_cluster"
+    primary_hot_wallet: "0x0cebb36b77c62ecf7715d7f0a6517f87bd559e78623cfb250574c60959cd4911"
+    fingerprint: "Largest liquid cold vault on IOTA (490M) feeding 5 load-balanced hot wallets (~510M IOTA)"
+    wallets:
+      - label: "Cluster U2 Cold Wallet"
+        address: "0xeb8bc8b275fbc66500255f06de458ec5b6623b4171b17d8a26a47604860b3885"
+        role: "cold_wallet"
+        verified_live: true
+      - label: "Cluster U2 Hot Pool #1"
+        address: "0x0cebb36b77c62ecf7715d7f0a6517f87bd559e78623cfb250574c60959cd4911"
+        role: "hot_wallet"
+        verified_live: true
+      - label: "Cluster U2 Hot Pool #2"
+        address: "0xc79c201db6e9edbbfb1380b93c3137c88e7367c9244f6ace279d9ed90fba622c"
+        role: "hot_wallet"
+        verified_live: true
+      - label: "Cluster U2 Hot Pool #3"
+        address: "0x20e7c998e9c1fa3b362a4af86e0aad117dcc22556161e052ad99ee806ded4af7"
+        role: "hot_wallet"
+        verified_live: true
+      - label: "Cluster U2 Hot Pool #4"
+        address: "0xf37626cd0dfde2c7e949e5d03e72b117614ba966049ae6b2d8af5e1a1af20242"
+        role: "hot_wallet"
+        verified_live: true
+      - label: "Cluster U2 Hot Pool #5"
+        address: "0xd015716224b908a660ec5f250b6daa591704d0c08d24d4fcecf9bdbc8ee6f93b"
+        role: "hot_wallet"
+        verified_live: true
+
+  - id: "cluster_u3"
+    name: "Cluster U3 — Cold/Warm Vault & Sweep Hub"
+    status: "unattributed_cluster"
+    primary_hot_wallet: "0x687bc09c267bc3eedd1abf3ed59850a3cc06e99ed6e4db02d9d0be40beadb423"
+    fingerprint: "183.5M cold + 34.7M warm + active 146-sender sweep hub (~226M IOTA)"
+    wallets:
+      - label: "Cluster U3 Cold Wallet"
+        address: "0x3fd7ec7f5e4d05dd25cfc2e8afcceeea86985546e887dfe772cdf610f8e28dfb"
+        role: "cold_wallet"
+        verified_live: true
+      - label: "Cluster U3 Warm Wallet"
+        address: "0x417c590b1b55419a1cf4b5f3b797b9e5b8f7d352e8440d489737ac96ebfb4eef"
+        role: "warm_wallet"
+        verified_live: true
+      - label: "Cluster U3 Hot Wallet"
+        address: "0x687bc09c267bc3eedd1abf3ed59850a3cc06e99ed6e4db02d9d0be40beadb423"
+        role: "hot_wallet"
+        verified_live: true
+
+  - id: "cluster_u4"
+    name: "Cluster U4 — 4-Wallet High-Velocity Settlement Engine"
+    status: "unattributed_cluster"
+    primary_hot_wallet: "0x2ab07ce8498aa3c556fc1dbcbbba8ce40bcec7296e2aafbe5832592db046e9bd"
+    fingerprint: "4-wallet settlement loop with >1.1B IOTA 30d turnover (~30.5M IOTA)"
+    wallets:
+      - label: "Cluster U4 Hot Wallet"
+        address: "0x2ab07ce8498aa3c556fc1dbcbbba8ce40bcec7296e2aafbe5832592db046e9bd"
+        role: "hot_wallet"
+        verified_live: true
+      - label: "Cluster U4 Liquidity Vault #1"
+        address: "0x723f679f0196953d5f9b3e0573c0b0aa2ecde661cd8fd02166f1c3218e6b8a62"
+        role: "liquidity_vault"
+        verified_live: true
+      - label: "Cluster U4 Rebalance Router"
+        address: "0x55a5bffe8f89d06afeec14bbd961f0508e14df3bae58d05f9385787625ae772c"
+        role: "rebalance_router"
+        verified_live: true
+      - label: "Cluster U4 Liquidity Vault #2"
+        address: "0x73fd55a3da1b46e786924e31efd189ef571b2956338bc8e4c60aedc2a320d6d0"
+        role: "liquidity_vault"
+        verified_live: true
+
+  - id: "cluster_u5"
+    name: "Cluster U5 — 3-Tier Cold → Buffer → Withdrawal Chain"
+    status: "unattributed_cluster"
+    primary_hot_wallet: "0x5389eb56da04736f8468bac86b7a541ca54cf5e5c7487ceb7ee5415111edded8"
+    fingerprint: "Deposit cold vault feeding 590k IOTA batches to withdrawal hot wallet (~30.8M IOTA)"
+    wallets:
+      - label: "Cluster U5 Cold Wallet"
+        address: "0x7764969078a4494fb10ba68e9e491e403f5a64cf4cf7b85bc0d9f61728a3b69f"
+        role: "cold_wallet"
+        verified_live: true
+      - label: "Cluster U5 Buffer Wallet"
+        address: "0xa4ec8b07f01bf1815d374a7ed9cf71f257729d6dd1fe3cb14eeb6df7f7b8a340"
+        role: "buffer_wallet"
+        verified_live: true
+      - label: "Cluster U5 Hot Wallet"
+        address: "0x5389eb56da04736f8468bac86b7a541ca54cf5e5c7487ceb7ee5415111edded8"
+        role: "hot_wallet"
+        verified_live: true

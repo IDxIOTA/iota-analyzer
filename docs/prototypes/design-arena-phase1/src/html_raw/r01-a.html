@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>R01-A Dual-Rail Telemetry Header</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+
+:root {
+  --bg: #FFFFFF;
+  --surface: #FAFAFA;
+  --ink: #000000;
+  --ink-2: #4A4A4A;
+  --ink-3: #737373;
+  --line: #E2E2E2;
+  --line-strong: #000000;
+  --cobalt: #1E40AF;
+  --teal: #0F766E;
+  --emerald: #15803D;
+  --ochre: #B45309;
+  --red: #DC2626;
+  --sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+  --index: "Courier Prime", ui-monospace, monospace;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 1600px;
+  height: 900px;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+}
+
+.num, .mono {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.idx {
+  font-family: var(--index);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+}
+
+.live-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: var(--emerald);
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+.tag-badge {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.tag-verified {
+  color: var(--emerald);
+  border-color: #B7DEC2;
+  background: #F4FBF6;
+}
+
+.tag-bot {
+  color: var(--ochre);
+  border-color: #EBD1A7;
+  background: #FEF9F0;
+}
+
+.tag-watch {
+  color: var(--ink-3);
+  border-color: #D8D8D8;
+  background: #FAFAFA;
+}
+
+.tag-pending {
+  color: var(--ochre);
+  border-color: #E6C99E;
+  background: #FDFBF7;
+}
+
+
+    .frame {
+      width: 1600px;
+      height: 900px;
+      display: flex;
+      flex-direction: column;
+      background: #FFFFFF;
+    }
+    /* Rail 1: Telemetry utility rail */
+    .rail-telemetry {
+      height: 44px;
+      background: #FAFAFA;
+      border-bottom: 1px solid #E2E2E2;
+      padding: 0 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--ink-2);
+      letter-spacing: 0.03em;
+    }
+    .rail-group {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    .rail-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .rail-sep {
+      width: 1px;
+      height: 14px;
+      background: #D8D8D8;
+    }
+    .rail-strong { color: #000000; font-weight: 500; }
+    .rail-neg { color: var(--red); }
+
+    /* Rail 2: Brand + Hairline Navigation */
+    .rail-nav {
+      height: 76px;
+      background: #FFFFFF;
+      border-bottom: 1px solid #000000;
+      padding: 0 56px;
+      display: flex;
+      align-items: stretch;
+      justify-content: space-between;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-family: var(--sans);
+      font-size: 20px;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      color: #000000;
+    }
+    .brand-cursor {
+      display: inline-block;
+      width: 10px;
+      height: 2px;
+      background: var(--cobalt);
+      margin-left: 2px;
+      transform: translateY(6px);
+    }
+    .nav-links {
+      display: flex;
+      align-items: stretch;
+      gap: 34px;
+    }
+    .nav-link {
+      display: flex;
+      align-items: center;
+      font-size: 14px;
+      font-weight: 400;
+      color: var(--ink-2);
+      letter-spacing: 0.01em;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+      padding: 0 2px;
+    }
+    .nav-link.active {
+      color: #000000;
+      font-weight: 500;
+      border-bottom: 2px solid var(--cobalt);
+    }
+    .window-toggle {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      align-self: center;
+      border: 1px solid #000000;
+    }
+    .win-btn {
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 6px 12px;
+      color: var(--ink-2);
+      background: #FFFFFF;
+      border-right: 1px solid #E2E2E2;
+    }
+    .win-btn:last-child { border-right: none; }
+    .win-btn.active {
+      background: #000000;
+      color: #FFFFFF;
+      font-weight: 500;
+    }
+
+    /* Editorial page body context */
+    .stage {
+      flex: 1;
+      padding: 46px 56px 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 36px;
+    }
+    .page-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding-bottom: 20px;
+      border-bottom: 1px solid #E2E2E2;
+    }
+    .kicker {
+      font-family: var(--index);
+      font-size: 13px;
+      color: var(--ink-3);
+      margin-bottom: 8px;
+    }
+    .h1 {
+      margin: 0;
+      font-size: 34px;
+      font-weight: 300;
+      letter-spacing: -0.02em;
+      color: #000000;
+    }
+    .meta-right {
+      text-align: right;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--ink-3);
+      line-height: 1.7;
+    }
+
+    .throughput-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border-top: 1px solid #000000;
+      border-bottom: 1px solid #E2E2E2;
+    }
+    .tp-cell {
+      padding: 26px 28px 26px 0;
+      border-right: 1px solid #E2E2E2;
+      padding-left: 28px;
+    }
+    .tp-cell:first-child { padding-left: 0; }
+    .tp-cell:last-child { border-right: none; }
+    .tp-cell.accent { border-top: 2px solid var(--cobalt); margin-top: -1px; }
+    .tp-label {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-3);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+    .tp-val {
+      font-family: var(--mono);
+      font-size: 32px;
+      font-weight: 500;
+      color: #000000;
+      letter-spacing: -0.02em;
+      margin-bottom: 8px;
+    }
+    .tp-sub {
+      font-size: 13px;
+      color: var(--ink-2);
+    }
+
+    /* Quiet architectural continuation wireframe */
+    .context-skeleton {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 44px;
+      padding-top: 8px;
+    }
+    .skel-col {
+      border-top: 1px solid #E2E2E2;
+      padding-top: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .skel-head {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--index);
+      font-size: 12px;
+      color: #8A8A8A;
+      letter-spacing: 0.05em;
+    }
+    .skel-rule {
+      height: 1px;
+      background: #EFEFEF;
+    }
+    .skel-bars {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+      margin-top: 6px;
+    }
+    .skel-line {
+      height: 10px;
+      background: #F4F4F4;
+      margin-bottom: 10px;
+    }
+    .skel-line.tall { height: 26px; width: 62%; background: #EFEFEF; }
+    .skel-line.short { width: 42%; }
+    
+  </style>
+</head>
+<body>
+
+    <div class="frame">
+      <div class="rail-telemetry">
+        <div class="rail-group">
+          <span class="rail-item"><span class="live-dot"></span><span class="rail-strong">LIVE</span></span>
+          <span class="rail-sep"></span>
+          <span class="rail-item">NETWORK <span class="rail-strong">IOTA MAINNET</span></span>
+          <span class="rail-sep"></span>
+          <span class="rail-item"><span class="rail-strong">[ EPOCH 585 ]</span> 24h cycle</span>
+          <span class="rail-sep"></span>
+          <span class="rail-item">CHK <span class="rail-strong">228,642,412</span></span>
+        </div>
+        <div class="rail-group">
+          <span class="rail-item"><span class="rail-strong">60</span> ACTIVE VALIDATORS</span>
+          <span class="rail-sep"></span>
+          <span class="rail-item">NAKAMOTO <span class="rail-strong">7</span></span>
+          <span class="rail-sep"></span>
+          <span class="rail-item">IOTA <span class="rail-strong">$0.0252</span> <span class="rail-neg">(-2.7% 24h)</span></span>
+        </div>
+      </div>
+
+      <header class="rail-nav">
+        <div class="brand">IOTA ANALYZER<span class="brand-cursor"></span></div>
+        <nav class="nav-links">
+          <span class="nav-link active">Overview</span>
+          <span class="nav-link">Monetary</span>
+          <span class="nav-link">Signal vs Noise</span>
+          <span class="nav-link">Real World</span>
+          <span class="nav-link">DeFi &amp; Bridge</span>
+          <span class="nav-link">Exchanges</span>
+        </nav>
+        <div class="window-toggle">
+          <span class="win-btn active">24H</span>
+          <span class="win-btn">7D</span>
+          <span class="win-btn">30D</span>
+        </div>
+      </header>
+
+      <main class="stage">
+        <div class="page-head">
+          <div>
+            <div class="kicker">[ 00 ] EXECUTIVE NETWORK TELEMETRY</div>
+            <h1 class="h1">IOTA Mainnet — Live Throughput &amp; Consensus Integrity</h1>
+          </div>
+          <div class="meta-right">
+            <div>WINDOW: ROLLING 24H · EPOCH 585</div>
+            <div>CHECKPOINT: 228,642,412 · FINALITY &lt; 1.0S</div>
+          </div>
+        </div>
+
+        <section class="throughput-grid">
+          <div class="tp-cell">
+            <div class="tp-label">Raw Network TPS</div>
+            <div class="tp-val">35.1 <span style="font-size:15px;color:#737373;font-weight:400;">RAW TPS</span></div>
+            <div class="tp-sub">System consensus + user PTBs</div>
+          </div>
+          <div class="tp-cell">
+            <div class="tp-label">Programmable TX Rate</div>
+            <div class="tp-val">12.6 <span style="font-size:15px;color:#737373;font-weight:400;">PTB TPS</span></div>
+            <div class="tp-sub">Move PTB execution cadence</div>
+          </div>
+          <div class="tp-cell accent">
+            <div class="tp-label" style="color:#1E40AF;">Non-HFT Organic Share</div>
+            <div class="tp-val">0.5% <span style="font-size:15px;color:#737373;font-weight:400;">ORGANIC SHARE</span></div>
+            <div class="tp-sub">Excludes system &amp; perps cranks</div>
+          </div>
+          <div class="tp-cell">
+            <div class="tp-label">Validator Consensus</div>
+            <div class="tp-val">60 <span style="font-size:15px;color:#737373;font-weight:400;">VALIDATORS</span></div>
+            <div class="tp-sub">Nakamoto Coefficient 7 · Active</div>
+          </div>
+        </section>
+
+        <section class="context-skeleton">
+          <div class="skel-col">
+            <div class="skel-head"><span>[ 01 ] MONETARY REALITY</span><span>EPOCH 584 / 585</span></div>
+            <div class="skel-bars">
+              <div><div class="skel-line short"></div><div class="skel-line tall"></div><div class="skel-line"></div></div>
+              <div><div class="skel-line short"></div><div class="skel-line tall"></div><div class="skel-line"></div></div>
+              <div><div class="skel-line short"></div><div class="skel-line tall"></div><div class="skel-line"></div></div>
+            </div>
+            <div class="skel-rule"></div>
+            <div class="skel-head" style="margin-top:8px;"><span>[ 02 ] SIGNAL VS. NOISE DECOMPOSITION</span><span>7-EPOCH WINDOW</span></div>
+            <svg width="100%" height="120" viewBox="0 0 760 120" fill="none">
+              <line x1="0" y1="24" x2="760" y2="24" stroke="#F0F0F0" stroke-width="1"/>
+              <line x1="0" y1="60" x2="760" y2="60" stroke="#F0F0F0" stroke-width="1"/>
+              <line x1="0" y1="96" x2="760" y2="96" stroke="#E5E5E5" stroke-width="1"/>
+              <polyline points="20,76 140,68 260,72 380,44 500,59 620,54 740,51" stroke="#D4D4D4" stroke-width="1.5" fill="none"/>
+              <polyline points="20,90 140,84 260,86 380,68 500,77 620,74 740,71" stroke="#C6D2EE" stroke-width="1.5" fill="none"/>
+            </svg>
+          </div>
+          <div class="skel-col">
+            <div class="skel-head"><span>[ 03 ] VERIFIED PACKAGE ATTRIBUTION</span><span>MAINNET REGISTRY</span></div>
+            <div class="skel-line"></div>
+            <div class="skel-rule"></div>
+            <div class="skel-line" style="width:86%;"></div>
+            <div class="skel-rule"></div>
+            <div class="skel-line" style="width:92%;"></div>
+            <div class="skel-rule"></div>
+            <div class="skel-line" style="width:78%;"></div>
+            <div class="skel-rule"></div>
+            <div class="skel-line" style="width:84%;"></div>
+            <div class="skel-rule"></div>
+            <div class="skel-line" style="width:68%;"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+    
+</body>
+</html>

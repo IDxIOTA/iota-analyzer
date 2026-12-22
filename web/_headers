@@ -1,0 +1,32 @@
+# IOTA Analyzer — Cloudflare Pages HTTP Headers
+# Rules execute top-to-bottom; narrower overrides detach inherited Cache-Control with `!`.
+
+# 1. Global security headers across all routes
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()
+
+# 2. HTML entrypoints: short revalidation so UI releases appear promptly
+/
+  Cache-Control: public, max-age=300, must-revalidate
+/index.html
+  Cache-Control: public, max-age=300, must-revalidate
+
+# 3. Static CSS & JS UI assets: long CDN/browser cache with background revalidation
+/*.css
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/*.js
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+# 4. Crawler directives
+/robots.txt
+  Cache-Control: public, max-age=86400
+
+# 5. Live snapshot payloads (/data/snapshot.json & /data/snapshot.js):
+# Must come AFTER /*.js and explicitly detach inherited Cache-Control so fresh
+# 2-hour snapshots propagate globally within 5 minutes at Cloudflare's edge.
+/data/*
+  ! Cache-Control
+  Cache-Control: public, max-age=300, must-revalidate

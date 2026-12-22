@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>R01-C Indexed Editorial Header</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+
+:root {
+  --bg: #FFFFFF;
+  --surface: #FAFAFA;
+  --ink: #000000;
+  --ink-2: #4A4A4A;
+  --ink-3: #737373;
+  --line: #E2E2E2;
+  --line-strong: #000000;
+  --cobalt: #1E40AF;
+  --teal: #0F766E;
+  --emerald: #15803D;
+  --ochre: #B45309;
+  --red: #DC2626;
+  --sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+  --index: "Courier Prime", ui-monospace, monospace;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 1600px;
+  height: 900px;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+}
+
+.num, .mono {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.idx {
+  font-family: var(--index);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+}
+
+.live-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: var(--emerald);
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+.tag-badge {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.tag-verified {
+  color: var(--emerald);
+  border-color: #B7DEC2;
+  background: #F4FBF6;
+}
+
+.tag-bot {
+  color: var(--ochre);
+  border-color: #EBD1A7;
+  background: #FEF9F0;
+}
+
+.tag-watch {
+  color: var(--ink-3);
+  border-color: #D8D8D8;
+  background: #FAFAFA;
+}
+
+.tag-pending {
+  color: var(--ochre);
+  border-color: #E6C99E;
+  background: #FDFBF7;
+}
+
+
+    .frame {
+      width: 1600px;
+      height: 900px;
+      display: flex;
+      flex-direction: column;
+      background: #FFFFFF;
+    }
+    .masthead {
+      padding: 24px 56px 20px;
+      border-bottom: 1px solid #000000;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand-block {
+      display: flex;
+      align-items: baseline;
+      gap: 20px;
+    }
+    .brand-title {
+      font-size: 26px;
+      font-weight: 300;
+      letter-spacing: 0.12em;
+      color: #000000;
+    }
+    .brand-title strong { font-weight: 600; }
+    .brand-meta {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--ink-2);
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .header-metrics {
+      display: flex;
+      align-items: center;
+      gap: 26px;
+    }
+    .hm-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      border-left: 1px solid #E2E2E2;
+      padding-left: 18px;
+    }
+    .hm-label {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--ink-3);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .hm-val {
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 500;
+      color: #000000;
+    }
+    .win-box {
+      display: inline-flex;
+      border: 1px solid #000000;
+      margin-left: 8px;
+    }
+    .win-opt {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 7px 11px;
+      color: var(--ink-2);
+      border-right: 1px solid #E2E2E2;
+    }
+    .win-opt:last-child { border-right: none; }
+    .win-opt.active { background: #000000; color: #FFFFFF; font-weight: 500; }
+
+    /* Indexed Chapter Nav Bar */
+    .chapter-nav {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      padding: 0 56px;
+      border-bottom: 1px solid #E2E2E2;
+      background: #FFFFFF;
+    }
+    .ch-tab {
+      padding: 15px 14px 14px 0;
+      border-right: 1px solid #E2E2E2;
+      padding-left: 16px;
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+    }
+    .ch-tab:first-child { padding-left: 0; }
+    .ch-tab:last-child { border-right: none; }
+    .ch-tab.active {
+      border-bottom: 2px solid var(--cobalt);
+    }
+    .ch-num {
+      font-family: var(--index);
+      font-size: 12px;
+      color: var(--ink-3);
+    }
+    .ch-tab.active .ch-num { color: var(--cobalt); font-weight: 700; }
+    .ch-name {
+      font-size: 14px;
+      color: var(--ink-2);
+    }
+    .ch-tab.active .ch-name { color: #000000; font-weight: 500; }
+
+    /* Epoch Cadence Bar */
+    .cadence-bar {
+      background: #FAFAFA;
+      border-bottom: 1px solid #E2E2E2;
+      padding: 14px 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 32px;
+    }
+    .cadence-left {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      font-family: var(--mono);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .cadence-svg-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+    }
+    .cadence-right {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--ink-2);
+      white-space: nowrap;
+    }
+    .cadence-right strong { color: #000000; font-weight: 500; }
+
+    /* Editorial body context */
+    .stage {
+      flex: 1;
+      padding: 40px 56px 46px;
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+    }
+    .lead-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding-bottom: 18px;
+      border-bottom: 1px solid #E2E2E2;
+    }
+    .lead-title {
+      margin: 6px 0 0;
+      font-size: 32px;
+      font-weight: 300;
+      letter-spacing: -0.02em;
+    }
+    .summary-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border-bottom: 1px solid #E2E2E2;
+      padding-bottom: 24px;
+    }
+    .s-col {
+      padding: 0 24px;
+      border-right: 1px solid #E2E2E2;
+    }
+    .s-col:first-child { padding-left: 0; }
+    .s-col:last-child { border-right: none; }
+    .s-k {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-3);
+      letter-spacing: 0.08em;
+      margin-bottom: 8px;
+    }
+    .s-v {
+      font-family: var(--mono);
+      font-size: 28px;
+      font-weight: 500;
+      color: #000000;
+    }
+    .s-d { font-size: 12.5px; color: var(--ink-2); margin-top: 6px; }
+
+    .ghost-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 32px;
+      padding-top: 4px;
+    }
+    .ghost-box {
+      border-top: 1px solid #EAEAEA;
+      padding-top: 16px;
+    }
+    .ghost-lbl {
+      font-family: var(--index);
+      font-size: 12px;
+      color: #949494;
+      margin-bottom: 16px;
+    }
+    .g-bar { height: 10px; background: #F4F4F4; margin-bottom: 12px; }
+    .g-bar.big { height: 28px; width: 58%; background: #EFEFEF; }
+    
+  </style>
+</head>
+<body>
+
+    <div class="frame">
+      <header class="masthead">
+        <div class="brand-block">
+          <div class="brand-title"><strong>IOTA</strong> ANALYZER<span style="color:#1E40AF;font-weight:600;">_</span></div>
+          <div class="brand-meta">
+            <span><span class="live-dot"></span>LIVE</span>
+            <span style="color:#D0D0D0;">/</span>
+            <span>IOTA MAINNET</span>
+          </div>
+        </div>
+        <div class="header-metrics">
+          <div class="hm-item">
+            <span class="hm-label">Active Epoch</span>
+            <span class="hm-val">EPOCH 585 (24h)</span>
+          </div>
+          <div class="hm-item">
+            <span class="hm-label">Checkpoint</span>
+            <span class="hm-val">CHK 228,642,412</span>
+          </div>
+          <div class="hm-item">
+            <span class="hm-label">Validators / Nakamoto</span>
+            <span class="hm-val">60 ACTIVE · NAKAMOTO 7</span>
+          </div>
+          <div class="hm-item">
+            <span class="hm-label">Spot Price</span>
+            <span class="hm-val">$0.0252 <span style="color:#DC2626;">(-2.7% 24h)</span></span>
+          </div>
+          <div class="win-box">
+            <span class="win-opt active">24H</span>
+            <span class="win-opt">7D</span>
+            <span class="win-opt">30D</span>
+          </div>
+        </div>
+      </header>
+
+      <nav class="chapter-nav">
+        <div class="ch-tab active"><span class="ch-num">[ 00 ]</span><span class="ch-name">Overview</span></div>
+        <div class="ch-tab"><span class="ch-num">[ 01 ]</span><span class="ch-name">Monetary</span></div>
+        <div class="ch-tab"><span class="ch-num">[ 02 ]</span><span class="ch-name">Signal vs Noise</span></div>
+        <div class="ch-tab"><span class="ch-num">[ 03 ]</span><span class="ch-name">Real World</span></div>
+        <div class="ch-tab"><span class="ch-num">[ 04 ]</span><span class="ch-name">DeFi &amp; Bridge</span></div>
+        <div class="ch-tab"><span class="ch-num">[ 05 ]</span><span class="ch-name">Exchanges</span></div>
+      </nav>
+
+      <div class="cadence-bar">
+        <div class="cadence-left">
+          <span class="idx" style="color:#000000;font-weight:700;">[ EPOCH 585 ]</span>
+          <span style="color:#737373;">24H CADENCE</span>
+          <span style="color:#1E40AF;font-weight:500;">68% ELAPSED</span>
+        </div>
+        <div class="cadence-svg-wrap">
+          <svg width="100%" height="26" viewBox="0 0 680 26" preserveAspectRatio="none">
+            <line x1="0" y1="13" x2="680" y2="13" stroke="#DCDCDC" stroke-width="1"/>
+            <line x1="0" y1="13" x2="462" y2="13" stroke="#1E40AF" stroke-width="2"/>
+            <line x1="0" y1="7" x2="0" y2="19" stroke="#000000" stroke-width="1"/>
+            <line x1="170" y1="9" x2="170" y2="17" stroke="#BDBDBD" stroke-width="1"/>
+            <line x1="340" y1="9" x2="340" y2="17" stroke="#BDBDBD" stroke-width="1"/>
+            <line x1="510" y1="9" x2="510" y2="17" stroke="#BDBDBD" stroke-width="1"/>
+            <line x1="680" y1="7" x2="680" y2="19" stroke="#000000" stroke-width="1"/>
+            <rect x="459" y="8" width="6" height="10" fill="#1E40AF"/>
+          </svg>
+        </div>
+        <div class="cadence-right">
+          <span><strong>35.1</strong> RAW TPS</span>
+          <span style="color:#D0D0D0;">|</span>
+          <span><strong>12.6</strong> PTB TPS</span>
+          <span style="color:#D0D0D0;">|</span>
+          <span style="color:#1E40AF;"><strong>0.5%</strong> ORGANIC SHARE</span>
+        </div>
+      </div>
+
+      <main class="stage">
+        <div class="lead-row">
+          <div>
+            <div class="idx" style="font-size:13px;color:#737373;">[ 00 ] OVERVIEW · LIVE PROCESS INDEX</div>
+            <h1 class="lead-title">Network Cadence &amp; Fundamental Telemetry</h1>
+          </div>
+          <div class="mono" style="font-size:12px;color:#737373;">EPOCH 585 · CHK 228,642,412 · 24H WINDOW</div>
+        </div>
+
+        <section class="summary-strip">
+          <div class="s-col">
+            <div class="s-k">RAW THROUGHPUT</div>
+            <div class="s-v">35.1 <span style="font-size:14px;color:#737373;font-weight:400;">TPS</span></div>
+            <div class="s-d">Consensus + programmable calls</div>
+          </div>
+          <div class="s-col">
+            <div class="s-k">PTB EXECUTION</div>
+            <div class="s-v">12.6 <span style="font-size:14px;color:#737373;font-weight:400;">PTB TPS</span></div>
+            <div class="s-d">User &amp; automated Move PTBs</div>
+          </div>
+          <div class="s-col">
+            <div class="s-k" style="color:#1E40AF;">ORGANIC RATIO</div>
+            <div class="s-v">0.5%</div>
+            <div class="s-d">Non-HFT organic share of raw TX</div>
+          </div>
+          <div class="s-col">
+            <div class="s-k">COMMITTEE HEALTH</div>
+            <div class="s-v">60 <span style="font-size:14px;color:#737373;font-weight:400;">/ N=7</span></div>
+            <div class="s-d">Active validators · Nakamoto 7</div>
+          </div>
+        </section>
+
+        <section class="ghost-grid">
+          <div class="ghost-box">
+            <div class="ghost-lbl">[ 01 ] MONETARY REALITY</div>
+            <div class="g-bar big"></div>
+            <div class="g-bar" style="width:85%;"></div>
+            <div class="g-bar" style="width:65%;"></div>
+          </div>
+          <div class="ghost-box">
+            <div class="ghost-lbl">[ 02 ] SIGNAL VS. NOISE</div>
+            <svg width="100%" height="90" viewBox="0 0 420 90" fill="none">
+              <line x1="0" y1="75" x2="420" y2="75" stroke="#EAEAEA" stroke-width="1"/>
+              <polyline points="10,60 80,52 150,55 220,28 290,42 355,39 410,36" stroke="#D5D5D5" stroke-width="1.5"/>
+            </svg>
+          </div>
+          <div class="ghost-box">
+            <div class="ghost-lbl">[ 03 ] REAL-WORLD RAILS</div>
+            <div class="g-bar" style="width:94%;"></div>
+            <div class="g-bar" style="width:82%;"></div>
+            <div class="g-bar" style="width:74%;"></div>
+            <div class="g-bar" style="width:60%;"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+    
+</body>
+</html>

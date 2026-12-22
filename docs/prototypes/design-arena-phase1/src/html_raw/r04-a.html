@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>R04-A Full-Width Swiss Adoption Ledger</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+
+:root {
+  --bg: #FFFFFF;
+  --surface: #FAFAFA;
+  --ink: #000000;
+  --ink-2: #4A4A4A;
+  --ink-3: #737373;
+  --line: #E2E2E2;
+  --line-strong: #000000;
+  --cobalt: #1E40AF;
+  --teal: #0F766E;
+  --emerald: #15803D;
+  --ochre: #B45309;
+  --red: #DC2626;
+  --sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+  --index: "Courier Prime", ui-monospace, monospace;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 1600px;
+  height: 900px;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+}
+
+.num, .mono {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.idx {
+  font-family: var(--index);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+}
+
+.live-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: var(--emerald);
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+.tag-badge {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.tag-verified {
+  color: var(--emerald);
+  border-color: #B7DEC2;
+  background: #F4FBF6;
+}
+
+.tag-bot {
+  color: var(--ochre);
+  border-color: #EBD1A7;
+  background: #FEF9F0;
+}
+
+.tag-watch {
+  color: var(--ink-3);
+  border-color: #D8D8D8;
+  background: #FAFAFA;
+}
+
+.tag-pending {
+  color: var(--ochre);
+  border-color: #E6C99E;
+  background: #FDFBF7;
+}
+
+
+    .page {
+      width: 1600px;
+      height: 900px;
+      padding: 46px 60px 40px;
+      display: flex;
+      flex-direction: column;
+      background: #FFFFFF;
+    }
+    .sec-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding-bottom: 16px;
+      border-bottom: 1px solid #000000;
+    }
+    .sec-title {
+      margin: 6px 0 0;
+      font-size: 29px;
+      font-weight: 300;
+      letter-spacing: -0.02em;
+    }
+    .kpi-ribbon {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border-bottom: 1px solid #E2E2E2;
+      background: #FAFAFA;
+      padding: 14px 20px;
+      margin-bottom: 18px;
+    }
+    .kr-item { border-right: 1px solid #E2E2E2; padding: 0 18px; }
+    .kr-item:first-child { padding-left: 0; }
+    .kr-item:last-child { border-right: none; }
+    .kr-k { font-family: var(--mono); font-size: 10.5px; color: var(--ink-3); letter-spacing: 0.07em; }
+    .kr-v { font-family: var(--mono); font-size: 17px; font-weight: 600; margin-top: 3px; }
+
+    table.ledger {
+      width: 100%;
+      border-collapse: collapse;
+      flex: 1;
+    }
+    table.ledger th {
+      text-align: left;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--ink-3);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 10px 12px 12px;
+      border-bottom: 1px solid #000000;
+    }
+    table.ledger th:first-child, table.ledger td:first-child { padding-left: 0; }
+    table.ledger th:last-child, table.ledger td:last-child { padding-right: 0; text-align: right; }
+    table.ledger td {
+      padding: 13px 12px;
+      border-bottom: 1px solid #E2E2E2;
+      vertical-align: middle;
+    }
+    table.ledger tr.row-bot { background: #FFFDF9; }
+    table.ledger tr.row-watch td { color: #737373; }
+    .proj-name { font-size: 15px; font-weight: 500; color: #000000; }
+    .row-watch .proj-name { color: #4A4A4A; }
+    .proj-sub { font-family: var(--mono); font-size: 11.5px; color: var(--ink-3); margin-top: 3px; }
+    .sector-txt { font-size: 13.5px; color: var(--ink-2); }
+    .tx-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 280px;
+    }
+    .tx-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-family: var(--mono);
+      font-size: 14px;
+      font-weight: 500;
+    }
+    .prop-track {
+      width: 100%;
+      height: 2px;
+      background: #ECECEC;
+      position: relative;
+    }
+    .prop-fill {
+      height: 2px;
+      background: var(--cobalt);
+    }
+    .prop-fill.bot {
+      background: repeating-linear-gradient(90deg, #B45309 0 6px, transparent 6px 9px);
+      width: 100%;
+    }
+    .footnote {
+      margin-top: 14px;
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-3);
+    }
+    
+  </style>
+</head>
+<body>
+
+    <div class="page">
+      <header class="sec-head">
+        <div>
+          <div class="idx" style="font-size:13px;color:#737373;">[ 03 ] REAL-WORLD ADOPTION &amp; PACKAGE ATTRIBUTION</div>
+          <h1 class="sec-title">Verified IOTA Mainnet Package Registry &amp; Sponsorship Ledger</h1>
+        </div>
+        <div class="mono" style="font-size:12px;color:#4A4A4A;">8 TRACKED ENTITIES · EPOCH 585</div>
+      </header>
+
+      <div class="kpi-ribbon">
+        <div class="kr-item"><div class="kr-k">VERIFIED REAL-WORLD TX</div><div class="kr-v" style="color:#1E40AF;">1,376,691 TX <span style="font-size:12px;color:#737373;font-weight:400;">(6 projects)</span></div></div>
+        <div class="kr-item"><div class="kr-k">GAS-SPONSORED ADOPTION</div><div class="kr-v" style="color:#0F766E;">95.5% AVG <span style="font-size:12px;color:#737373;font-weight:400;">(Gasless UX)</span></div></div>
+        <div class="kr-item"><div class="kr-k">ISOLATED BOT-HEAVY PERPS</div><div class="kr-v" style="color:#B45309;">1,885,182 TX <span style="font-size:12px;font-weight:400;">(REAL Markets)</span></div></div>
+        <div class="kr-item"><div class="kr-k">PILOT WATCHLIST</div><div class="kr-v">1 ENTITY <span style="font-size:12px;color:#737373;font-weight:400;">(Orobo / Siemens)</span></div></div>
+      </div>
+
+      <table class="ledger">
+        <thead>
+          <tr>
+            <th>IDX</th>
+            <th>Project / Package</th>
+            <th>Sector</th>
+            <th>Cumulative Mainnet TX &amp; 2px Proportion Rule</th>
+            <th style="text-align:right;">Sponsored %</th>
+            <th style="text-align:right;">Attribution Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          
+        <tr class="">
+          <td style="width:76px;white-space:nowrap;color:#737373;font-size:13px;" class="idx">[ 01 ]</td>
+          <td style="width:330px;">
+            <div class="proj-name">IOTA Notarization</div>
+            <div class="proj-sub">Shared Rail · incl. IncucaiID Argentina</div>
+          </td>
+          <td style="width:230px;" class="sector-txt">Shared Enterprise Rail</td>
+          <td style="width:360px;">
+            <div class="tx-wrap">
+              <div class="tx-line">
+                <span style="">616,341 TX</span>
+                <span style="font-size:11px;color:#737373;font-weight:400;">44.8% RW</span>
+              </div>
+              <div class="prop-track"><div class="prop-fill" style="width:100.0%;"></div></div>
+            </div>
+          </td>
+          <td style="width:150px;text-align:right;" class="mono">95.0%</td>
+          <td style="width:190px;"><span class="tag-badge tag-verified">[ LIVE · VERIFIED ]</span></td>
+        </tr>
+        
+        <tr class="">
+          <td style="width:76px;white-space:nowrap;color:#737373;font-size:13px;" class="idx">[ 02 ]</td>
+          <td style="width:330px;">
+            <div class="proj-name">TuringCerts</div>
+            <div class="proj-sub">Turing Space</div>
+          </td>
+          <td style="width:230px;" class="sector-txt">Verifiable Credentials</td>
+          <td style="width:360px;">
+            <div class="tx-wrap">
+              <div class="tx-line">
+                <span style="">468,151 TX</span>
+                <span style="font-size:11px;color:#737373;font-weight:400;">34.0% RW</span>
+              </div>
+              <div class="prop-track"><div class="prop-fill" style="width:76.0%;"></div></div>
+            </div>
+          </td>
+          <td style="width:150px;text-align:right;" class="mono">99.4%</td>
+          <td style="width:190px;"><span class="tag-badge tag-verified">[ LIVE · VERIFIED ]</span></td>
+        </tr>
+        
+        <tr class="">
+          <td style="width:76px;white-space:nowrap;color:#737373;font-size:13px;" class="idx">[ 03 ]</td>
+          <td style="width:330px;">
+            <div class="proj-name">IOTA Identity</div>
+            <div class="proj-sub">Shared DID · incl. IncucaiID</div>
+          </td>
+          <td style="width:230px;" class="sector-txt">Digital Identity / DID</td>
+          <td style="width:360px;">
+            <div class="tx-wrap">
+              <div class="tx-line">
+                <span style="">284,361 TX</span>
+                <span style="font-size:11px;color:#737373;font-weight:400;">20.7% RW</span>
+              </div>
+              <div class="prop-track"><div class="prop-fill" style="width:46.1%;"></div></div>
+            </div>
+          </td>
+          <td style="width:150px;text-align:right;" class="mono">100.0%</td>
+          <td style="width:190px;"><span class="tag-badge tag-verified">[ LIVE · VERIFIED ]</span></td>
+        </tr>
+        
+        <tr class="">
+          <td style="width:76px;white-space:nowrap;color:#737373;font-size:13px;" class="idx">[ 04 ]</td>
+          <td style="width:330px;">
+            <div class="proj-name">TWIN ImmutableProof</div>
+            <div class="proj-sub">Global Trade / ADAPT</div>
+          </td>
+          <td style="width:230px;" class="sector-txt">Trade Infrastructure</td>
+          <td style="width:360px;">
+            <div class="tx-wrap">
+              <div class="tx-line">
+                <span style="">6,036 TX</span>
+                <span style="font-size:11px;color:#737373;font-weight:400;">0.4% RW</span>
+              </div>
+              <div class="prop-track"><div class="prop-fill" style="width:2.2%;"></div></div>
+            </div>
+          </td>
+          <td style="width:150px;text-align:right;" class="mono">94.2%</td>
+          <td style="width:190px;"><span class="tag-badge tag-verified">[ LIVE · VERIFIED ]</span></td>
+        </tr>
+        
+        <tr class="">
+          <td style="width:76px;white-space:nowrap;color:#737373;font-size:13px;" class="idx">[ 05 ]</td>
+          <td style="width:330px;">
+            <div class="proj-name">ObjectID</div>
+            <div class="proj-sub">GS1 Digital Twins</div>
+          </td>
+          <td style="width:230px;" class="sector-txt">Product Identity</td>
+          <td style="width:360px;">
+            <div class="tx-wrap">
+              <div class="tx-line">
+                <span style="">1,705 TX</span>
+                <span style="font-size:11px;color:#737373;font-weight:400;">0.1% RW</span>
+              </div>
+              <div class="prop-track"><div class="prop-fill" style="width:2.2%;"></div></div>
+            </div>
+          </td>
+          <td style="width:150px;text-align:right;" class="mono">96.1%</td>
+          <td style="width:190px;"><span class="tag-badge tag-verified">[ LIVE · VERIFIED ]</span></td>
+        </tr>
+        
+        <tr class="">
+          <td style="width:76px;white-space:nowrap;color:#737373;font-size:13px;" class="idx">[ 06 ]</td>
+          <td style="width:330px;">
+            <div class="proj-name">Salus Platform</div>
+            <div class="proj-sub">30 batch pkgs · 0x4876…</div>
+          </td>
+          <td style="width:230px;" class="sector-txt">Critical Minerals RWA</td>
+          <td style="width:360px;">
+            <div class="tx-wrap">
+              <div class="tx-line">
+                <span style="">97 TX</span>
+                <span style="font-size:11px;color:#737373;font-weight:400;">0.0% RW</span>
+              </div>
+              <div class="prop-track"><div class="prop-fill" style="width:2.2%;"></div></div>
+            </div>
+          </td>
+          <td style="width:150px;text-align:right;" class="mono">88.5%</td>
+          <td style="width:190px;"><span class="tag-badge tag-verified">[ LIVE · VERIFIED ]</span></td>
+        </tr>
+        
+        <tr class="row-bot">
+          <td style="width:76px;white-space:nowrap;color:#737373;font-size:13px;" class="idx">[ 07 ]</td>
+          <td style="width:330px;">
+            <div class="proj-name">REAL Markets</div>
+            <div class="proj-sub">Perps DEX · 2 instances</div>
+          </td>
+          <td style="width:230px;" class="sector-txt">Automated Perps / HFT</td>
+          <td style="width:360px;">
+            <div class="tx-wrap">
+              <div class="tx-line">
+                <span style="color:#B45309;">1,885,182 TX</span>
+                <span style="font-size:11px;color:#B45309;font-weight:400;">99.5% 24h PTBs</span>
+              </div>
+              <div class="prop-track"><div class="prop-fill bot"></div></div>
+            </div>
+          </td>
+          <td style="width:150px;text-align:right;" class="mono">99.9%</td>
+          <td style="width:190px;"><span class="tag-badge tag-bot">[ BOT-HEAVY ]</span></td>
+        </tr>
+        
+        <tr class="row-watch">
+          <td style="width:76px;white-space:nowrap;color:#737373;font-size:13px;" class="idx">[ 08 ]</td>
+          <td style="width:330px;">
+            <div class="proj-name">Orobo / Siemens</div>
+            <div class="proj-sub">EU DPP / AAS Pilots</div>
+          </td>
+          <td style="width:230px;" class="sector-txt">Digital Product Passports</td>
+          <td style="width:360px;">
+            <div class="tx-wrap">
+              <div class="tx-line">
+                <span style="">0 dedicated pkgs</span>
+                <span style="font-size:11px;color:#737373;font-weight:400;">Shared rails</span>
+              </div>
+              <div class="prop-track" style="background:transparent;border-top:1px dashed #D4D4D4;"></div>
+            </div>
+          </td>
+          <td style="width:150px;text-align:right;" class="mono">Shared / Pilot</td>
+          <td style="width:190px;"><span class="tag-badge tag-watch">[ WATCHLIST ]</span></td>
+        </tr>
+        
+        </tbody>
+      </table>
+
+      <footer class="footnote">
+        <span>PROPORTION SCALE: Solid 2px Cobalt rules scale to Verified Real-World leader (IOTA Notarization = 616,341 TX). Dashed Ochre isolates Bot-Heavy HFT volume.</span>
+        <span>SOURCE: VERIFIED MOVE PACKAGE REGISTRY · IOTA MAINNET</span>
+      </footer>
+    </div>
+    
+</body>
+</html>

@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>R05-B 60/40 Split Stem Plot + Exchange Ledger</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+
+:root {
+  --bg: #FFFFFF;
+  --surface: #FAFAFA;
+  --ink: #000000;
+  --ink-2: #4A4A4A;
+  --ink-3: #737373;
+  --line: #E2E2E2;
+  --line-strong: #000000;
+  --cobalt: #1E40AF;
+  --teal: #0F766E;
+  --emerald: #15803D;
+  --ochre: #B45309;
+  --red: #DC2626;
+  --sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+  --index: "Courier Prime", ui-monospace, monospace;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 1600px;
+  height: 900px;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+}
+
+.num, .mono {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.idx {
+  font-family: var(--index);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+}
+
+.live-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: var(--emerald);
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+.tag-badge {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.tag-verified {
+  color: var(--emerald);
+  border-color: #B7DEC2;
+  background: #F4FBF6;
+}
+
+.tag-bot {
+  color: var(--ochre);
+  border-color: #EBD1A7;
+  background: #FEF9F0;
+}
+
+.tag-watch {
+  color: var(--ink-3);
+  border-color: #D8D8D8;
+  background: #FAFAFA;
+}
+
+.tag-pending {
+  color: var(--ochre);
+  border-color: #E6C99E;
+  background: #FDFBF7;
+}
+
+
+    .page {
+      width: 1600px;
+      height: 900px;
+      padding: 44px 58px 38px;
+      display: flex;
+      flex-direction: column;
+      background: #FFFFFF;
+    }
+    .sec-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding-bottom: 16px;
+      border-bottom: 1px solid #000000;
+    }
+    .sec-title {
+      margin: 6px 0 0;
+      font-size: 29px;
+      font-weight: 300;
+      letter-spacing: -0.02em;
+    }
+    .agg-strip {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr 1fr 1.15fr;
+      border-bottom: 1px solid #E2E2E2;
+      padding: 18px 0;
+      margin-bottom: 24px;
+    }
+    .as-cell {
+      padding: 0 24px;
+      border-right: 1px solid #E2E2E2;
+    }
+    .as-cell:first-child { padding-left: 0; }
+    .as-cell:last-child { border-right: none; padding-right: 0; }
+    .as-k { font-family: var(--mono); font-size: 10.5px; color: var(--ink-3); letter-spacing: 0.08em; }
+    .as-v { font-family: var(--mono); font-size: 22px; font-weight: 600; margin-top: 5px; }
+    .as-s { font-size: 12px; color: var(--ink-2); margin-top: 3px; }
+
+    .split {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.12fr 1.05fr;
+      gap: 34px;
+      min-height: 0;
+    }
+    .chart-pane {
+      border: 1px solid #E2E2E2;
+      padding: 20px 24px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .pane-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 12px;
+    }
+    .pane-k {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-2);
+      font-weight: 600;
+    }
+    .ledger-pane {
+      display: flex;
+      flex-direction: column;
+    }
+    table.cex {
+      width: 100%;
+      border-collapse: collapse;
+      flex: 1;
+    }
+    table.cex th {
+      text-align: left;
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      color: var(--ink-3);
+      text-transform: uppercase;
+      padding: 0 6px 10px;
+      border-bottom: 1px solid #000000;
+    }
+    table.cex th:first-child, table.cex td:first-child { padding-left: 0; }
+    table.cex th:last-child, table.cex td:last-child { padding-right: 0; text-align: right; }
+    table.cex td {
+      padding: 13px 6px;
+      border-bottom: 1px solid #E2E2E2;
+      vertical-align: middle;
+    }
+    table.cex tr.pending td { color: #737373; background: #FCFCFC; }
+    .ex-name { font-size: 14.5px; font-weight: 500; color: #000000; }
+    .pending .ex-name { color: #525252; }
+    .ex-sub { font-family: var(--mono); font-size: 10.5px; color: var(--ink-3); margin-top: 2px; }
+
+    .coverage-footer {
+      margin-top: 20px;
+      border-top: 1px solid #000000;
+      border-bottom: 1px solid #E2E2E2;
+      background: #FAFAFA;
+      padding: 12px 18px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: #000000;
+      letter-spacing: 0.04em;
+      display: flex;
+      justify-content: space-between;
+    }
+    
+  </style>
+</head>
+<body>
+
+    <div class="page">
+      <header class="sec-head">
+        <div>
+          <div class="idx" style="font-size:13px;color:#737373;">[ 04 ] EXCHANGE INFLOWS, OUTFLOWS &amp; NETFLOW · 60/40 SPLIT</div>
+          <h1 class="sec-title">Verified On-Chain CEX Reserves &amp; 14-Day Netflow Stem Telemetry</h1>
+        </div>
+        <div class="mono" style="font-size:12px;color:#4A4A4A;">2 / 6 EXCHANGES VERIFIED · 4 WALLETS</div>
+      </header>
+
+      <section class="agg-strip">
+        <div class="as-cell">
+          <div class="as-k">VERIFIED LIQUID CEX RESERVES</div>
+          <div class="as-v">59,929,803 <span style="font-size:13px;color:#737373;font-weight:400;">IOTA</span></div>
+          <div class="as-s">1.25% of circulating supply · 2 / 6 exchanges</div>
+        </div>
+        <div class="as-cell">
+          <div class="as-k">24H TRACKED INFLOWS</div>
+          <div class="as-v" style="color:#DC2626;">+5,960,000 <span style="font-size:13px;font-weight:400;">IOTA</span></div>
+          <div class="as-s">Deposits into verified CEX wallets</div>
+        </div>
+        <div class="as-cell">
+          <div class="as-k">24H TRACKED OUTFLOWS</div>
+          <div class="as-v" style="color:#15803D;">-8,310,000 <span style="font-size:13px;font-weight:400;">IOTA</span></div>
+          <div class="as-s">Withdrawals from verified CEX wallets</div>
+        </div>
+        <div class="as-cell">
+          <div class="as-k">24H AGGREGATE NETFLOW</div>
+          <div class="as-v" style="color:#15803D;">-2,350,000 <span style="font-size:13px;font-weight:400;">IOTA</span></div>
+          <div class="as-s">Net Outflow (KuCoin + Gate.io)</div>
+        </div>
+      </section>
+
+      <section class="split">
+        <div class="chart-pane">
+          <div class="pane-head">
+            <span class="pane-k">14-Day Aggregate Verified Netflow Stem Plot (IOTA)</span>
+            <span class="mono" style="font-size:11px;color:#737373;">
+              <span style="color:#DC2626;">■ INFLOW (+)</span> &nbsp; <span style="color:#15803D;">■ OUTFLOW (−)</span>
+            </span>
+          </div>
+
+          <svg width="100%" height="365" viewBox="0 0 760 365" fill="none">
+            <line x1="94" y1="28.0" x2="744" y2="28.0" stroke="#EFEFEF" stroke-width="1"/><text x="84" y="32.0" text-anchor="end" fill="#737373" font-family="IBM Plex Mono" font-size="10.5">+4,000,000</text><line x1="94" y1="98.0" x2="744" y2="98.0" stroke="#EFEFEF" stroke-width="1"/><text x="84" y="102.0" text-anchor="end" fill="#737373" font-family="IBM Plex Mono" font-size="10.5">+2,000,000</text><line x1="94" y1="168.0" x2="744" y2="168.0" stroke="#000000" stroke-width="1.2"/><text x="84" y="172.0" text-anchor="end" fill="#000000" font-family="IBM Plex Mono" font-size="10.5">0 IOTA</text><line x1="94" y1="238.0" x2="744" y2="238.0" stroke="#EFEFEF" stroke-width="1"/><text x="84" y="242.0" text-anchor="end" fill="#737373" font-family="IBM Plex Mono" font-size="10.5">-2,000,000</text><line x1="94" y1="308.0" x2="744" y2="308.0" stroke="#EFEFEF" stroke-width="1"/><text x="84" y="312.0" text-anchor="end" fill="#737373" font-family="IBM Plex Mono" font-size="10.5">-4,000,000</text>
+            <line x1="122.0" y1="168.0" x2="122.0" y2="207.2" stroke="#15803D" stroke-width="2"/><rect x="118.5" y="203.7" width="7" height="7" fill="#15803D"/><text x="122.0" y="336" text-anchor="middle" fill="#737373" font-family="IBM Plex Mono" font-size="10.5" font-weight="400">D-13</text><line x1="168.5" y1="168.0" x2="168.5" y2="138.6" stroke="#DC2626" stroke-width="2"/><rect x="165.0" y="135.1" width="7" height="7" fill="#DC2626"/><text x="168.5" y="336" text-anchor="middle" fill="#737373" font-family="IBM Plex Mono" font-size="10.5" font-weight="400">D-12</text><line x1="215.0" y1="168.0" x2="215.0" y2="225.4" stroke="#15803D" stroke-width="2"/><rect x="211.5" y="221.9" width="7" height="7" fill="#15803D"/><text x="215.0" y="336" text-anchor="middle" fill="#737373" font-family="IBM Plex Mono" font-size="10.5" font-weight="400">D-11</text><line x1="261.5" y1="168.0" x2="261.5" y2="184.8" stroke="#15803D" stroke-width="2"/><rect x="258.0" y="181.3" width="7" height="7" fill="#15803D"/><text x="261.5" y="336" text-anchor="middle" fill="#737373" font-family="IBM Plex Mono" font-size="10.5" font-weight="400">D-10</text><line x1="308.0" y1="168.0" x2="308.0" y2="100.8" stroke="#DC2626" stroke-width="2"/><rect x="304.5" y="97.3" width="7" height="7" fill="#DC2626"/><text x="308.0" y="336" text-anchor="middle" fill="#737373" font-family="IBM Plex Mono" font-size="10.5" font-weight="400">D-09</text><line x1="354.5" y1="168.0" x2="354.5" y2="146.7" stroke="#DC2626" stroke-width="2"/><rect x="351.0" y="143.2" width="7" height="7" fill="#DC2626"/><text x="354.5" y="336" text-anchor="middle" fill="#737373" font-family="IBM Plex Mono" font-size="10.5" font-weight="400">D-08</text><line x1="401.0" y1="168.0" x2="401.0" y2="244.3" stroke="#15803D" stroke-width="2"/><rect x="397.5" y="240.8" width="7" height="7" fill="#15803D"/><text x="401.0" y="336" text-anchor="middle" fill="#737373" font-family="IBM Plex Mono" font-size="10.5" font-weight="400">D-07</text><line x1="447.5" y1="168.0" x2="447.5" y2="199.8" stroke="#15803D" stroke-width="2"/><rect x="444.0" y="196.3" width="7" height="7" fill="#15803D"/><text x="447.5" y="336" text-anchor="middle" fill="#737373" font-family="IBM Plex Mono" font-size="10.5" font-weight="400">D-06</text><line x1="494.0" y1="168.0" x2="494.0" y2="123.2" stroke="#DC2626" stroke-width="2"/><rect x="490.5" y="119.7" width="7" height="7" fill="#DC2626"/><text x="494.0" y="336" text-anchor="middle" fill="#737373" font-family="IBM Plex Mono" font-size="10.5" font-weight="400">D-05</text><line x1="540.5" y1="168.0" x2="540.5" y2="220.2" stroke="#15803D" stroke-width="2"/><rect x="537.0" y="216.7" width="7" height="7" fill="#15803D"/><text x="540.5" y="336" text-anchor="middle" fill="#737373" font-family="IBM Plex Mono" font-size="10.5" font-weight="400">D-04</text><line x1="587.0" y1="168.0" x2="587.0" y2="274.8" stroke="#15803D" stroke-width="2"/><rect x="583.5" y="271.2" width="7" height="7" fill="#15803D"/><text x="587.0" y="336" text-anchor="middle" fill="#737373" font-family="IBM Plex Mono" font-size="10.5" font-weight="400">D-03</text><line x1="633.5" y1="168.0" x2="633.5" y2="142.1" stroke="#DC2626" stroke-width="2"/><rect x="630.0" y="138.6" width="7" height="7" fill="#DC2626"/><text x="633.5" y="336" text-anchor="middle" fill="#737373" font-family="IBM Plex Mono" font-size="10.5" font-weight="400">D-02</text><line x1="680.0" y1="168.0" x2="680.0" y2="211.4" stroke="#15803D" stroke-width="2"/><rect x="676.5" y="207.9" width="7" height="7" fill="#15803D"/><text x="680.0" y="336" text-anchor="middle" fill="#737373" font-family="IBM Plex Mono" font-size="10.5" font-weight="400">D-01</text><line x1="726.5" y1="168.0" x2="726.5" y2="250.2" stroke="#15803D" stroke-width="2.5"/><rect x="723.0" y="246.8" width="7" height="7" fill="#15803D"/><text x="726.5" y="336" text-anchor="middle" fill="#000000" font-family="IBM Plex Mono" font-size="10.5" font-weight="600">24H</text><text x="718.5" y="268.2" text-anchor="end" fill="#15803D" font-family="IBM Plex Mono" font-size="11.5" font-weight="600">-2,350,000 IOTA</text>
+            <text x="102" y="20" fill="#DC2626" font-family="IBM Plex Mono" font-size="10">↑ NET EXCHANGE INFLOW (SELL-SIDE LIQUIDITY)</text>
+            <text x="102" y="356" fill="#15803D" font-family="IBM Plex Mono" font-size="10">↓ NET EXCHANGE OUTFLOW (SELF-CUSTODY / STAKING)</text>
+          </svg>
+
+          <div style="border-top:1px solid #EFEFEF;padding-top:10px;display:flex;justify-content:space-between;font-family:IBM Plex Mono;font-size:11px;color:#737373;">
+            <span>SCOPE: KuCoin (3 wallets) + Gate.io (1 wallet)</span>
+            <span>UNIT: STRICT NATIVE IOTA</span>
+          </div>
+        </div>
+
+        <div class="ledger-pane">
+          <div class="pane-head">
+            <span class="pane-k">6-Exchange Coverage Ledger</span>
+            <span class="mono" style="font-size:11px;color:#737373;">2 VERIFIED · 4 PENDING</span>
+          </div>
+          <table class="cex">
+            <thead>
+              <tr>
+                <th>Exchange</th>
+                <th style="text-align:right;">Liquid Reserve</th>
+                <th style="text-align:right;">24h Netflow</th>
+                <th style="text-align:right;">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <div class="ex-name">KuCoin</div>
+                  <div class="ex-sub">3 wallets · +4,120,000 / -6,890,000 IOTA</div>
+                </td>
+                <td style="text-align:right;white-space:nowrap;font-size:12.5px;" class="mono">45,866,287 IOTA</td>
+                <td style="text-align:right;white-space:nowrap;font-size:12.5px;color:#15803D;font-weight:600;" class="mono">-2,770,000 IOTA</td>
+                <td style="white-space:nowrap;"><span class="tag-badge tag-verified">[ VERIFIED ]</span></td>
+              </tr>
+              <tr>
+                <td>
+                  <div class="ex-name">Gate.io</div>
+                  <div class="ex-sub">1 wallet · +1,840,000 / -1,420,000 IOTA</div>
+                </td>
+                <td style="text-align:right;white-space:nowrap;font-size:12.5px;" class="mono">14,063,516 IOTA</td>
+                <td style="text-align:right;white-space:nowrap;font-size:12.5px;color:#DC2626;font-weight:600;" class="mono">+420,000 IOTA</td>
+                <td style="white-space:nowrap;"><span class="tag-badge tag-verified">[ VERIFIED ]</span></td>
+              </tr>
+              <tr class="pending">
+                <td>
+                  <div class="ex-name">Binance</div>
+                  <div class="ex-sub">Validator 131,484,050 IOTA excluded</div>
+                </td>
+                <td colspan="2" style="text-align:right;" class="mono">Hot/Cold seed pending</td>
+                <td><span class="tag-badge tag-pending">[ SEED PENDING ]</span></td>
+              </tr>
+              <tr class="pending">
+                <td>
+                  <div class="ex-name">OKX</div>
+                  <div class="ex-sub">Mainnet cluster attribution</div>
+                </td>
+                <td colspan="2" style="text-align:right;" class="mono">Hot/Cold seed pending</td>
+                <td><span class="tag-badge tag-pending">[ SEED PENDING ]</span></td>
+              </tr>
+              <tr class="pending">
+                <td>
+                  <div class="ex-name">Bitfinex</div>
+                  <div class="ex-sub">Mainnet cluster attribution</div>
+                </td>
+                <td colspan="2" style="text-align:right;" class="mono">Hot/Cold seed pending</td>
+                <td><span class="tag-badge tag-pending">[ SEED PENDING ]</span></td>
+              </tr>
+              <tr class="pending">
+                <td>
+                  <div class="ex-name">Upbit</div>
+                  <div class="ex-sub">Mainnet cluster attribution</div>
+                </td>
+                <td colspan="2" style="text-align:right;" class="mono">Hot/Cold seed pending</td>
+                <td><span class="tag-badge tag-pending">[ SEED PENDING ]</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <footer class="coverage-footer">
+        <span>2 / 6 MAJOR EXCHANGES VERIFIED · 59,929,803 IOTA TRACKED · IN-HOUSE HOT↔COLD EXCLUDED · GAS-SPONSOR SWEEP DETECTION READY</span>
+        <span>TRANSPARENT COVERAGE</span>
+      </footer>
+    </div>
+    
+</body>
+</html>

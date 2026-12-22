@@ -1,0 +1,36 @@
+# Secrets & local environment (NEVER commit API keys or credentials)
+.env
+.env.*
+!.env.example
+
+# Python caches & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local verification screenshots & temporary artifacts
+tests/screenshots/
+*.log
+*.tmp
+*.bak
+.tmp/
+tmp/
+
+# Local tooling / Cloudflare Wrangler state
+.wrangler/
+node_modules/
+
+# OS & Editor clutter
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo

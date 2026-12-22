@@ -1,0 +1,3 @@
+# IOTA Analyzer — Stage 1 (€0/mo) Live Snapshot Fetcher Dependencies
+# Core HTTP, JSON, date/time, and filesystem logic use Python 3.12 stdlib only.
+PyYAML>=6.0.1

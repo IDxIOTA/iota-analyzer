@@ -1,0 +1,4 @@
+# IOTA Analyzer — Independent Mainnet Fundamental Intelligence
+# Allow full search-engine indexing (including /data/ fetches required for client-side rendering).
+User-agent: *
+Allow: /

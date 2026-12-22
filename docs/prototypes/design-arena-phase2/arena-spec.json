@@ -1,0 +1,94 @@
+{
+  "arenaId": "iota-analyzer-phase2-v1",
+  "title": "IOTA Analyzer — Design Preference Arena (Phase 2: Gesamt-Architektur & Hybride)",
+  "subtitle": "Blindvergleich für Gesamt-Seitenkomposition, Börsen-Hybrid (B+C) & Real-World-Detailansicht · Gelockte Phase-1-Gewinner · Live-Mainnet-Daten (Epoch 585)",
+  "quickTags": [
+    "Beste Gesamt-Übersicht",
+    "Wenig Scroll-Bedarf",
+    "Klarste Navigation",
+    "Stärkste Börsen-Kombi",
+    "Beste Real-World-Tiefe",
+    "Faire HFT-Einordnung",
+    "Ruhige & luftige Abstände",
+    "Zu dicht / gedrängt",
+    "Zu viel Leerraum",
+    "Mix aus zwei Optionen gewünscht"
+  ],
+  "rounds": [
+    {
+      "id": "p2-r01-fullpage-layout",
+      "title": "Gesamt-Layout & Informations-Architektur auf einen Blick",
+      "question": "Welche Gesamt-Seitenarchitektur ordnet alle gewonnenen Phase-1-Module am klarsten und ohne Scroll-Wüste an?",
+      "options": [
+        {
+          "image": "assets/p2-r01-a.png",
+          "variantId": "p2-r01-tabbed-workstation",
+          "source": "HTML/CSS + SVG",
+          "internalTitle": "Tabbed Analytical Workstation (58/42 Above-the-Fold)"
+        },
+        {
+          "image": "assets/p2-r01-b.png",
+          "variantId": "p2-r01-editorial-dossier",
+          "source": "HTML/CSS + SVG",
+          "internalTitle": "Structured Multi-Section Editorial Dossier (Left [01]-[05] Rail)"
+        },
+        {
+          "image": "assets/p2-r01-c.png",
+          "variantId": "p2-r01-asymmetric-terminal",
+          "source": "HTML/CSS + SVG",
+          "internalTitle": "Asymmetric Institutional Terminal Grid (72% Spine + 28% Macro Rail)"
+        }
+      ]
+    },
+    {
+      "id": "p2-r02-exchange-hybrid",
+      "title": "Börsen-Hybrid — 14-Tage-Trend (B) & Spiegel-Tabelle (C)",
+      "question": "Wie kombinieren wir das 14-Tage-Netflow-Stabdiagramm (B) und die einheitliche Spiegel-Flow-Tabelle (C) am überzeugendsten?",
+      "options": [
+        {
+          "image": "assets/p2-r02-a.png",
+          "variantId": "p2-r02-vertical-stack-hybrid",
+          "source": "HTML/CSS + SVG",
+          "internalTitle": "Vertical Stack (Wide 14d Stem Plot Above Mirror-Flow Table)"
+        },
+        {
+          "image": "assets/p2-r02-b.png",
+          "variantId": "p2-r02-side-by-side-42-58",
+          "source": "HTML/CSS + SVG",
+          "internalTitle": "Side-by-Side 42/58 Split (14d Stem + 7d Cumulative | Mirror Table)"
+        },
+        {
+          "image": "assets/p2-r02-c.png",
+          "variantId": "p2-r02-top-ledger-drilldown-drawer",
+          "source": "HTML/CSS + SVG",
+          "internalTitle": "Integrated Top Mirror Ledger + Bottom Stem & Wallet Custody Drawer"
+        }
+      ]
+    },
+    {
+      "id": "p2-r03-realworld-deepdive",
+      "title": "Fokus-Ansicht „Real-World & Fee Attribution“",
+      "question": "Wie präsentieren wir die Detail-Ansicht für Real-World-Projekte (TWIN, Salus, IncucaiID, Orobo) inklusive transparenter Einordnung von REAL Markets & Pyth am stärksten?",
+      "options": [
+        {
+          "image": "assets/p2-r03-a.png",
+          "variantId": "p2-r03-dual-scale-hero-matrix",
+          "source": "HTML/CSS + SVG",
+          "internalTitle": "Dual-Scale Attribution Hero + Compact Matrix & Shared-Rail Callout"
+        },
+        {
+          "image": "assets/p2-r03-b.png",
+          "variantId": "p2-r03-sector-scorecard-segmented",
+          "source": "HTML/CSS + SVG",
+          "internalTitle": "4-Card Sector Scorecard + Grouped Real-World / HFT / Watchlist Ledger"
+        },
+        {
+          "image": "assets/p2-r03-c.png",
+          "variantId": "p2-r03-matrix-spotlight-dossier",
+          "source": "HTML/CSS + SVG",
+          "internalTitle": "Project Telemetry Matrix + Right-Side 4-Project Spotlight Dossier"
+        }
+      ]
+    }
+  ]
+}

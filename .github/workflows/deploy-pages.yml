@@ -1,0 +1,103 @@
+name: Deploy Static Web to GitHub Pages
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'web/**'
+      - '.github/workflows/deploy-pages.yml'
+  workflow_run:
+    # GITHUB_TOKEN pushes from Refresh Mainnet Snapshot do not trigger on:push,
+    # so workflow_run guarantees GitHub Pages updates cleanly after each 2h snapshot commit.
+    workflows: ['Refresh Mainnet Snapshot']
+    types:
+      - completed
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  check_pages:
+    name: Check GitHub Pages Status
+    runs-on: ubuntu-latest
+    # On private repos (where GitHub Pages requires GitHub Pro and Actions minutes are capped),
+    # skip at scheduler level (0 billed minutes) unless manually dispatched or explicitly enabled.
+    if: >-
+      (
+        github.event_name != 'workflow_run' ||
+        (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == github.event.repository.default_branch)
+      ) && (
+        github.event.repository.private == false ||
+        github.event_name == 'workflow_dispatch' ||
+        vars.ENABLE_GITHUB_PAGES == 'true'
+      )
+    outputs:
+      enabled: ${{ steps.check.outputs.enabled }}
+    steps:
+      - name: Check whether GitHub Pages (GitHub Actions source) is enabled
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          STATUS=$(curl -s -o /tmp/pages.json -w "%{http_code}" \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/${{ github.repository }}/pages")
+
+          if [ "$STATUS" = "200" ]; then
+            BUILD_TYPE=$(python3 -c 'import json; print(json.load(open("/tmp/pages.json")).get("build_type", ""))')
+            if [ "$BUILD_TYPE" = "workflow" ]; then
+              echo "GitHub Pages (GitHub Actions source) is active. Proceeding to publish web/."
+              echo "enabled=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "GitHub Pages build_type is '${BUILD_TYPE}' (expected 'workflow'). Skipping deploy."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "GitHub Pages is not enabled for this repository (HTTP ${STATUS}; e.g. Cloudflare Pages active). Skipping cleanly."
+          echo "enabled=false" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    name: Publish web/ to GitHub Pages
+    needs: check_pages
+    if: needs.check_pages.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout latest default branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch || github.ref_name }}
+          fetch-depth: 1
+
+      - name: Verify web/ bundle before publish
+        run: |
+          test -f web/index.html
+          test -f web/data/snapshot.json
+          test -f web/data/snapshot.js
+          echo "Verified static web/ directory is ready for GitHub Pages deployment."
+
+      - name: Setup GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload static web/ artifact only
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

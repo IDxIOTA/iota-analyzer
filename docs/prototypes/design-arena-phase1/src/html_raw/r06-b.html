@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>R06-B Warm Technical Archival + Deep Teal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+
+:root {
+  --bg: #FFFFFF;
+  --surface: #FAFAFA;
+  --ink: #000000;
+  --ink-2: #4A4A4A;
+  --ink-3: #737373;
+  --line: #E2E2E2;
+  --line-strong: #000000;
+  --cobalt: #1E40AF;
+  --teal: #0F766E;
+  --emerald: #15803D;
+  --ochre: #B45309;
+  --red: #DC2626;
+  --sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+  --index: "Courier Prime", ui-monospace, monospace;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 1600px;
+  height: 900px;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+}
+
+.num, .mono {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.idx {
+  font-family: var(--index);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+}
+
+.live-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: var(--emerald);
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+.tag-badge {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.tag-verified {
+  color: var(--emerald);
+  border-color: #B7DEC2;
+  background: #F4FBF6;
+}
+
+.tag-bot {
+  color: var(--ochre);
+  border-color: #EBD1A7;
+  background: #FEF9F0;
+}
+
+.tag-watch {
+  color: var(--ink-3);
+  border-color: #D8D8D8;
+  background: #FAFAFA;
+}
+
+.tag-pending {
+  color: var(--ochre);
+  border-color: #E6C99E;
+  background: #FDFBF7;
+}
+
+
+    html, body {
+      background: #F8F8F6;
+      color: #111111;
+    }
+    .page {
+      width: 1600px;
+      height: 900px;
+      padding: 40px 58px 38px;
+      display: flex;
+      flex-direction: column;
+      background: #F8F8F6;
+      color: #111111;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 18px;
+      border-bottom: 1px solid #1C1C19;
+    }
+    .brand {
+      font-size: 20px;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      color: #111111;
+    }
+    .tele {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: #4B4B45;
+    }
+    .tele strong { color: #111111; font-weight: 500; }
+    .dot-live {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      background: #15803D;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+
+    /* 4-Col KPI strip */
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border-bottom: 1px solid #DCDCD6;
+      margin-top: 26px;
+      padding-bottom: 28px;
+    }
+    .kpi {
+      padding: 0 28px;
+      border-right: 1px solid #DCDCD6;
+    }
+    .kpi:first-child { padding-left: 0; }
+    .kpi:last-child { border-right: none; padding-right: 0; }
+    .kpi-rule {
+      width: 40px;
+      height: 2px;
+      margin-bottom: 14px;
+    }
+    .kpi-k {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      color: #76766D;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+    .kpi-v {
+      font-family: var(--mono);
+      font-size: 28px;
+      font-weight: 500;
+      letter-spacing: -0.025em;
+      color: #111111;
+    }
+    .kpi-s {
+      font-size: 12.5px;
+      color: #4B4B45;
+      margin-top: 8px;
+    }
+
+    /* Bottom 2-col analytical split */
+    .split {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 40px;
+      margin-top: 28px;
+      min-height: 0;
+    }
+    .panel {
+      border: 1px solid #DCDCD6;
+      background: #F2F2ED;
+      padding: 22px 26px 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #DCDCD6;
+      margin-bottom: 14px;
+    }
+    .panel-title {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #111111;
+      font-weight: 500;
+    }
+    table.snap {
+      width: 100%;
+      border-collapse: collapse;
+      flex: 1;
+    }
+    table.snap th {
+      text-align: left;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: #76766D;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 6px 0 10px;
+      border-bottom: 1px solid #DCDCD6;
+    }
+    table.snap td {
+      padding: 17px 0;
+      border-bottom: 1px solid #DCDCD6;
+      vertical-align: middle;
+    }
+    table.snap tr:last-child td { border-bottom: none; }
+    .st-v {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      padding: 3px 8px;
+      color: #15803D;
+      border: 1px solid #BDDAC6;
+      background: #EEF7F1;
+    }
+    .st-b {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      padding: 3px 8px;
+      color: #B45309;
+      border: 1px solid #E4C89B;
+      background: #FBF4E8;
+    }
+    .foot {
+      margin-top: 20px;
+      padding-top: 12px;
+      border-top: 1px solid #DCDCD6;
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: #76766D;
+    }
+    
+  </style>
+</head>
+<body>
+
+    <div class="page">
+      <header class="topbar">
+        <div class="brand">IOTA ANALYZER<span style="color:#0F766E;">_</span></div>
+        <div class="tele">
+          <span><span class="dot-live"></span><strong>LIVE</strong> · IOTA MAINNET</span>
+          <span style="color:#DCDCD6;">|</span>
+          <span><strong>[ EPOCH 585 ]</strong> 24h cycle</span>
+          <span style="color:#DCDCD6;">|</span>
+          <span>CHK <strong>228,642,412</strong></span>
+          <span style="color:#DCDCD6;">|</span>
+          <span><strong>60</strong> VALIDATORS · NAKAMOTO <strong>7</strong></span>
+          <span style="color:#DCDCD6;">|</span>
+          <span><strong>$0.0252</strong> (-2.7% 24h)</span>
+        </div>
+      </header>
+
+      <section class="kpis">
+        <div class="kpi">
+          <div class="kpi-rule" style="background:#15803D;"></div>
+          <div class="kpi-k">Real Staking Yield</div>
+          <div class="kpi-v" style="color:#15803D;font-size:34px;">+5.19%</div>
+          <div class="kpi-s">10.72% Nominal APY − 5.53% Net Infl.</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-rule" style="background:#0F766E;"></div>
+          <div class="kpi-k">Total Staked</div>
+          <div class="kpi-v">2,433,335,711 <span style="font-size:13px;color:#76766D;">IOTA</span></div>
+          <div class="kpi-s">48.20% of 5,048,527,851 IOTA supply</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-rule" style="background:#111111;"></div>
+          <div class="kpi-k">Epoch 584 Net Issuance</div>
+          <div class="kpi-v">+764,733 <span style="font-size:13px;color:#76766D;">IOTA</span></div>
+          <div class="kpi-s">+767,001 IOTA minted · -2,268 IOTA burned</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-rule" style="background:#1E40AF;"></div>
+          <div class="kpi-k">Non-HFT Organic (24h)</div>
+          <div class="kpi-v">5,721 <span style="font-size:13px;color:#76766D;">TX</span></div>
+          <div class="kpi-s">3,430 TX Real-World (60.0% share)</div>
+        </div>
+      </section>
+
+      <section class="split">
+        <div class="panel">
+          <div>
+            <div class="panel-head">
+              <span class="panel-title"><span class="idx" style="color:#76766D;margin-right:8px;">[ 01 ]</span>Non-HFT Organic 7-Epoch Trend (E578–E584)</span>
+              <span class="mono" style="font-size:11px;color:#0F766E;">5,721 TX / 24H</span>
+            </div>
+            <div style="display:flex;gap:22px;font-family:IBM Plex Mono;font-size:11px;margin-bottom:8px;">
+              <span style="color:#111111;"><span style="display:inline-block;width:14px;height:2px;background:#0F766E;vertical-align:middle;margin-right:6px;"></span>Total Non-HFT Organic</span>
+              <span style="color:#1E40AF;"><span style="display:inline-block;width:14px;height:2px;background:#1E40AF;vertical-align:middle;margin-right:6px;"></span>Real-World Enterprise Rails</span>
+            </div>
+          </div>
+          <svg width="100%" height="316" viewBox="0 0 740 316" fill="none">
+            <line x1="56" y1="276.0" x2="646" y2="276.0" stroke="#1C1C19" stroke-width="1"/><text x="48" y="280.0" text-anchor="end" fill="#76766D" font-family="IBM Plex Mono" font-size="10.5">0</text><line x1="56" y1="205.7" x2="646" y2="205.7" stroke="#DCDCD6" stroke-width="1"/><text x="48" y="209.7" text-anchor="end" fill="#76766D" font-family="IBM Plex Mono" font-size="10.5">2,000</text><line x1="56" y1="135.4" x2="646" y2="135.4" stroke="#DCDCD6" stroke-width="1"/><text x="48" y="139.4" text-anchor="end" fill="#76766D" font-family="IBM Plex Mono" font-size="10.5">4,000</text><line x1="56" y1="65.1" x2="646" y2="65.1" stroke="#DCDCD6" stroke-width="1"/><text x="48" y="69.1" text-anchor="end" fill="#76766D" font-family="IBM Plex Mono" font-size="10.5">6,000</text>
+            <polyline points="76.0,106.6 169.0,96.4 262.0,102.0 355.0,56.7 448.0,83.1 541.0,78.8 634.0,74.9" stroke="#0F766E" stroke-width="2" fill="none"/>
+            <polyline points="76.0,184.3 169.0,176.2 262.0,178.0 355.0,145.6 448.0,163.9 541.0,159.3 634.0,155.5" stroke="#1E40AF" stroke-width="2" fill="none"/>
+            <rect x="73.0" y="103.6" width="6" height="6" fill="#0F766E"/><text x="76.0" y="96.6" text-anchor="middle" fill="#111111" font-family="IBM Plex Mono" font-size="10.5">4,820</text><rect x="73.5" y="181.8" width="5" height="5" fill="#1E40AF"/><text x="76.0" y="201.3" text-anchor="middle" fill="#1E40AF" font-family="IBM Plex Mono" font-size="10">2,610</text><text x="76.0" y="298" text-anchor="middle" fill="#4B4B45" font-family="IBM Plex Mono" font-size="11">E578</text><rect x="166.0" y="93.4" width="6" height="6" fill="#0F766E"/><text x="169.0" y="86.4" text-anchor="middle" fill="#111111" font-family="IBM Plex Mono" font-size="10.5">5,110</text><rect x="166.5" y="173.7" width="5" height="5" fill="#1E40AF"/><text x="169.0" y="193.2" text-anchor="middle" fill="#1E40AF" font-family="IBM Plex Mono" font-size="10">2,840</text><text x="169.0" y="298" text-anchor="middle" fill="#4B4B45" font-family="IBM Plex Mono" font-size="11">E579</text><rect x="259.0" y="99.0" width="6" height="6" fill="#0F766E"/><text x="262.0" y="92.0" text-anchor="middle" fill="#111111" font-family="IBM Plex Mono" font-size="10.5">4,950</text><rect x="259.5" y="175.5" width="5" height="5" fill="#1E40AF"/><text x="262.0" y="195.0" text-anchor="middle" fill="#1E40AF" font-family="IBM Plex Mono" font-size="10">2,790</text><text x="262.0" y="298" text-anchor="middle" fill="#4B4B45" font-family="IBM Plex Mono" font-size="11">E580</text><rect x="352.0" y="53.7" width="6" height="6" fill="#0F766E"/><text x="355.0" y="46.7" text-anchor="middle" fill="#111111" font-family="IBM Plex Mono" font-size="10.5">6,240</text><rect x="352.5" y="143.1" width="5" height="5" fill="#1E40AF"/><text x="355.0" y="162.6" text-anchor="middle" fill="#1E40AF" font-family="IBM Plex Mono" font-size="10">3,710</text><text x="355.0" y="298" text-anchor="middle" fill="#4B4B45" font-family="IBM Plex Mono" font-size="11">E581</text><rect x="445.0" y="80.1" width="6" height="6" fill="#0F766E"/><text x="448.0" y="73.1" text-anchor="middle" fill="#111111" font-family="IBM Plex Mono" font-size="10.5">5,490</text><rect x="445.5" y="161.4" width="5" height="5" fill="#1E40AF"/><text x="448.0" y="180.9" text-anchor="middle" fill="#1E40AF" font-family="IBM Plex Mono" font-size="10">3,190</text><text x="448.0" y="298" text-anchor="middle" fill="#4B4B45" font-family="IBM Plex Mono" font-size="11">E582</text><rect x="538.0" y="75.8" width="6" height="6" fill="#0F766E"/><text x="541.0" y="68.8" text-anchor="middle" fill="#111111" font-family="IBM Plex Mono" font-size="10.5">5,610</text><rect x="538.5" y="156.8" width="5" height="5" fill="#1E40AF"/><text x="541.0" y="176.3" text-anchor="middle" fill="#1E40AF" font-family="IBM Plex Mono" font-size="10">3,320</text><text x="541.0" y="298" text-anchor="middle" fill="#4B4B45" font-family="IBM Plex Mono" font-size="11">E583</text><rect x="631.0" y="71.9" width="6" height="6" fill="#0F766E"/><rect x="631.5" y="153.0" width="5" height="5" fill="#1E40AF"/><text x="634.0" y="298" text-anchor="middle" fill="#4B4B45" font-family="IBM Plex Mono" font-size="11">E584</text>
+            <text x="654" y="78.9" fill="#0F766E" font-family="IBM Plex Mono" font-size="11.5" font-weight="600">5,721 TX</text>
+            <text x="654" y="159.5" fill="#1E40AF" font-family="IBM Plex Mono" font-size="11.5" font-weight="600">3,430 TX</text>
+          </svg>
+        </div>
+
+        <div class="panel">
+          <div>
+            <div class="panel-head">
+              <span class="panel-title"><span class="idx" style="color:#76766D;margin-right:8px;">[ 02 ]</span>Verified Package Attribution Snapshot</span>
+              <span class="mono" style="font-size:11px;color:#76766D;">MAINNET REGISTRY</span>
+            </div>
+          </div>
+          <table class="snap">
+            <thead>
+              <tr>
+                <th>Project</th>
+                <th style="text-align:right;">Cumulative TX</th>
+                <th style="text-align:right;">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <div style="font-size:14.5px;font-weight:500;color:#111111;">IOTA Notarization</div>
+                  <div class="mono" style="font-size:11px;color:#76766D;margin-top:2px;">Shared Enterprise Rail · 95.0% sponsored</div>
+                </td>
+                <td style="text-align:right;font-size:14px;" class="mono">616,341 TX</td>
+                <td style="text-align:right;"><span class="st-v">[ LIVE · VERIFIED ]</span></td>
+              </tr>
+              <tr>
+                <td>
+                  <div style="font-size:14.5px;font-weight:500;color:#111111;">TWIN ImmutableProof</div>
+                  <div class="mono" style="font-size:11px;color:#76766D;margin-top:2px;">Global Trade / ADAPT · 94.2% sponsored</div>
+                </td>
+                <td style="text-align:right;font-size:14px;" class="mono">6,036 TX</td>
+                <td style="text-align:right;"><span class="st-v">[ LIVE · VERIFIED ]</span></td>
+              </tr>
+              <tr>
+                <td>
+                  <div style="font-size:14.5px;font-weight:500;color:#111111;">Salus Platform</div>
+                  <div class="mono" style="font-size:11px;color:#76766D;margin-top:2px;">Critical Minerals RWA · 30 batch pkgs</div>
+                </td>
+                <td style="text-align:right;font-size:14px;" class="mono">97 TX</td>
+                <td style="text-align:right;"><span class="st-v">[ LIVE · VERIFIED ]</span></td>
+              </tr>
+              <tr>
+                <td>
+                  <div style="font-size:14.5px;font-weight:500;color:#111111;">REAL Markets (Perps)</div>
+                  <div class="mono" style="font-size:11px;color:#76766D;margin-top:2px;">Automated Perps / HFT · 99.9% sponsored</div>
+                </td>
+                <td style="text-align:right;font-size:14px;color:#B45309;" class="mono">1,885,182 TX</td>
+                <td style="text-align:right;"><span class="st-b">[ BOT-HEAVY ]</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <footer class="foot">
+        <span>STORAGE FUND: 42,540 IOTA (100% REFUNDABLE) · VERIFIED CEX RESERVES: 59,929,803 IOTA (2 / 6 EXCHANGES)</span>
+        <span>35.1 RAW TPS · 12.6 PTB TPS · 0.5% ORGANIC SHARE</span>
+      </footer>
+    </div>
+    
+</body>
+</html>

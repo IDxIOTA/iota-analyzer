@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>R03-A 3-Stage Signal Funnel + Organic Trend</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+
+:root {
+  --bg: #FFFFFF;
+  --surface: #FAFAFA;
+  --ink: #000000;
+  --ink-2: #4A4A4A;
+  --ink-3: #737373;
+  --line: #E2E2E2;
+  --line-strong: #000000;
+  --cobalt: #1E40AF;
+  --teal: #0F766E;
+  --emerald: #15803D;
+  --ochre: #B45309;
+  --red: #DC2626;
+  --sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+  --index: "Courier Prime", ui-monospace, monospace;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 1600px;
+  height: 900px;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+}
+
+.num, .mono {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.idx {
+  font-family: var(--index);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+}
+
+.live-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: var(--emerald);
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+.tag-badge {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.tag-verified {
+  color: var(--emerald);
+  border-color: #B7DEC2;
+  background: #F4FBF6;
+}
+
+.tag-bot {
+  color: var(--ochre);
+  border-color: #EBD1A7;
+  background: #FEF9F0;
+}
+
+.tag-watch {
+  color: var(--ink-3);
+  border-color: #D8D8D8;
+  background: #FAFAFA;
+}
+
+.tag-pending {
+  color: var(--ochre);
+  border-color: #E6C99E;
+  background: #FDFBF7;
+}
+
+
+    .page {
+      width: 1600px;
+      height: 900px;
+      padding: 48px 60px 44px;
+      display: flex;
+      flex-direction: column;
+      background: #FFFFFF;
+    }
+    .sec-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding-bottom: 18px;
+      border-bottom: 1px solid #000000;
+      margin-bottom: 30px;
+    }
+    .sec-title {
+      margin: 6px 0 0;
+      font-size: 30px;
+      font-weight: 300;
+      letter-spacing: -0.02em;
+    }
+    .split {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 0.92fr 1.18fr;
+      gap: 48px;
+      min-height: 0;
+    }
+    .pane {
+      display: flex;
+      flex-direction: column;
+    }
+    .pane-title {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+      margin-bottom: 16px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .funnel-stage {
+      border: 1px solid #E2E2E2;
+      padding: 16px 20px;
+      background: #FFFFFF;
+    }
+    .funnel-stage.highlight {
+      border-color: #000000;
+      border-top: 2px solid var(--cobalt);
+      background: #FAFAFA;
+    }
+    .fs-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 6px;
+    }
+    .fs-name {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      letter-spacing: 0.06em;
+      color: var(--ink-2);
+      text-transform: uppercase;
+    }
+    .fs-val {
+      font-family: var(--mono);
+      font-size: 22px;
+      font-weight: 600;
+      color: #000000;
+    }
+    .fs-desc {
+      font-size: 12.5px;
+      color: var(--ink-3);
+    }
+    .filter-step {
+      margin-left: 26px;
+      border-left: 1px solid #000000;
+      padding: 12px 0 12px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .filter-tag {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-3);
+    }
+    .filter-num {
+      font-family: var(--mono);
+      font-size: 14px;
+      font-weight: 500;
+    }
+    .organic-split {
+      margin-top: 14px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      padding-top: 14px;
+      border-top: 1px solid #E2E2E2;
+    }
+    .os-box {
+      padding-left: 12px;
+    }
+    .chart-box {
+      flex: 1;
+      border: 1px solid #E2E2E2;
+      padding: 24px 26px 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .footnote {
+      margin-top: 20px;
+      padding-top: 14px;
+      border-top: 1px solid #E2E2E2;
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--ink-3);
+    }
+    
+  </style>
+</head>
+<body>
+
+    <div class="page">
+      <header class="sec-head">
+        <div>
+          <div class="idx" style="font-size:13px;color:#737373;">[ 02 ] SIGNAL VS. NOISE · 3-STAGE ISOLATION FUNNEL</div>
+          <h1 class="sec-title">Separating Organic &amp; Real-World Adoption from System &amp; HFT Noise</h1>
+        </div>
+        <div class="mono" style="font-size:12px;color:#4A4A4A;">EPOCH 584 (24H) · 3,035,416 RAW TX</div>
+      </header>
+
+      <section class="split">
+        <div class="pane">
+          <div class="pane-title"><span>Epoch 584 Signal Isolation Funnel</span><span>100.0% → 0.19%</span></div>
+
+          <div class="funnel-stage">
+            <div class="fs-top">
+              <span class="fs-name">Stage 01 · Total Raw Mainnet TX</span>
+              <span class="fs-val">3,035,416 TX</span>
+            </div>
+            <div class="fs-desc">100.0% of Epoch 584 executed transactions (24h window)</div>
+          </div>
+
+          <div class="filter-step">
+            <div>
+              <div class="filter-tag">FILTER OUT · SYSTEM &amp; CONSENSUS TX</div>
+              <div style="font-size:12px;color:#737373;margin-top:2px;">Checkpoint consensus &amp; internal state updates</div>
+            </div>
+            <div style="text-align:right;">
+              <div class="filter-num" style="color:#4A4A4A;">−1,891,865 TX</div>
+              <div class="mono" style="font-size:11px;color:#737373;">62.3% of raw</div>
+            </div>
+          </div>
+
+          <div class="funnel-stage">
+            <div class="fs-top">
+              <span class="fs-name">Stage 02 · User &amp; App PTBs</span>
+              <span class="fs-val">1,143,551 TX</span>
+            </div>
+            <div class="fs-desc">37.7% of raw TX — dominated by automated perps/oracle cranks</div>
+          </div>
+
+          <div class="filter-step">
+            <div>
+              <div class="filter-tag" style="color:#B45309;">FILTER OUT · AUTOMATED PERPS / HFT CRANKS</div>
+              <div style="font-size:12px;color:#737373;margin-top:2px;">REAL Markets + Pyth Lazer (99.9% gas-sponsored)</div>
+            </div>
+            <div style="text-align:right;">
+              <div class="filter-num" style="color:#B45309;">−1,137,830 TX</div>
+              <div class="mono" style="font-size:11px;color:#B45309;">37.5% of raw</div>
+            </div>
+          </div>
+
+          <div class="funnel-stage highlight">
+            <div class="fs-top">
+              <span class="fs-name" style="color:#1E40AF;font-weight:600;">Stage 03 · Isolated Non-HFT Organic Signal</span>
+              <span class="fs-val">5,721 TX</span>
+            </div>
+            <div class="fs-desc">0.19% of raw volume — high-signal economic &amp; enterprise activity</div>
+            <div class="organic-split">
+              <div class="os-box" style="border-left:2px solid #1E40AF;">
+                <div class="mono" style="font-size:11px;color:#1E40AF;">REAL-WORLD &amp; ENTERPRISE</div>
+                <div class="mono" style="font-size:19px;font-weight:600;margin:4px 0;">3,430 TX</div>
+                <div style="font-size:11.5px;color:#4A4A4A;">60.0% organic · 0.11% raw<br>Notarization, Identity, TuringCerts, TWIN, ObjectID, Salus</div>
+              </div>
+              <div class="os-box" style="border-left:2px solid #0F766E;">
+                <div class="mono" style="font-size:11px;color:#0F766E;">DEFI, STAKING &amp; TRANSFERS</div>
+                <div class="mono" style="font-size:19px;font-weight:600;margin:4px 0;">2,291 TX</div>
+                <div style="font-size:11.5px;color:#4A4A4A;">40.0% organic · 0.08% raw<br>Native transfers, staking ops &amp; spot DeFi</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="pane">
+          <div class="pane-title">
+            <span>Dedicated 7-Epoch Organic Signal Trend (E578–E584)</span>
+            <span>LINEAR ORGANIC AXIS (0 – 7,000 TX)</span>
+          </div>
+          <div class="chart-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+              <div style="display:flex;gap:24px;font-family:IBM Plex Mono;font-size:12px;">
+                <span><span style="display:inline-block;width:16px;height:2px;background:#000000;vertical-align:middle;margin-right:8px;"></span>Total Non-HFT Organic (5,721 TX)</span>
+                <span style="color:#1E40AF;"><span style="display:inline-block;width:16px;height:2px;background:#1E40AF;vertical-align:middle;margin-right:8px;"></span>Real-World Enterprise Rails (3,430 TX)</span>
+              </div>
+              <span class="mono" style="font-size:11.5px;color:#15803D;">+18.7% E578→E584</span>
+            </div>
+
+            <svg width="100%" height="430" viewBox="0 0 770 430" fill="none">
+              <line x1="64" y1="384.0" x2="660" y2="384.0" stroke="#000000" stroke-width="1"/><text x="54" y="388.0" text-anchor="end" fill="#737373" font-family="IBM Plex Mono" font-size="11">0</text><line x1="64" y1="334.0" x2="660" y2="334.0" stroke="#EFEFEF" stroke-width="1"/><text x="54" y="338.0" text-anchor="end" fill="#737373" font-family="IBM Plex Mono" font-size="11">1,000</text><line x1="64" y1="284.0" x2="660" y2="284.0" stroke="#EFEFEF" stroke-width="1"/><text x="54" y="288.0" text-anchor="end" fill="#737373" font-family="IBM Plex Mono" font-size="11">2,000</text><line x1="64" y1="234.0" x2="660" y2="234.0" stroke="#EFEFEF" stroke-width="1"/><text x="54" y="238.0" text-anchor="end" fill="#737373" font-family="IBM Plex Mono" font-size="11">3,000</text><line x1="64" y1="184.0" x2="660" y2="184.0" stroke="#EFEFEF" stroke-width="1"/><text x="54" y="188.0" text-anchor="end" fill="#737373" font-family="IBM Plex Mono" font-size="11">4,000</text><line x1="64" y1="134.0" x2="660" y2="134.0" stroke="#EFEFEF" stroke-width="1"/><text x="54" y="138.0" text-anchor="end" fill="#737373" font-family="IBM Plex Mono" font-size="11">5,000</text><line x1="64" y1="84.0" x2="660" y2="84.0" stroke="#EFEFEF" stroke-width="1"/><text x="54" y="88.0" text-anchor="end" fill="#737373" font-family="IBM Plex Mono" font-size="11">6,000</text><line x1="64" y1="34.0" x2="660" y2="34.0" stroke="#EFEFEF" stroke-width="1"/><text x="54" y="38.0" text-anchor="end" fill="#737373" font-family="IBM Plex Mono" font-size="11">7,000</text>
+              <polyline points="72.0,143.0 168.3,128.5 264.7,136.5 361.0,72.0 457.3,109.5 553.7,103.5 650.0,97.9" stroke="#000000" stroke-width="2" fill="none"/>
+              <polyline points="72.0,253.5 168.3,242.0 264.7,244.5 361.0,198.5 457.3,224.5 553.7,218.0 650.0,212.5" stroke="#1E40AF" stroke-width="2" fill="none"/>
+              <line x1="72.0" y1="143.0" x2="72.0" y2="253.5" stroke="#E6ECF8" stroke-width="1" stroke-dasharray="2 2"/><rect x="69.0" y="140.0" width="6" height="6" fill="#000000"/><text x="72.0" y="132.0" text-anchor="middle" fill="#000000" font-family="IBM Plex Mono" font-size="11" font-weight="500">4,820</text><rect x="69.0" y="250.5" width="6" height="6" fill="#1E40AF"/><text x="72.0" y="270.5" text-anchor="middle" fill="#1E40AF" font-family="IBM Plex Mono" font-size="11">2,610</text><text x="72.0" y="408" text-anchor="middle" fill="#4A4A4A" font-family="IBM Plex Mono" font-size="11.5">E578</text><line x1="168.3" y1="128.5" x2="168.3" y2="242.0" stroke="#E6ECF8" stroke-width="1" stroke-dasharray="2 2"/><rect x="165.3" y="125.5" width="6" height="6" fill="#000000"/><text x="168.3" y="117.5" text-anchor="middle" fill="#000000" font-family="IBM Plex Mono" font-size="11" font-weight="500">5,110</text><rect x="165.3" y="239.0" width="6" height="6" fill="#1E40AF"/><text x="168.3" y="259.0" text-anchor="middle" fill="#1E40AF" font-family="IBM Plex Mono" font-size="11">2,840</text><text x="168.3" y="408" text-anchor="middle" fill="#4A4A4A" font-family="IBM Plex Mono" font-size="11.5">E579</text><line x1="264.7" y1="136.5" x2="264.7" y2="244.5" stroke="#E6ECF8" stroke-width="1" stroke-dasharray="2 2"/><rect x="261.7" y="133.5" width="6" height="6" fill="#000000"/><text x="264.7" y="125.5" text-anchor="middle" fill="#000000" font-family="IBM Plex Mono" font-size="11" font-weight="500">4,950</text><rect x="261.7" y="241.5" width="6" height="6" fill="#1E40AF"/><text x="264.7" y="261.5" text-anchor="middle" fill="#1E40AF" font-family="IBM Plex Mono" font-size="11">2,790</text><text x="264.7" y="408" text-anchor="middle" fill="#4A4A4A" font-family="IBM Plex Mono" font-size="11.5">E580</text><line x1="361.0" y1="72.0" x2="361.0" y2="198.5" stroke="#E6ECF8" stroke-width="1" stroke-dasharray="2 2"/><rect x="358.0" y="69.0" width="6" height="6" fill="#000000"/><text x="361.0" y="61.0" text-anchor="middle" fill="#000000" font-family="IBM Plex Mono" font-size="11" font-weight="500">6,240</text><rect x="358.0" y="195.5" width="6" height="6" fill="#1E40AF"/><text x="361.0" y="215.5" text-anchor="middle" fill="#1E40AF" font-family="IBM Plex Mono" font-size="11">3,710</text><text x="361.0" y="408" text-anchor="middle" fill="#4A4A4A" font-family="IBM Plex Mono" font-size="11.5">E581</text><line x1="457.3" y1="109.5" x2="457.3" y2="224.5" stroke="#E6ECF8" stroke-width="1" stroke-dasharray="2 2"/><rect x="454.3" y="106.5" width="6" height="6" fill="#000000"/><text x="457.3" y="98.5" text-anchor="middle" fill="#000000" font-family="IBM Plex Mono" font-size="11" font-weight="500">5,490</text><rect x="454.3" y="221.5" width="6" height="6" fill="#1E40AF"/><text x="457.3" y="241.5" text-anchor="middle" fill="#1E40AF" font-family="IBM Plex Mono" font-size="11">3,190</text><text x="457.3" y="408" text-anchor="middle" fill="#4A4A4A" font-family="IBM Plex Mono" font-size="11.5">E582</text><line x1="553.7" y1="103.5" x2="553.7" y2="218.0" stroke="#E6ECF8" stroke-width="1" stroke-dasharray="2 2"/><rect x="550.7" y="100.5" width="6" height="6" fill="#000000"/><text x="553.7" y="92.5" text-anchor="middle" fill="#000000" font-family="IBM Plex Mono" font-size="11" font-weight="500">5,610</text><rect x="550.7" y="215.0" width="6" height="6" fill="#1E40AF"/><text x="553.7" y="235.0" text-anchor="middle" fill="#1E40AF" font-family="IBM Plex Mono" font-size="11">3,320</text><text x="553.7" y="408" text-anchor="middle" fill="#4A4A4A" font-family="IBM Plex Mono" font-size="11.5">E583</text><line x1="650.0" y1="97.9" x2="650.0" y2="212.5" stroke="#E6ECF8" stroke-width="1" stroke-dasharray="2 2"/><rect x="647.0" y="94.9" width="6" height="6" fill="#000000"/><rect x="647.0" y="209.5" width="6" height="6" fill="#1E40AF"/><text x="650.0" y="408" text-anchor="middle" fill="#4A4A4A" font-family="IBM Plex Mono" font-size="11.5">E584</text>
+              <!-- Direct end callouts -->
+              <text x="666" y="101.9" fill="#000000" font-family="IBM Plex Mono" font-size="11.5" font-weight="600">5,721 TX</text>
+              <text x="666" y="116.9" fill="#737373" font-family="IBM Plex Mono" font-size="10">ALL ORGANIC</text>
+              <text x="666" y="216.5" fill="#1E40AF" font-family="IBM Plex Mono" font-size="11.5" font-weight="600">3,430 TX</text>
+              <text x="666" y="231.5" fill="#1E40AF" font-family="IBM Plex Mono" font-size="10">60.0% SHARE</text>
+            </svg>
+
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid #E2E2E2;padding-top:14px;gap:16px;">
+              <div>
+                <div class="mono" style="font-size:10.5px;color:#737373;">7-EPOCH PEAK (E581)</div>
+                <div class="mono" style="font-size:15px;font-weight:500;margin-top:3px;">6,240 TX <span style="color:#1E40AF;font-size:12px;">(3,710 RW)</span></div>
+              </div>
+              <div>
+                <div class="mono" style="font-size:10.5px;color:#737373;">REAL-WORLD SHARE (E584)</div>
+                <div class="mono" style="font-size:15px;font-weight:500;margin-top:3px;color:#1E40AF;">60.0% of Organic</div>
+              </div>
+              <div>
+                <div class="mono" style="font-size:10.5px;color:#737373;">DEFI / TRANSFERS (E584)</div>
+                <div class="mono" style="font-size:15px;font-weight:500;margin-top:3px;color:#0F766E;">2,291 TX (40.0%)</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <footer class="footnote">
+        <span>ISOLATION RULE: Separating System (62.3%) and Automated HFT Perps Bots (37.5%) prevents linear-axis collapse of the 5,721 TX/day organic signal.</span>
+        <span>IOTA MAINNET · EPOCHS 578–584</span>
+      </footer>
+    </div>
+    
+</body>
+</html>

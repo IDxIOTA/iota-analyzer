@@ -1,0 +1,169 @@
+{
+  "arenaId": "iota-analyzer-phase1-v1",
+  "title": "IOTA Analyzer — Design Preference Arena (Phase 1: Einzelmodule)",
+  "subtitle": "Blindvergleich der 6 Kernmodule im Swiss-Technical-Editorial-Stil · 1 Design-Variable pro Runde · Live-Mainnet-Daten (Epoch 584/585)",
+  "quickTags": [
+    "Klarere Hierarchie",
+    "Bessere Datendichte",
+    "Schärfere Typografie & Zahlen",
+    "Stärkere Grafik / Chart",
+    "Ruhiger & editorialer",
+    "Bessere Signal-Trennung",
+    "Bessere Abstände",
+    "Zu überladen",
+    "Zu wenig Kontext",
+    "Text zu klein / blass"
+  ],
+  "rounds": [
+    {
+      "id": "r01-telemetry-header",
+      "title": "Live-Telemetrie-Header & Navigation",
+      "question": "Welche Kopfzeilen-Architektur strukturiert Live-Status, Epoch-Telemetrie und Sektions-Navigation am klarsten?",
+      "options": [
+        {
+          "image": "assets/r01-a.png",
+          "variantId": "r01-dual-rail-telemetry",
+          "source": "HTML/CSS Prototype",
+          "internalTitle": "Dual-Rail Telemetry + Hairline Nav"
+        },
+        {
+          "image": "assets/r01-b.png",
+          "variantId": "r01-integrated-single-band",
+          "source": "Nano Banana",
+          "internalTitle": "Integrated Single-Band Masthead"
+        },
+        {
+          "image": "assets/r01-c.png",
+          "variantId": "r01-indexed-editorial-cadence",
+          "source": "HTML/CSS + SVG",
+          "internalTitle": "Indexed Editorial Header ([ 00 ]–[ 05 ]) + Epoch Cadence Bar"
+        }
+      ]
+    },
+    {
+      "id": "r02-monetary-kpis",
+      "title": "Monetäre Realität — KPI-Leiste",
+      "question": "Welche Darstellung vermittelt Real Staking Yield (+5,19 %), Staked Supply, Emission und Gas Burn am schnellsten?",
+      "options": [
+        {
+          "image": "assets/r02-a.png",
+          "variantId": "r02-asymmetric-yield-hero",
+          "source": "Nano Banana",
+          "internalTitle": "Asymmetric Real-Yield Hero + 2x2 Hairline Grid"
+        },
+        {
+          "image": "assets/r02-b.png",
+          "variantId": "r02-balanced-4col-strip",
+          "source": "HTML/CSS Prototype",
+          "internalTitle": "Balanced 4-Col Swiss Hairline Strip"
+        },
+        {
+          "image": "assets/r02-c.png",
+          "variantId": "r02-micro-spark-ledger",
+          "source": "HTML/CSS + SVG",
+          "internalTitle": "5-Col Micro-Spark Ledger + Net Issuance Equation"
+        }
+      ]
+    },
+    {
+      "id": "r03-signal-noise-chart",
+      "title": "Signal vs. Noise — Epoch-584-Zerlegung",
+      "question": "Welche Visualisierung trennt System- und HFT-Bot-Rauschen (99,8 %) am überzeugendsten vom organischen Real-World-Trend (5.721 TX/Tag)?",
+      "options": [
+        {
+          "image": "assets/r03-a.png",
+          "variantId": "r03-signal-funnel-trend",
+          "source": "HTML/CSS + SVG",
+          "internalTitle": "3-Stage Signal Funnel + Organic 7-Epoch Hairline Trend"
+        },
+        {
+          "image": "assets/r03-b.png",
+          "variantId": "r03-dual-scale-tufte",
+          "source": "HTML/CSS + SVG",
+          "internalTitle": "Dual-Scale Tufte Precision Chart (Raw Track + Non-HFT Line)"
+        },
+        {
+          "image": "assets/r03-c.png",
+          "variantId": "r03-small-multiples-4up",
+          "source": "Nano Banana",
+          "internalTitle": "4 Synchronized Small-Multiple Spark Panels"
+        }
+      ]
+    },
+    {
+      "id": "r04-adoption-table",
+      "title": "Real-World-Adoption & Package-Attribution",
+      "question": "Welche Tabellen-Struktur macht verifizierte Real-World-Projekte, Gas-Sponsoring und Bot-Abgrenzung am schnellsten erfassbar?",
+      "options": [
+        {
+          "image": "assets/r04-a.png",
+          "variantId": "r04-swiss-ledger-proportion-rules",
+          "source": "HTML/CSS Prototype",
+          "internalTitle": "Full-Width Swiss Ledger + 2px Proportion Rules"
+        },
+        {
+          "image": "assets/r04-b.png",
+          "variantId": "r04-grouped-split-matrix",
+          "source": "Nano Banana",
+          "internalTitle": "Grouped Split Matrix (Verified Real-World / Bot-Heavy / Watchlist)"
+        },
+        {
+          "image": "assets/r04-c.png",
+          "variantId": "r04-compact-spark-sponsor-matrix",
+          "source": "HTML/CSS + SVG",
+          "internalTitle": "Compact Matrix + Inline 7d Sparklines + Gasless Sponsor Meter"
+        }
+      ]
+    },
+    {
+      "id": "r05-exchange-netflows",
+      "title": "Börsen-Zuflüsse, Abflüsse & Netflow-Abdeckung",
+      "question": "Welche Darstellung kombiniert Netflow-Richtung, verifizierte Reserven (2/6 Börsen) und transparente Abdeckungshinweise am klarsten?",
+      "options": [
+        {
+          "image": "assets/r05-a.png",
+          "variantId": "r05-diverging-needle-disclosure",
+          "source": "Nano Banana",
+          "internalTitle": "Diverging Zero-Axis Needle Chart + Coverage Disclosure Bar"
+        },
+        {
+          "image": "assets/r05-b.png",
+          "variantId": "r05-split-14d-stem-ledger",
+          "source": "HTML/CSS + SVG",
+          "internalTitle": "60/40 Split (14d Stem Plot + 6-Exchange Coverage Ledger)"
+        },
+        {
+          "image": "assets/r05-c.png",
+          "variantId": "r05-unified-mirror-flow-table",
+          "source": "HTML/CSS + SVG",
+          "internalTitle": "Unified Mirror-Flow Balance Table with Reserve Bars"
+        }
+      ]
+    },
+    {
+      "id": "r06-canvas-typography",
+      "title": "Hintergrund, Typografie & Akzent-Polarität",
+      "question": "Welche Canvas-Tonalität und Akzent-Polarität wirkt für tägliche institutionelle IOTA-Analysen am angenehmsten und präzisesten?",
+      "options": [
+        {
+          "image": "assets/r06-a.png",
+          "variantId": "r06-pure-swiss-paper-cobalt",
+          "source": "HTML/CSS + SVG",
+          "internalTitle": "Pure Swiss Paper (#FFFFFF) + Cobalt (#1E40AF)"
+        },
+        {
+          "image": "assets/r06-b.png",
+          "variantId": "r06-warm-archival-deep-teal",
+          "source": "HTML/CSS + SVG",
+          "internalTitle": "Warm Technical Archival (#F8F8F6) + Deep Teal (#0F766E)"
+        },
+        {
+          "image": "assets/r06-c.png",
+          "variantId": "r06-ultra-lean-dark-slate",
+          "source": "Nano Banana",
+          "internalTitle": "Ultra-Lean Dark Scientific Slate (#0B0F14)"
+        }
+      ]
+    }
+  ]
+}

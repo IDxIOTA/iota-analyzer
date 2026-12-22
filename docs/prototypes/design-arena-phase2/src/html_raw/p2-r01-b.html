@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Phase 2 R01-B</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+
+:root {
+  --bg: #FFFFFF;
+  --surface: #FAFAFA;
+  --ink: #000000;
+  --ink-2: #4A4A4A;
+  --ink-3: #737373;
+  --line: #E2E2E2;
+  --line-soft: #EFEFEF;
+  --line-strong: #000000;
+  --cobalt: #1E40AF;
+  --slate: #334155;
+  --slate-soft: #F1F5F9;
+  --teal: #0F766E;
+  --emerald: #15803D;
+  --ochre: #B45309;
+  --red: #DC2626;
+  --sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+  --index: "Courier Prime", ui-monospace, monospace;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 1600px;
+  height: 900px;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+}
+
+.mono {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.idx {
+  font-family: var(--index);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+}
+
+.live-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  background: var(--emerald);
+  margin-right: 5px;
+  vertical-align: middle;
+}
+
+/* Badges: Strict neutral Slate-Cobalt for HFT Fee-Paying (NEVER warning/noise!) */
+.badge {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  white-space: nowrap;
+  line-height: 1.3;
+}
+
+.badge-verified {
+  color: var(--emerald);
+  border-color: #B7DEC2;
+  background: #F4FBF6;
+}
+
+.badge-hft {
+  color: #1E3A8A;
+  border-color: #C7D7F5;
+  background: #F3F6FC;
+}
+
+.badge-shared {
+  color: var(--cobalt);
+  border-color: #BFD2F8;
+  background: #F5F8FF;
+}
+
+.badge-watch {
+  color: var(--ink-3);
+  border-color: #D8D8D8;
+  background: #FAFAFA;
+}
+
+.badge-pending {
+  color: var(--ochre);
+  border-color: #E6C99E;
+  background: #FDFBF7;
+}
+
+/* Calmer, Tighter Dual-Rail Telemetry Header (Phase-1 R01-A + User Comment) */
+.hdr-rail-1 {
+  height: 30px;
+  background: #FAFAFA;
+  border-bottom: 1px solid #E2E2E2;
+  padding: 0 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: #737373;
+  letter-spacing: 0.025em;
+  flex-shrink: 0;
+}
+
+.hdr-grp {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.hdr-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.hdr-val {
+  color: #3A3A3A;
+  font-weight: 500;
+}
+
+.hdr-sep {
+  width: 1px;
+  height: 11px;
+  background: #DCDCDC;
+}
+
+.hdr-rail-2 {
+  height: 48px;
+  background: #FFFFFF;
+  border-bottom: 1px solid #000000;
+  padding: 0 36px;
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  font-family: var(--sans);
+  font-size: 15.5px;
+  font-weight: 500;
+  letter-spacing: 0.11em;
+  color: #000000;
+  white-space: nowrap;
+}
+
+.brand-cursor {
+  display: inline-block;
+  width: 8px;
+  height: 2px;
+  background: var(--cobalt);
+  margin-left: 3px;
+  transform: translateY(5px);
+}
+
+.nav-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 26px;
+}
+
+.nav-tab {
+  display: flex;
+  align-items: center;
+  font-size: 12.5px;
+  color: #525252;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  padding: 0 2px;
+  white-space: nowrap;
+}
+
+.nav-tab.active {
+  color: #000000;
+  font-weight: 500;
+  border-bottom: 2px solid var(--cobalt);
+}
+
+.win-toggle {
+  display: inline-flex;
+  align-self: center;
+  border: 1px solid #000000;
+}
+
+.win-btn {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  padding: 4px 9px;
+  color: #4A4A4A;
+  background: #FFFFFF;
+  border-right: 1px solid #E2E2E2;
+}
+
+.win-btn:last-child { border-right: none; }
+
+.win-btn.active {
+  background: #000000;
+  color: #FFFFFF;
+  font-weight: 500;
+}
+
+
+    .frame { width: 1600px; height: 900px; display: flex; flex-direction: column; background: #FFFFFF; }
+    .dossier-shell { flex: 1; display: grid; grid-template-columns: 118px 1fr; min-height: 0; }
+    .idx-rail { background: #FAFAFA; border-right: 1px solid #E2E2E2; padding: 20px 0 16px; display: flex; flex-direction: column; justify-content: space-between; }
+    .idx-item { padding: 11px 14px; border-left: 2px solid transparent; display: flex; flex-direction: column; gap: 2px; }
+    .idx-item.active { border-left: 2px solid #1E40AF; background: #FFFFFF; }
+    .idx-code { font-family: var(--index); font-size: 10.5px; color: #737373; }
+    .idx-item.active .idx-code { color: #1E40AF; font-weight: 700; }
+    .idx-lbl { font-size: 11.5px; color: #4A4A4A; }
+    .idx-item.active .idx-lbl { color: #000000; font-weight: 500; }
+    .main-flow { padding: 18px 46px 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 16px; min-height: 0; }
+    .band-head { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 6px; margin-bottom: 10px; border-bottom: 1px solid #000000; }
+    .band-title { font-size: 16px; font-weight: 400; color: #000000; letter-spacing: -0.01em; }
+    .band-k { font-family: var(--index); font-size: 12px; color: #1E40AF; font-weight: 700; margin-right: 10px; }
+    .band-meta { font-family: var(--mono); font-size: 10px; color: #737373; }
+    
+  </style>
+</head>
+<body>
+
+    <div class="frame">
+      
+    <div class="hdr-rail-1" style="padding:0 36px;">
+      <div class="hdr-grp">
+        <span class="hdr-item"><span class="live-dot"></span><span class="hdr-val">LIVE</span> IOTA MAINNET</span>
+        <span class="hdr-sep"></span>
+        <span class="hdr-item">EPOCH <span class="hdr-val">585</span> (24h)</span>
+        <span class="hdr-sep"></span>
+        <span class="hdr-item">CHK <span class="hdr-val">228,649,379</span></span>
+        <span class="hdr-sep"></span>
+        <span class="hdr-item">THROUGHPUT <span class="hdr-val">37.3</span> RAW · <span class="hdr-val">12.6</span> PTB TPS</span>
+      </div>
+      <div class="hdr-grp">
+        <span class="hdr-item"><span class="hdr-val">60</span> VALIDATORS · NAKAMOTO <span class="hdr-val">7</span></span>
+        <span class="hdr-sep"></span>
+        <span class="hdr-item">IOTA <span class="hdr-val">$0.0253</span> <span style="color:#DC2626;">(-2.7% 24h)</span></span>
+      </div>
+    </div>
+    <header class="hdr-rail-2" style="padding:0 36px;">
+      <div class="brand">IOTA ANALYZER<span class="brand-cursor"></span></div>
+      <div class="mono" style="display:flex;align-items:center;font-size:11px;color:#4A4A4A;letter-spacing:0.05em;">LIVE MAINNET ANALYTICAL BRIEFING · EPOCH 585 · 31 VERIFIED ENTITIES</div>
+      <div class="win-toggle">
+        <span class="win-btn active">24H</span>
+        <span class="win-btn">7D</span>
+        <span class="win-btn">30D</span>
+      </div>
+    </header>
+    
+      <div class="dossier-shell">
+        <aside class="idx-rail">
+          <div>
+            <div class="mono" style="font-size:9px;color:#8A8A8A;letter-spacing:0.08em;padding:0 14px 10px;">SECTIONS</div>
+            <div class="idx-item active"><span class="idx-code">[ 01 ]</span><span class="idx-lbl">Monetary</span></div>
+            <div class="idx-item"><span class="idx-code">[ 02 ]</span><span class="idx-lbl">Fee Activity</span></div>
+            <div class="idx-item"><span class="idx-code">[ 03 ]</span><span class="idx-lbl">Attribution</span></div>
+            <div class="idx-item"><span class="idx-code">[ 04 ]</span><span class="idx-lbl">Exchanges</span></div>
+            <div class="idx-item"><span class="idx-code">[ 05 ]</span><span class="idx-lbl">DeFi &amp; Val.</span></div>
+          </div>
+          <div style="padding:12px 14px 0;border-top:1px solid #E2E2E2;font-family:var(--mono);font-size:9px;color:#737373;line-height:1.6;">
+            <div>31 ENTITIES</div>
+            <div>95 PACKAGES</div>
+            <div>2 / 6 CEX LIVE</div>
+            <div style="color:#1E40AF;margin-top:3px;">TVL $1.80M</div>
+          </div>
+        </aside>
+
+        <main class="main-flow">
+          <!-- Section 01 -->
+          <section>
+            <div class="band-head" style="margin-bottom:0;border-bottom:none;">
+              <div><span class="band-k">[ 01 ]</span><span class="band-title">Monetary Reality — Real Staking Yield, Supply Issuance &amp; Gas Burn</span></div>
+              <span class="band-meta">7-EPOCH SETTLED WINDOW (E578–E584) · NATIVE IOTA</span>
+            </div>
+            
+    <div style="border-top:1px solid #000000;border-bottom:1px solid #E2E2E2;background:#FFFFFF;">
+      <div style="display:grid;grid-template-columns:1.05fr 1.18fr 0.96fr 0.96fr 0.92fr;">
+        <div style="padding:10px 14px 8px;padding-left:0;border-right:1px solid #E2E2E2;">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px;">
+            <span class="mono" style="font-size:9.5px;color:#737373;letter-spacing:0.06em;">REAL STAKING YIELD</span>
+            <span class="idx" style="font-size:9.5px;color:#8A8A8A;">[01.1]</span>
+          </div>
+          <div class="mono" style="font-size:22px;font-weight:600;color:#15803D;line-height:1.1;">+4.92%</div>
+          <div class="mono" style="font-size:9.5px;color:#4A4A4A;margin:2px 0 5px;">Fisher exact · +5.19% simple</div>
+          <svg width="100%" height="20" viewBox="0 0 160 20" preserveAspectRatio="none" fill="none"><line x1="0" y1="19" x2="160" y2="19" stroke="#F0F0F0" stroke-width="1"/><polyline points="3.0,16.0 28.0,13.0 53.0,10.0 78.0,8.5 103.0,7.0 128.0,5.5 153.0,4.0" stroke="#15803D" stroke-width="1.8" fill="none"/><rect x="150.5" y="1.5" width="5" height="5" fill="#15803D"/></svg>
+        </div>
+        <div style="padding:10px 14px 8px;border-right:1px solid #E2E2E2;">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px;">
+            <span class="mono" style="font-size:9.5px;color:#737373;letter-spacing:0.06em;">TOTAL STAKED</span>
+            <span class="idx" style="font-size:9.5px;color:#8A8A8A;">[01.2]</span>
+          </div>
+          <div class="mono" style="font-size:19px;font-weight:600;color:#000000;line-height:1.15;">2,433,335,711 <span style="font-size:10px;color:#737373;font-weight:400;">IOTA</span></div>
+          <div class="mono" style="font-size:9.5px;color:#1E40AF;margin:2px 0 5px;">48.20% of 5.05B supply</div>
+          <svg width="100%" height="20" viewBox="0 0 160 20" preserveAspectRatio="none" fill="none"><line x1="0" y1="19" x2="160" y2="19" stroke="#F0F0F0" stroke-width="1"/><polyline points="3.0,16.0 28.0,13.9 53.0,11.9 78.0,9.4 103.0,7.3 128.0,5.7 153.0,4.0" stroke="#1E40AF" stroke-width="1.8" fill="none"/><rect x="150.5" y="1.5" width="5" height="5" fill="#1E40AF"/></svg>
+        </div>
+        <div style="padding:10px 14px 8px;border-right:1px solid #E2E2E2;">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px;">
+            <span class="mono" style="font-size:9.5px;color:#737373;letter-spacing:0.06em;">EPOCH ISSUANCE</span>
+            <span class="idx" style="font-size:9.5px;color:#8A8A8A;">[01.3]</span>
+          </div>
+          <div class="mono" style="font-size:19px;font-weight:600;color:#000000;line-height:1.15;">+767,000 <span style="font-size:10px;color:#737373;font-weight:400;">IOTA</span></div>
+          <div class="mono" style="font-size:9.5px;color:#4A4A4A;margin:2px 0 5px;">Fixed 24h · 5.53% net infl.</div>
+          <svg width="100%" height="20" viewBox="0 0 160 20" preserveAspectRatio="none" fill="none"><line x1="0" y1="19" x2="160" y2="19" stroke="#F0F0F0" stroke-width="1"/><polyline points="3.0,10.0 28.0,10.0 53.0,10.0 78.0,10.0 103.0,10.0 128.0,10.0 153.0,10.0" stroke="#000000" stroke-width="1.8" fill="none"/><rect x="150.5" y="7.5" width="5" height="5" fill="#000000"/></svg>
+        </div>
+        <div style="padding:10px 14px 8px;border-right:1px solid #E2E2E2;">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px;">
+            <span class="mono" style="font-size:9.5px;color:#737373;letter-spacing:0.06em;">GAS BURNED (7E AVG)</span>
+            <span class="idx" style="font-size:9.5px;color:#8A8A8A;">[01.4]</span>
+          </div>
+          <div class="mono" style="font-size:19px;font-weight:600;color:#B45309;line-height:1.15;">-2,368 <span style="font-size:10px;color:#B45309;font-weight:400;">IOTA</span></div>
+          <div class="mono" style="font-size:9.5px;color:#737373;margin:2px 0 5px;">0.31% of mint · 324x to defl.</div>
+          <svg width="100%" height="20" viewBox="0 0 160 20" preserveAspectRatio="none" fill="none"><line x1="0" y1="19" x2="160" y2="19" stroke="#F0F0F0" stroke-width="1"/><polyline points="3.0,4.0 28.0,8.3 53.0,13.3 78.0,14.0 103.0,15.5 128.0,13.7 153.0,16.0" stroke="#B45309" stroke-width="1.8" fill="none"/><rect x="150.5" y="13.5" width="5" height="5" fill="#B45309"/></svg>
+        </div>
+        <div style="padding:10px 14px 8px;padding-right:0;">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px;">
+            <span class="mono" style="font-size:9.5px;color:#737373;letter-spacing:0.06em;">STORAGE FUND</span>
+            <span class="idx" style="font-size:9.5px;color:#8A8A8A;">[01.5]</span>
+          </div>
+          <div class="mono" style="font-size:19px;font-weight:600;color:#000000;line-height:1.15;">42,540 <span style="font-size:10px;color:#737373;font-weight:400;">IOTA</span></div>
+          <div class="mono" style="font-size:9.5px;color:#0F766E;margin:2px 0 5px;">100% refundable objects</div>
+          <svg width="100%" height="20" viewBox="0 0 160 20" preserveAspectRatio="none" fill="none"><line x1="0" y1="19" x2="160" y2="19" stroke="#F0F0F0" stroke-width="1"/><polyline points="3.0,16.0 28.0,10.4 53.0,9.8 78.0,9.6 103.0,8.7 128.0,4.5 153.0,4.0" stroke="#0F766E" stroke-width="1.8" fill="none"/><rect x="150.5" y="1.5" width="5" height="5" fill="#0F766E"/></svg>
+        </div>
+      </div>
+      <div style="background:#FAFAFA;border-top:1px solid #E8E8E8;padding:6px 12px;display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:10.5px;color:#4A4A4A;">
+        <span>
+          <strong style="color:#000000;">NET ISSUANCE EQUATION:</strong>
+          &nbsp;+767,000 IOTA minted − <span style="color:#B45309;">2,368 IOTA burned</span> = <strong style="color:#1E40AF;">+764,633 IOTA / 24h</strong> (99.69%)
+        </span>
+        <span>
+          <strong style="color:#000000;">10.72%</strong> APY vs. <strong style="color:#DC2626;">-5.53%</strong> Non-Staker Dilution → <strong style="color:#15803D;">+4.92% Real Yield</strong>
+        </span>
+      </div>
+    </div>
+    
+          </section>
+
+          <!-- Section 02 -->
+          <section>
+            <div class="band-head">
+              <div><span class="band-k">[ 02 ]</span><span class="band-title">Fee-Paying Economic Activity vs. Zero-Fee Consensus Noise</span></div>
+              <span class="band-meta">ONLY CONSENSUS (60.4%) IS NOISE · ALL PTBs (39.6%) PAY PROTOCOL FEES</span>
+            </div>
+            
+    <div>
+      
+      <div style="border:1px solid #E2E2E2;background:#FAFAFA;padding:10px 14px;">
+        
+    <div>
+      <div style="display:flex;align-items:center;height:14px;width:100%;gap:2px;">
+        <div style="width:60.4%;height:9px;background:#D8D8D8;"></div>
+        <div style="width:38.6%;height:9px;background:#334155;"></div>
+        <div style="width:1.0%;min-width:8px;height:14px;background:#1E40AF;"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:4px;font-family:var(--mono);font-size:9px;">
+        <span style="color:#737373;">PROTOCOL NOISE (0 FEE · CONSENSUS &amp; SYSTEM): 60.4%</span>
+        <span style="color:#1E3A8A;font-weight:600;">FEE-PAYING ACTIVITY: 39.6% (HFT 39.4% · NON-HFT 0.2%)</span>
+      </div>
+    </div>
+    
+        <div style="display:grid;grid-template-columns:1fr 1.25fr 1.05fr 0.95fr;gap:10px;margin-top:7px;padding-top:7px;border-top:1px solid #E8E8E8;">
+          <div>
+            <div class="mono" style="font-size:8.5px;color:#737373;">PROTOCOL NOISE (0 FEE)</div>
+            <div class="mono" style="font-size:12px;font-weight:600;color:#4A4A4A;">60.4% <span style="font-weight:400;font-size:9.5px;color:#737373;">Consensus</span></div>
+          </div>
+          <div>
+            <div class="mono" style="font-size:8.5px;color:#1E3A8A;">HFT PERPS &amp; ORACLES (FEE-PAYING)</div>
+            <div class="mono" style="font-size:12px;font-weight:600;color:#334155;">39.4% <span style="font-weight:400;font-size:9.5px;color:#4A4A4A;">REAL Mkts + Pyth</span></div>
+          </div>
+          <div>
+            <div class="mono" style="font-size:8.5px;color:#1E40AF;">REAL-WORLD &amp; SHARED RAILS</div>
+            <div class="mono" style="font-size:12px;font-weight:600;color:#1E40AF;">3,430 TX/d <span style="font-weight:400;font-size:9.5px;">(60% non-HFT)</span></div>
+          </div>
+          <div>
+            <div class="mono" style="font-size:8.5px;color:#0F766E;">DEFI, BRIDGE &amp; NATIVE</div>
+            <div class="mono" style="font-size:12px;font-weight:600;color:#0F766E;">2,291 TX/d <span style="font-weight:400;font-size:9.5px;">(40% non-HFT)</span></div>
+          </div>
+        </div>
+      </div>
+      <div style="position:relative;height:18px;width:100%;display:flex;align-items:center;justify-content:center;">
+        <svg width="100%" height="18" viewBox="0 0 1000 18" preserveAspectRatio="none" fill="none" style="position:absolute;inset:0;">
+          <line x1="990" y1="0" x2="0" y2="18" stroke="#1E40AF" stroke-width="0.9" stroke-dasharray="3 3"/>
+          <line x1="1000" y1="0" x2="1000" y2="18" stroke="#1E40AF" stroke-width="0.9" stroke-dasharray="3 3"/>
+        </svg>
+        <span class="mono" style="position:relative;background:#FFFFFF;padding:0 10px;font-size:9px;color:#1E40AF;letter-spacing:0.04em;">PRECISION ZOOM · NON-HFT FEE-PAYING ACTIVITY (5,721 TX / 24H · 7 EPOCHS)</span>
+      </div>
+      <div style="border:1px solid #000000;border-top:2px solid #1E40AF;background:#FFFFFF;padding:8px 14px 6px;">
+        <svg width="100%" height="142" viewBox="0 0 1360 142" fill="none" style="display:block;">
+          <line x1="48" y1="120.0" x2="1144" y2="120.0" stroke="#000000" stroke-width="1"/><text x="42" y="123.5" text-anchor="end" fill="#737373" font-family="IBM Plex Mono" font-size="9.5">0</text><line x1="48" y1="90.3" x2="1144" y2="90.3" stroke="#EFEFEF" stroke-width="1"/><text x="42" y="93.8" text-anchor="end" fill="#737373" font-family="IBM Plex Mono" font-size="9.5">2,000</text><line x1="48" y1="60.6" x2="1144" y2="60.6" stroke="#EFEFEF" stroke-width="1"/><text x="42" y="64.1" text-anchor="end" fill="#737373" font-family="IBM Plex Mono" font-size="9.5">4,000</text><line x1="48" y1="30.9" x2="1144" y2="30.9" stroke="#EFEFEF" stroke-width="1"/><text x="42" y="34.4" text-anchor="end" fill="#737373" font-family="IBM Plex Mono" font-size="9.5">6,000</text><line x1="48" y1="16.0" x2="1144" y2="16.0" stroke="#EFEFEF" stroke-width="1"/><text x="42" y="19.5" text-anchor="end" fill="#737373" font-family="IBM Plex Mono" font-size="9.5">7,000</text>
+          <polyline points="78.0,48.4 254.3,44.1 430.7,46.5 607.0,27.3 783.3,38.4 959.7,36.7 1136.0,35.0" stroke="#000000" stroke-width="1.8" fill="none"/>
+          <polyline points="78.0,81.2 254.3,77.8 430.7,78.5 607.0,64.9 783.3,72.6 959.7,70.7 1136.0,69.0" stroke="#1E40AF" stroke-width="1.8" fill="none"/>
+          <polyline points="78.0,87.2 254.3,86.3 430.7,87.9 607.0,82.4 783.3,85.8 959.7,86.0 1136.0,86.0" stroke="#0F766E" stroke-width="1.4" stroke-dasharray="4 3" fill="none"/>
+          <line x1="78.0" y1="16" x2="78.0" y2="120" stroke="#F6F6F6" stroke-width="1"/><rect x="75.5" y="45.9" width="5" height="5" fill="#000000"/><text x="78.0" y="41.4" text-anchor="middle" fill="#000000" font-family="IBM Plex Mono" font-size="9">4,820</text><rect x="75.5" y="78.7" width="5" height="5" fill="#1E40AF"/><rect x="76.0" y="85.2" width="4" height="4" fill="#0F766E"/><text x="78.0" y="137" text-anchor="middle" fill="#4A4A4A" font-family="IBM Plex Mono" font-size="9.5">E578</text><line x1="254.3" y1="16" x2="254.3" y2="120" stroke="#F6F6F6" stroke-width="1"/><rect x="251.8" y="41.6" width="5" height="5" fill="#000000"/><text x="254.3" y="37.1" text-anchor="middle" fill="#000000" font-family="IBM Plex Mono" font-size="9">5,110</text><rect x="251.8" y="75.3" width="5" height="5" fill="#1E40AF"/><rect x="252.3" y="84.3" width="4" height="4" fill="#0F766E"/><text x="254.3" y="137" text-anchor="middle" fill="#4A4A4A" font-family="IBM Plex Mono" font-size="9.5">E579</text><line x1="430.7" y1="16" x2="430.7" y2="120" stroke="#F6F6F6" stroke-width="1"/><rect x="428.2" y="44.0" width="5" height="5" fill="#000000"/><text x="430.7" y="39.5" text-anchor="middle" fill="#000000" font-family="IBM Plex Mono" font-size="9">4,950</text><rect x="428.2" y="76.0" width="5" height="5" fill="#1E40AF"/><rect x="428.7" y="85.9" width="4" height="4" fill="#0F766E"/><text x="430.7" y="137" text-anchor="middle" fill="#4A4A4A" font-family="IBM Plex Mono" font-size="9.5">E580</text><line x1="607.0" y1="16" x2="607.0" y2="120" stroke="#F6F6F6" stroke-width="1"/><rect x="604.5" y="24.8" width="5" height="5" fill="#000000"/><text x="607.0" y="20.3" text-anchor="middle" fill="#000000" font-family="IBM Plex Mono" font-size="9">6,240</text><rect x="604.5" y="62.4" width="5" height="5" fill="#1E40AF"/><rect x="605.0" y="80.4" width="4" height="4" fill="#0F766E"/><text x="607.0" y="137" text-anchor="middle" fill="#4A4A4A" font-family="IBM Plex Mono" font-size="9.5">E581</text><line x1="783.3" y1="16" x2="783.3" y2="120" stroke="#F6F6F6" stroke-width="1"/><rect x="780.8" y="35.9" width="5" height="5" fill="#000000"/><text x="783.3" y="31.4" text-anchor="middle" fill="#000000" font-family="IBM Plex Mono" font-size="9">5,490</text><rect x="780.8" y="70.1" width="5" height="5" fill="#1E40AF"/><rect x="781.3" y="83.8" width="4" height="4" fill="#0F766E"/><text x="783.3" y="137" text-anchor="middle" fill="#4A4A4A" font-family="IBM Plex Mono" font-size="9.5">E582</text><line x1="959.7" y1="16" x2="959.7" y2="120" stroke="#F6F6F6" stroke-width="1"/><rect x="957.2" y="34.2" width="5" height="5" fill="#000000"/><text x="959.7" y="29.7" text-anchor="middle" fill="#000000" font-family="IBM Plex Mono" font-size="9">5,610</text><rect x="957.2" y="68.2" width="5" height="5" fill="#1E40AF"/><rect x="957.7" y="84.0" width="4" height="4" fill="#0F766E"/><text x="959.7" y="137" text-anchor="middle" fill="#4A4A4A" font-family="IBM Plex Mono" font-size="9.5">E583</text><line x1="1136.0" y1="16" x2="1136.0" y2="120" stroke="#F6F6F6" stroke-width="1"/><rect x="1133.5" y="32.5" width="5" height="5" fill="#000000"/><rect x="1133.5" y="66.5" width="5" height="5" fill="#1E40AF"/><rect x="1134.0" y="84.0" width="4" height="4" fill="#0F766E"/><text x="1136.0" y="137" text-anchor="middle" fill="#4A4A4A" font-family="IBM Plex Mono" font-size="9.5">E584</text>
+          <text x="1150.0" y="38.0" fill="#000000" font-family="IBM Plex Mono" font-size="9.5" font-weight="600">5,721 TX · NON-HFT TOTAL</text>
+          <text x="1150.0" y="72.0" fill="#1E40AF" font-family="IBM Plex Mono" font-size="9.5" font-weight="600">3,430 TX · REAL-WORLD (60%)</text>
+          <text x="1150.0" y="89.0" fill="#0F766E" font-family="IBM Plex Mono" font-size="9.5" font-weight="600">2,291 TX · DEFI & NATIVE (40%)</text>
+        </svg>
+      </div>
+    </div>
+    
+          </section>
+
+          <!-- Section 03 -->
+          <section>
+            <div class="band-head" style="margin-bottom:6px;">
+              <div><span class="band-k">[ 03 ]</span><span class="band-title">Real-World &amp; Fee-Paying Package Attribution Registry</span></div>
+              <span class="band-meta">INLINE 7-EPOCH SPARKLINES · GASLESS SPONSOR METERS · 31 ENTITIES</span>
+            </div>
+            
+    <table style="width:100%;border-collapse:collapse;">
+      <thead>
+        <tr style="border-bottom:1px solid #000000;font-family:var(--mono);font-size:9px;color:#737373;letter-spacing:0.07em;text-transform:uppercase;">
+          <th style="padding:5px 6px 6px 0;text-align:left;">Project / Package</th>
+          <th style="padding:5px 6px;text-align:left;">Sector</th>
+          <th style="padding:5px 6px 6px;text-align:right;">Mainnet TX</th>
+          <th style="padding:5px 6px 6px;text-align:center;">7d Spark</th>
+          <th style="padding:5px 6px 6px;text-align:right;">Gasless Sponsor</th>
+          <th style="padding:5px 0 6px 6px;text-align:right;">Attribution</th>
+        </tr>
+      </thead>
+      <tbody>
+        
+        <tr style="background:#FFFFFF;border-bottom:1px solid #E8E8E8;">
+          <td style="padding:5.5px 6px;padding-left:0;">
+            <div style="font-size:12px;font-weight:500;color:#000000;line-height:1.2;">IOTA Notarization</div>
+            <div class="mono" style="font-size:9.5px;color:#737373;margin-top:1px;">Shared Rail · incl. IncucaiID Argentina</div>
+          </td>
+          <td style="padding:5.5px 6px;font-size:11px;color:#4A4A4A;white-space:nowrap;">Shared Enterprise Rail</td>
+          <td style="padding:5.5px 6px;text-align:right;white-space:nowrap;">
+            <div class="mono" style="font-size:11.5px;font-weight:500;color:#000000;">616,341 TX</div>
+            
+          </td>
+          <td style="padding:5.5px 6px;text-align:center;"><svg width="72" height="18" viewBox="0 0 72 18" fill="none"><line x1="0" y1="17" x2="72" y2="17" stroke="#EFEFEF" stroke-width="1"/><polyline points="4.0,8.9 14.3,7.7 24.7,8.3 35.0,4.8 45.3,6.5 55.7,6.0 66.0,5.4" stroke="#1E40AF" stroke-width="1.6" fill="none"/><rect x="64.0" y="3.4" width="4" height="4" fill="#1E40AF"/></svg></td>
+          <td style="padding:5.5px 6px;text-align:right;white-space:nowrap;"><div style="display:flex;align-items:center;gap:6px;justify-content:flex-end;"><div style="width:56px;height:2px;background:#E5E5E5;"><div style="height:2px;width:95.0%;background:#0F766E;"></div></div><span class="mono" style="font-size:10.5px;min-width:42px;text-align:right;color:#000000;">95.0%</span></div></td>
+          <td style="padding:5.5px 6px;padding-right:0;text-align:right;"><span class="badge badge-verified">[ LIVE · VERIFIED ]</span></td>
+        </tr>
+        
+        <tr style="background:#FFFFFF;border-bottom:1px solid #E8E8E8;">
+          <td style="padding:5.5px 6px;padding-left:0;">
+            <div style="font-size:12px;font-weight:500;color:#000000;line-height:1.2;">TuringCerts</div>
+            <div class="mono" style="font-size:9.5px;color:#737373;margin-top:1px;">Turing Space · Verifiable Credentials</div>
+          </td>
+          <td style="padding:5.5px 6px;font-size:11px;color:#4A4A4A;white-space:nowrap;">Credentials & Energy</td>
+          <td style="padding:5.5px 6px;text-align:right;white-space:nowrap;">
+            <div class="mono" style="font-size:11.5px;font-weight:500;color:#000000;">468,151 TX</div>
+            
+          </td>
+          <td style="padding:5.5px 6px;text-align:center;"><svg width="72" height="18" viewBox="0 0 72 18" fill="none"><line x1="0" y1="17" x2="72" y2="17" stroke="#EFEFEF" stroke-width="1"/><polyline points="4.0,7.7 14.3,7.1 24.7,6.5 35.0,5.4 45.3,6.0 55.7,5.4 66.0,4.8" stroke="#1E40AF" stroke-width="1.6" fill="none"/><rect x="64.0" y="2.8" width="4" height="4" fill="#1E40AF"/></svg></td>
+          <td style="padding:5.5px 6px;text-align:right;white-space:nowrap;"><div style="display:flex;align-items:center;gap:6px;justify-content:flex-end;"><div style="width:56px;height:2px;background:#E5E5E5;"><div style="height:2px;width:99.4%;background:#0F766E;"></div></div><span class="mono" style="font-size:10.5px;min-width:42px;text-align:right;color:#000000;">99.4%</span></div></td>
+          <td style="padding:5.5px 6px;padding-right:0;text-align:right;"><span class="badge badge-verified">[ LIVE · VERIFIED ]</span></td>
+        </tr>
+        
+        <tr style="background:#FFFFFF;border-bottom:1px solid #E8E8E8;">
+          <td style="padding:5.5px 6px;padding-left:0;">
+            <div style="font-size:12px;font-weight:500;color:#000000;line-height:1.2;">TWIN ImmutableProof</div>
+            <div class="mono" style="font-size:9.5px;color:#737373;margin-top:1px;">Global Trade / ADAPT · v1–v9 chain</div>
+          </td>
+          <td style="padding:5.5px 6px;font-size:11px;color:#4A4A4A;white-space:nowrap;">Trade Infrastructure</td>
+          <td style="padding:5.5px 6px;text-align:right;white-space:nowrap;">
+            <div class="mono" style="font-size:11.5px;font-weight:500;color:#000000;">6,036 TX</div>
+            
+          </td>
+          <td style="padding:5.5px 6px;text-align:center;"><svg width="72" height="18" viewBox="0 0 72 18" fill="none"><line x1="0" y1="17" x2="72" y2="17" stroke="#EFEFEF" stroke-width="1"/><polyline points="4.0,12.5 14.3,11.3 24.7,10.7 35.0,8.3 45.3,8.9 55.7,7.7 66.0,6.5" stroke="#1E40AF" stroke-width="1.6" fill="none"/><rect x="64.0" y="4.5" width="4" height="4" fill="#1E40AF"/></svg></td>
+          <td style="padding:5.5px 6px;text-align:right;white-space:nowrap;"><div style="display:flex;align-items:center;gap:6px;justify-content:flex-end;"><div style="width:56px;height:2px;background:#E5E5E5;"><div style="height:2px;width:94.2%;background:#0F766E;"></div></div><span class="mono" style="font-size:10.5px;min-width:42px;text-align:right;color:#000000;">94.2%</span></div></td>
+          <td style="padding:5.5px 6px;padding-right:0;text-align:right;"><span class="badge badge-verified">[ LIVE · VERIFIED ]</span></td>
+        </tr>
+        
+        <tr style="background:#FFFFFF;border-bottom:1px solid #E8E8E8;">
+          <td style="padding:5.5px 6px;padding-left:0;">
+            <div style="font-size:12px;font-weight:500;color:#000000;line-height:1.2;">Salus Platform</div>
+            <div class="mono" style="font-size:9.5px;color:#737373;margin-top:1px;">Deployer 0x4876… · 30 batch pkgs</div>
+          </td>
+          <td style="padding:5.5px 6px;font-size:11px;color:#4A4A4A;white-space:nowrap;">Critical Minerals RWA</td>
+          <td style="padding:5.5px 6px;text-align:right;white-space:nowrap;">
+            <div class="mono" style="font-size:11.5px;font-weight:500;color:#000000;">97 TX</div>
+            
+          </td>
+          <td style="padding:5.5px 6px;text-align:center;"><svg width="72" height="18" viewBox="0 0 72 18" fill="none"><line x1="0" y1="17" x2="72" y2="17" stroke="#EFEFEF" stroke-width="1"/><polyline points="4.0,14.8 14.3,14.2 24.7,14.8 35.0,13.0 45.3,12.5 55.7,11.3 66.0,10.7" stroke="#1E40AF" stroke-width="1.6" fill="none"/><rect x="64.0" y="8.7" width="4" height="4" fill="#1E40AF"/></svg></td>
+          <td style="padding:5.5px 6px;text-align:right;white-space:nowrap;"><div style="display:flex;align-items:center;gap:6px;justify-content:flex-end;"><div style="width:56px;height:2px;background:#E5E5E5;"><div style="height:2px;width:88.5%;background:#0F766E;"></div></div><span class="mono" style="font-size:10.5px;min-width:42px;text-align:right;color:#000000;">88.5%</span></div></td>
+          <td style="padding:5.5px 6px;padding-right:0;text-align:right;"><span class="badge badge-verified">[ LIVE · VERIFIED ]</span></td>
+        </tr>
+        
+        <tr style="background:#F8FAFC;border-bottom:1px solid #E8E8E8;">
+          <td style="padding:5.5px 6px;padding-left:0;">
+            <div style="font-size:12px;font-weight:500;color:#000000;line-height:1.2;">REAL Markets</div>
+            <div class="mono" style="font-size:9.5px;color:#737373;margin-top:1px;">Perps DEX (2 inst.) + Pyth Lazer · $1.47M Vault</div>
+          </td>
+          <td style="padding:5.5px 6px;font-size:11px;color:#4A4A4A;white-space:nowrap;">HFT Perps & Oracles</td>
+          <td style="padding:5.5px 6px;text-align:right;white-space:nowrap;">
+            <div class="mono" style="font-size:11.5px;font-weight:500;color:#1E3A8A;">1,885,182 TX</div>
+            
+          </td>
+          <td style="padding:5.5px 6px;text-align:center;"><svg width="72" height="18" viewBox="0 0 72 18" fill="none"><line x1="0" y1="17" x2="72" y2="17" stroke="#EFEFEF" stroke-width="1"/><polyline points="4.0,5.4 14.3,7.7 24.7,4.8 35.0,6.5 45.3,4.2 55.7,7.1 66.0,4.8" stroke="#334155" stroke-width="1.6" fill="none"/><rect x="64.0" y="2.8" width="4" height="4" fill="#334155"/></svg></td>
+          <td style="padding:5.5px 6px;text-align:right;white-space:nowrap;"><div style="display:flex;align-items:center;gap:6px;justify-content:flex-end;"><div style="width:56px;height:2px;background:#E5E5E5;"><div style="height:2px;width:99.9%;background:#334155;"></div></div><span class="mono" style="font-size:10.5px;min-width:42px;text-align:right;color:#000000;">99.9%</span></div></td>
+          <td style="padding:5.5px 6px;padding-right:0;text-align:right;"><span class="badge badge-hft">[ HFT · FEE-PAYING ]</span></td>
+        </tr>
+        
+      </tbody>
+    </table>
+    
+          </section>
+
+          <!-- Continuation Footer Previewing Sections 04 & 05 -->
+          <footer style="background:#FAFAFA;border-top:1px solid #000000;border-bottom:1px solid #E2E2E2;padding:7px 14px;display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:10px;color:#4A4A4A;">
+            <span><strong style="color:#1E40AF;">↓ BELOW THE FOLD:</strong>&nbsp; [ 04 ] Exchange Netflows &amp; Custody (<strong style="color:#000000;">59,929,803 IOTA</strong> · <span style="color:#15803D;">-2,350,000 IOTA 24h</span> · 2/6 Verified)</span>
+            <span>[ 05 ] Adjusted DeFi TVL (<strong style="color:#000000;">$1.80M</strong> vs $331K DefiLlama) · Validators (<strong style="color:#000000;">Nakamoto 7</strong>)</span>
+          </footer>
+        </main>
+      </div>
+    </div>
+    
+</body>
+</html>

@@ -1,0 +1,4965 @@
+/* IOTA Analyzer — Pure Inline SVG Chart Engine (Swiss Technical Editorial)
+ * Zero external charting libraries · 100% vector crisp · tabular-nums
+ * Strict invariants:
+ *   - All native token amounts strictly in IOTA.
+ *   - Complete 24h UTC days only across all charts and sparklines.
+ *   - Universal 2-letter UTC weekday tags (EN & DE) on every daily/epoch tooltip.
+ */
+(function (global) {
+  'use strict';
+
+  const WEEKDAYS_EN = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+  const WEEKDAYS_DE = ['SO', 'MO', 'DI', 'MI', 'DO', 'FR', 'SA'];
+
+  function escAttr(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/"/g, '&quot;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  function escText(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  function getWeekdayTag(isoDate, lang) {
+    if (!isoDate || String(isoDate).length < 10) return '';
+    const s = String(isoDate).slice(0, 10);
+    const parts = s.split('-');
+    if (parts.length !== 3) return '';
+    const y = parseInt(parts[0], 10);
+    const m = parseInt(parts[1], 10);
+    const d = parseInt(parts[2], 10);
+    if (Number.isNaN(y) || Number.isNaN(m) || Number.isNaN(d)) return '';
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    const arr = lang === 'de' ? WEEKDAYS_DE : WEEKDAYS_EN;
+    return arr[dt.getUTCDay()] || '';
+  }
+
+  function formatDateWithWeekday(isoDate, lang) {
+    if (!isoDate) return '—';
+    const d = String(isoDate).slice(0, 10);
+    const wd = getWeekdayTag(d, lang);
+    return wd ? d + ' (' + wd + ') · UTC' : d + ' · UTC';
+  }
+
+  function formatDateWithWeekdayShort(isoDate, lang) {
+    if (!isoDate) return '—';
+    const d = String(isoDate).slice(0, 10);
+    const wd = getWeekdayTag(d, lang);
+    return wd ? d + ' (' + wd + ')' : d;
+  }
+
+  function niceCeiling(maxVal) {
+    if (!maxVal || maxVal <= 0) return 10;
+    const exp = Math.floor(Math.log10(maxVal));
+    const base = Math.pow(10, exp);
+    const frac = maxVal / base;
+    let nice;
+    if (frac <= 1.2) nice = 1.2;
+    else if (frac <= 1.5) nice = 1.5;
+    else if (frac <= 2) nice = 2;
+    else if (frac <= 2.5) nice = 2.5;
+    else if (frac <= 3) nice = 3;
+    else if (frac <= 4) nice = 4;
+    else if (frac <= 5) nice = 5;
+    else if (frac <= 6) nice = 6;
+    else if (frac <= 8) nice = 8;
+    else nice = 10;
+    return nice * base;
+  }
+
+  function niceCeilingDiv4(maxVal) {
+    if (!maxVal || maxVal <= 0) return 40;
+    const exp = Math.floor(Math.log10(maxVal));
+    const base = Math.pow(10, exp);
+    const frac = maxVal / base;
+    let nice;
+    if (frac <= 1.2) nice = 1.2;
+    else if (frac <= 1.6) nice = 1.6;
+    else if (frac <= 2) nice = 2;
+    else if (frac <= 2.4) nice = 2.4;
+    else if (frac <= 3.2) nice = 3.2;
+    else if (frac <= 4) nice = 4;
+    else if (frac <= 6) nice = 6;
+    else if (frac <= 8) nice = 8;
+    else nice = 10;
+    return nice * base;
+  }
+
+  function fmtCompactAxis(v) {
+    const abs = Math.abs(v);
+    const sign = v < 0 ? '-' : '';
+    if (abs >= 1e9) return sign + (abs / 1e9).toFixed(1).replace(/\.0$/, '') + 'B';
+    if (abs >= 1e6) return sign + (abs / 1e6).toFixed(abs >= 10e6 ? 0 : 1).replace(/\.0$/, '') + 'M';
+    if (abs >= 1e3) return sign + (abs / 1e3).toFixed(abs >= 10e3 ? 0 : 1).replace(/\.0$/, '') + 'K';
+    if (abs > 0 && abs < 10) return sign + Number(abs.toFixed(2)).toString();
+    return sign + Math.round(abs).toString();
+  }
+
+  function fmtUsdAxis(v) {
+    if (v === 0) return '$0';
+    return '$' + fmtCompactAxis(v);
+  }
+
+  function fmtUsdPeak(v) {
+    const abs = Math.abs(v || 0);
+    if (abs >= 1e6) return '$' + (abs / 1e6).toFixed(2) + 'M';
+    if (abs >= 1e3) return '$' + (abs / 1e3).toFixed(1) + 'K';
+    return '$' + Math.round(abs).toLocaleString('en-US');
+  }
+
+  function fmtSignedAxis(v) {
+    if (v === 0) return '0';
+    return (v > 0 ? '+' : '') + fmtCompactAxis(v);
+  }
+
+  function fmtDateAxis(dayStr, showYear) {
+    if (!dayStr || dayStr.length < 10) return dayStr || '';
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const m = parseInt(dayStr.slice(5, 7), 10) - 1;
+    const d = parseInt(dayStr.slice(8, 10), 10);
+    const mon = months[m] || dayStr.slice(5, 7);
+    if (showYear) {
+      return mon + " '" + dayStr.slice(2, 4);
+    }
+    return mon + ' ' + String(d).padStart(2, '0');
+  }
+
+  function fmtInt(n) {
+    return Math.round(n || 0).toLocaleString('en-US');
+  }
+
+  function fmtUsdExact(n) {
+    return '$' + Math.round(n || 0).toLocaleString('en-US');
+  }
+
+  function fmtSignedUsd(n) {
+    const r = Math.round(n || 0);
+    const sign = r > 0 ? '+' : r < 0 ? '-' : '';
+    return sign + '$' + Math.abs(r).toLocaleString('en-US');
+  }
+
+  function fmtIotaExact(n, dec) {
+    const d = dec === undefined ? 0 : dec;
+    return Number(n || 0).toLocaleString('en-US', {
+      minimumFractionDigits: d,
+      maximumFractionDigits: d
+    }) + ' IOTA';
+  }
+
+  function fmtSignedIota(n, dec) {
+    const d = dec === undefined ? 0 : dec;
+    const val = Number(n || 0);
+    const rounded = d === 0 ? Math.round(val) : Number(val.toFixed(d));
+    const sign = rounded > 0 ? '+' : rounded < 0 ? '-' : '';
+    return sign + Math.abs(rounded).toLocaleString('en-US', {
+      minimumFractionDigits: d,
+      maximumFractionDigits: d
+    }) + ' IOTA';
+  }
+
+  function pickLabelIndices(n, maxLabels) {
+    if (n <= 0) return [];
+    if (n <= maxLabels) {
+      const out = [];
+      for (let i = 0; i < n; i++) out.push(i);
+      return out;
+    }
+    const step = (n - 1) / (maxLabels - 1);
+    const set = new Set();
+    for (let k = 0; k < maxLabels; k++) {
+      set.add(Math.round(k * step));
+    }
+    return Array.from(set).sort(function (a, b) { return a - b; });
+  }
+
+  function downsample(arr, maxPts) {
+    if (!arr || arr.length <= maxPts) return arr || [];
+    const out = [];
+    const step = (arr.length - 1) / (maxPts - 1);
+    for (let i = 0; i < maxPts; i++) {
+      out.push(arr[Math.round(i * step)]);
+    }
+    return out;
+  }
+
+  /* ------------------------------------------------------------------------
+     0. Whisper-Quiet Overview KPI Mini-Sparklines (22px tall, 1.15px stroke)
+     ------------------------------------------------------------------------ */
+  function renderKpiSparkline(values, opts) {
+    const color = (opts && opts.color) || '#4A4A4A';
+    const zeroBase = Boolean(opts && opts.zeroBase);
+    const w = 180;
+    const h = 22;
+    const padX = 2;
+    const padY = 2.5;
+    const series = downsample(values || [], 48);
+
+    if (series.length < 2) {
+      return (
+        '<svg class="kpi-sparkline" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" aria-hidden="true">' +
+          '<line x1="2" y1="15" x2="' + (w - 2) + '" y2="15" stroke="#E2E2E2" stroke-width="1" stroke-dasharray="2 2"/>' +
+        '</svg>'
+      );
+    }
+
+    const rawMin = Math.min.apply(null, series);
+    const rawMax = Math.max.apply(null, series);
+    const min = zeroBase ? 0 : rawMin - (rawMax - rawMin || 1) * 0.14;
+    const max = rawMax + (rawMax - rawMin || 1) * 0.1;
+    const span = max - min || 1;
+
+    const pts = series.map(function (v, i) {
+      const x = padX + (i / (series.length - 1)) * (w - padX * 2 - 2);
+      const y = padY + (1 - (v - min) / span) * (h - padY * 2 - 1);
+      return [x, y];
+    });
+
+    const poly = pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+    const baseY = (h - 1).toFixed(1);
+    const area = pts[0][0].toFixed(1) + ',' + baseY + ' ' + poly + ' ' + pts[pts.length - 1][0].toFixed(1) + ',' + baseY;
+    const last = pts[pts.length - 1];
+
+    return (
+      '<svg class="kpi-sparkline" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true">' +
+        '<line x1="0" y1="' + baseY + '" x2="' + w + '" y2="' + baseY + '" stroke="#EFEFEF" stroke-width="0.8"/>' +
+        '<polygon points="' + area + '" fill="' + color + '" fill-opacity="0.055"/>' +
+        '<polyline points="' + poly + '" fill="none" stroke="' + color + '" stroke-width="1.15"/>' +
+        '<rect x="' + (last[0] - 1.4).toFixed(1) + '" y="' + (last[1] - 1.4).toFixed(1) + '" width="2.8" height="2.8" fill="' + color + '"/>' +
+      '</svg>'
+    );
+  }
+
+  function renderKpiNetflowSparkline(dailyRows) {
+    const w = 180;
+    const h = 22;
+    const midY = 11;
+    const rows = dailyRows || [];
+    if (!rows.length) {
+      return (
+        '<svg class="kpi-sparkline" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true">' +
+          '<line x1="0" y1="' + midY + '" x2="' + w + '" y2="' + midY + '" stroke="#E2E2E2" stroke-width="1"/>' +
+        '</svg>'
+      );
+    }
+
+    const maxAbs = Math.max.apply(null, rows.map(function (r) { return Math.abs(r.netflow_iota || 0); })) || 1;
+    const n = rows.length;
+    const padX = 4;
+    const usableW = w - padX * 2;
+
+    let stems = '<line x1="0" y1="' + midY + '" x2="' + w + '" y2="' + midY + '" stroke="#DCDCDC" stroke-width="0.9"/>';
+    rows.forEach(function (r, i) {
+      const val = r.netflow_iota || 0;
+      const x = n === 1 ? w / 2 : padX + (i / (n - 1)) * usableW;
+      const dy = (val / maxAbs) * 9.2;
+      const y = midY - dy;
+      const col = val >= 0 ? '#DC2626' : '#15803D';
+      const stemH = Math.abs(y - midY);
+      if (stemH >= 0.5) {
+        stems += '<line x1="' + x.toFixed(1) + '" y1="' + midY + '" x2="' + x.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="' + col + '" stroke-width="2" stroke-opacity="0.82"/>';
+      } else {
+        stems += '<rect x="' + (x - 1).toFixed(1) + '" y="' + (midY - 0.6).toFixed(1) + '" width="2" height="1.2" fill="#B8B8B8"/>';
+      }
+    });
+
+    return '<svg class="kpi-sparkline" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true">' + stems + '</svg>';
+  }
+
+  /* ------------------------------------------------------------------------
+     1. Inline Table Sparkline (Tab 2 Real World Projects, Frameworks & HFT)
+     ------------------------------------------------------------------------ */
+  function renderInlineSparkline(values, opts) {
+    const color = (opts && opts.color) || '#1E40AF';
+    const w = 104;
+    const h = 22;
+    const padX = 3;
+    const padY = 3.5;
+    const max = values && values.length ? Math.max.apply(null, values) : 0;
+    if (!values || values.length < 2 || max <= 0) {
+      return (
+        '<svg width="104" height="22" viewBox="0 0 104 22" style="display:block;" aria-hidden="true">' +
+          '<line x1="2" y1="16" x2="98" y2="16" stroke="#D8D8D8" stroke-width="1.25" stroke-dasharray="2 2"/>' +
+          '<rect x="97" y="14.2" width="3.5" height="3.5" fill="#C4C4C4"/>' +
+        '</svg>'
+      );
+    }
+    const min = 0;
+    const span = max - min;
+    const pts = values.map(function (v, i) {
+      const x = padX + (i / (values.length - 1)) * (w - padX * 2 - 3);
+      const y = span < 1e-9
+        ? h * 0.5
+        : padY + (1 - (v - min) / span) * (h - padY * 2 - 1.5);
+      return [x, y];
+    });
+    const poly = pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+    const baseY = (h - 1.5).toFixed(1);
+    const area = pts[0][0].toFixed(1) + ',' + baseY + ' ' + poly + ' ' + pts[pts.length - 1][0].toFixed(1) + ',' + baseY;
+    const last = pts[pts.length - 1];
+    return (
+      '<svg width="104" height="22" viewBox="0 0 ' + w + ' ' + h + '" style="display:block;" aria-hidden="true">' +
+        '<line x1="2" y1="' + baseY + '" x2="' + (w - 2) + '" y2="' + baseY + '" stroke="#F0F0F0" stroke-width="1"/>' +
+        '<polygon points="' + area + '" fill="' + color + '" fill-opacity="0.08"/>' +
+        '<polyline points="' + poly + '" fill="none" stroke="' + color + '" stroke-width="1.4"/>' +
+        '<rect x="' + (last[0] - 1.7).toFixed(1) + '" y="' + (last[1] - 1.7).toFixed(1) + '" width="3.4" height="3.4" fill="' + color + '"/>' +
+      '</svg>'
+    );
+  }
+
+  /* ------------------------------------------------------------------------
+     2. Long-Horizon Signal vs. Noise Chart (Tab 1 Overview — Daily & Cumulative)
+        Includes weekday tags + daily IOTA Framework sub-breakdown in rollover!
+     ------------------------------------------------------------------------ */
+  function renderSignalVsNoiseChart(dailyRows, opts) {
+    const showHft = !!(opts && opts.showHft);
+    const isCum = Boolean(opts && opts.mode === 'cumulative');
+    const lang = (opts && opts.lang) || 'en';
+    const fwMap = (opts && opts.frameworkBreakdown) || {};
+    const w = 1080;
+    const h = 276;
+    const padL = 64;
+    const padR = showHft ? 70 : 22;
+    const padT = 22;
+    const padB = 34;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+
+    if (!dailyRows || dailyRows.length === 0) {
+      return '<svg class="chart-svg" viewBox="0 0 1080 276"></svg>';
+    }
+
+    let runRwp = 0;
+    let runDefi = 0;
+    let runFw = 0;
+    let runHft = 0;
+    let runGas = 0;
+    const plotRows = dailyRows.map(function (d) {
+      runRwp += Number(d.rwp || 0);
+      runDefi += Number(d.defi || 0);
+      runFw += Number(d.fw || 0);
+      runHft += Number(d.hft || 0);
+      runGas += Number(d.gas || 0);
+      return {
+        d: d.d,
+        rwp: isCum ? runRwp : Number(d.rwp || 0),
+        defi: isCum ? runDefi : Number(d.defi || 0),
+        fw: isCum ? runFw : Number(d.fw || 0),
+        hft: isCum ? runHft : Number(d.hft || 0),
+        dayRwp: Number(d.rwp || 0),
+        dayDefi: Number(d.defi || 0),
+        dayFw: Number(d.fw || 0),
+        dayHft: Number(d.hft || 0),
+        gas: isCum ? runGas : Number(d.gas || 0),
+        sys: Number(d.sys || 0)
+      };
+    });
+
+    const n = plotRows.length;
+    const maxPrimaryRaw = Math.max.apply(null, plotRows.map(function (d) {
+      return Math.max(d.fw || 0, d.rwp || 0, d.defi || 0);
+    }));
+    const yMax = niceCeiling(Math.max(maxPrimaryRaw * 1.08, 100));
+    const ticks = 4;
+
+    const maxHftRaw = Math.max.apply(null, plotRows.map(function (d) {
+      return d.hft || 0;
+    }));
+    const yMaxHft = niceCeiling(Math.max(maxHftRaw * 1.08, 1000));
+
+    function xPos(i) {
+      return n === 1 ? padL + plotW / 2 : padL + (i / (n - 1)) * plotW;
+    }
+    function yPos(val) {
+      return padT + (1 - (val / yMax)) * plotH;
+    }
+    function yPosHft(val) {
+      return padT + (1 - (val / yMaxHft)) * plotH;
+    }
+
+    let gridSvg = '';
+    for (let t = 0; t <= ticks; t++) {
+      const v = (yMax / ticks) * t;
+      const y = yPos(v);
+      const stroke = t === 0 ? '#000000' : '#EFEFEF';
+      const yLabel = yMax >= 10000 ? fmtCompactAxis(v) : fmtInt(v);
+      gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + stroke + '" stroke-width="1"/>';
+      gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#737373">' + yLabel + '</text>';
+
+      if (showHft) {
+        const vh = (yMaxHft / ticks) * t;
+        gridSvg += '<text x="' + (w - padR + 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#B45309">' + fmtCompactAxis(vh) + '</text>';
+      }
+    }
+
+    const fwPts = [];
+    const rwpPts = [];
+    const defiPts = [];
+    const hftPts = [];
+    plotRows.forEach(function (d, i) {
+      const x = xPos(i);
+      fwPts.push([x, yPos(d.fw || 0)]);
+      rwpPts.push([x, yPos(d.rwp || 0)]);
+      defiPts.push([x, yPos(d.defi || 0)]);
+      hftPts.push([x, yPosHft(d.hft || 0)]);
+    });
+
+    const fwPoly = fwPts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+    const rwpPoly = rwpPts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+    const defiPoly = defiPts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+    const hftPoly = hftPts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+
+    const baseY = (padT + plotH).toFixed(1);
+    const rwpArea = padL.toFixed(1) + ',' + baseY + ' ' + rwpPoly + ' ' + xPos(n - 1).toFixed(1) + ',' + baseY;
+    const strokeMain = n > 200 ? '1.4' : '1.9';
+    const strokeDefi = n > 200 ? '1.25' : '1.6';
+
+    let seriesSvg = '';
+    seriesSvg += '<polygon points="' + rwpArea + '" fill="#15803D" fill-opacity="0.05"/>';
+    if (showHft) {
+      seriesSvg += '<polyline points="' + hftPoly + '" fill="none" stroke="#B45309" stroke-width="1.35" stroke-dasharray="2 3"/>';
+    }
+    seriesSvg += '<polyline points="' + defiPoly + '" fill="none" stroke="#0F766E" stroke-width="' + strokeDefi + '" stroke-dasharray="5 3"/>';
+    seriesSvg += '<polyline points="' + fwPoly + '" fill="none" stroke="#1E40AF" stroke-width="' + (n > 200 ? '1.25' : '1.65') + '"/>';
+    seriesSvg += '<polyline points="' + rwpPoly + '" fill="none" stroke="#15803D" stroke-width="' + strokeMain + '"/>';
+
+    const showAllDots = n <= 15;
+    plotRows.forEach(function (d, i) {
+      if (showAllDots || i === 0 || i === n - 1) {
+        const rp = rwpPts[i];
+        const dp = defiPts[i];
+        const fp = fwPts[i];
+        seriesSvg += '<rect x="' + (rp[0] - 2.3).toFixed(1) + '" y="' + (rp[1] - 2.3).toFixed(1) + '" width="4.6" height="4.6" fill="#15803D"/>';
+        seriesSvg += '<rect x="' + (dp[0] - 2.0).toFixed(1) + '" y="' + (dp[1] - 2.0).toFixed(1) + '" width="4" height="4" fill="#0F766E"/>';
+        seriesSvg += '<rect x="' + (fp[0] - 1.8).toFixed(1) + '" y="' + (fp[1] - 1.8).toFixed(1) + '" width="3.6" height="3.6" fill="#1E40AF"/>';
+      }
+    });
+
+    const showYear = n > 190;
+    const xIndices = pickLabelIndices(n, 7);
+    let xAxisSvg = '';
+    xIndices.forEach(function (i) {
+      const x = xPos(i);
+      const day = plotRows[i].d;
+      xAxisSvg += '<line x1="' + x.toFixed(1) + '" y1="' + (padT + plotH) + '" x2="' + x.toFixed(1) + '" y2="' + (padT + plotH + 4) + '" stroke="#000000" stroke-width="1"/>';
+      xAxisSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#737373">' + fmtDateAxis(day, showYear) + '</text>';
+    });
+
+    const fwDefs = [
+      ['notarization', 'IOTA Notarization'],
+      ['identity', 'IOTA Identity'],
+      ['wot_id', 'WoT-ID'],
+      ['audit_trails', 'IOTA Audit Trails'],
+      ['hierarchies', 'IOTA Hierarchies']
+    ];
+
+    const bandW = n > 1 ? plotW / (n - 1) : plotW;
+    let hitsSvg = '';
+    plotRows.forEach(function (d, i) {
+      const x = xPos(i);
+      const rx = Math.max(padL, x - bandW / 2);
+      const rw = Math.min(w - padR, x + bandW / 2) - rx;
+      const tipRows = isCum
+        ? [
+            [lang === 'de' ? 'Realwirtschafts-Projekte (Kum.)' : 'Real-World Projects (Cum.)', fmtInt(d.rwp) + ' TX (+' + fmtCompactAxis(d.dayRwp) + ')', '#15803D'],
+            [lang === 'de' ? 'DeFi, Bridge & Nativ (Kum.)' : 'DeFi, Bridge & Native (Cum.)', fmtInt(d.defi) + ' TX (+' + fmtCompactAxis(d.dayDefi) + ')', '#0F766E'],
+            [lang === 'de' ? 'Unzugeord. Frameworks (Kum.)' : 'Unattr. Frameworks (Cum.)', fmtInt(d.fw) + ' TX (+' + fmtInt(d.dayFw) + ')', '#1E40AF'],
+            [lang === 'de' ? 'HFT Perps & Oracles (Kum.)' : 'HFT Perps & Oracles (Cum.)', fmtCompactAxis(d.hft) + ' TX', '#B45309'],
+            [lang === 'de' ? 'Kumulierter Gas-Burn' : 'Cumulative Gas Burned', '🔥 ' + fmtIotaExact(d.gas, 0), '#000000']
+          ]
+        : [
+            [lang === 'de' ? 'Realwirtschafts-Projekte' : 'Real-World Projects', fmtInt(d.rwp) + ' TX', '#15803D'],
+            [lang === 'de' ? 'DeFi, Bridge & Nativ' : 'DeFi, Bridge & Native', fmtInt(d.defi) + ' TX', '#0F766E'],
+            [lang === 'de' ? 'Unzugeordnete Frameworks' : 'Unattributed Frameworks', fmtInt(d.fw) + ' TX', '#1E40AF'],
+            ['HFT Perps & Oracles', fmtInt(d.hft) + ' TX', '#B45309'],
+            [lang === 'de' ? 'Gas Verbrannt' : 'Total Gas Burned', '🔥 ' + fmtIotaExact(d.gas, 1), '#000000'],
+            [lang === 'de' ? 'Konsens-Rauschen (0 Gebühr)' : 'Consensus Noise (0 Fee)', fmtInt(d.sys) + ' TX', '#737373']
+          ];
+
+      // Progressive disclosure: append day's full-rail IOTA Framework sub-breakdown when available
+      const fwDay = fwMap[d.d];
+      if (fwDay) {
+        const activeFws = fwDefs.filter(function (pair) { return Number(fwDay[pair[0]] || 0) > 0; });
+        if (activeFws.length) {
+          tipRows.push(['---', '', '']);
+          tipRows.push([lang === 'de' ? 'IOTA FRAMEWORKS (TAGES-RAIL)' : 'IOTA FRAMEWORKS (DAY FULL RAIL)', '', '#1E40AF']);
+          activeFws.forEach(function (pair) {
+            tipRows.push([pair[1], fmtInt(fwDay[pair[0]]) + ' TX', '#4A4A4A']);
+          });
+        }
+      }
+
+      const tipTitle = formatDateWithWeekday(d.d, lang) + (isCum ? (lang === 'de' ? ' · KUMULIERT' : ' · CUMULATIVE') : '');
+      hitsSvg +=
+        '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(tipTitle) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
+          '<rect x="' + rx.toFixed(2) + '" y="' + padT + '" width="' + Math.max(1.2, rw).toFixed(2) + '" height="' + plotH + '" fill="transparent"/>' +
+          '<line class="chart-cursor-line" x1="' + x.toFixed(1) + '" y1="' + padT + '" x2="' + x.toFixed(1) + '" y2="' + (padT + plotH) + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '<rect class="chart-cursor-line" x="' + (rwpPts[i][0] - 3.2).toFixed(1) + '" y="' + (rwpPts[i][1] - 3.2).toFixed(1) + '" width="6.4" height="6.4" fill="#15803D" stroke="#FFFFFF" stroke-width="1"/>' +
+          '<rect class="chart-cursor-line" x="' + (defiPts[i][0] - 3.0).toFixed(1) + '" y="' + (defiPts[i][1] - 3.0).toFixed(1) + '" width="6" height="6" fill="#0F766E" stroke="#FFFFFF" stroke-width="1"/>' +
+        '</g>';
+    });
+
+    return (
+      '<svg class="chart-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Fee-Paying Economic Activity">' +
+        gridSvg +
+        seriesSvg +
+        xAxisSvg +
+        hitsSvg +
+      '</svg>'
+    );
+  }
+
+  /* ------------------------------------------------------------------------
+     2B. Real-World Project Share SVG Donut / Ring Chart (Tab 2 Real World)
+     ------------------------------------------------------------------------ */
+  function renderRealWorldDonutChart(slices, opts) {
+    const size = 276;
+    const cx = 138;
+    const cy = 138;
+    const rOut = 114;
+    const rIn = 78;
+    const total = (opts && opts.total) || 0;
+    const centerTop = (opts && opts.centerTop) || 'TOTAL';
+    const centerSub = (opts && opts.centerSub) || '';
+
+    if (!slices || !slices.length || total <= 0) {
+      return (
+        '<svg width="276" height="276" viewBox="0 0 276 276" role="img" aria-label="Real-World Share Donut">' +
+          '<circle cx="138" cy="138" r="94" fill="none" stroke="#EAEAEA" stroke-width="38"/>' +
+          '<text x="138" y="136" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="18" font-weight="500" fill="#737373">0 TX</text>' +
+          '<text x="138" y="155" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#737373">' + escText(centerTop) + '</text>' +
+        '</svg>'
+      );
+    }
+
+    function polar(r, ang) {
+      return [cx + r * Math.cos(ang), cy + r * Math.sin(ang)];
+    }
+
+    let pathsSvg = '';
+    let startAng = -Math.PI / 2;
+
+    if (slices.length === 1) {
+      const s = slices[0];
+      const tipRows = [
+        ['Transactions', fmtInt(s.tx) + ' TX', s.color],
+        ['Share', '100.00%', '#000000']
+      ];
+      pathsSvg +=
+        '<g class="donut-slice tip-trigger" data-entity-id="' + escAttr(s.id) + '" data-tip-title="' + escAttr(s.name) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
+          '<circle cx="' + cx + '" cy="' + cy + '" r="' + ((rOut + rIn) / 2) + '" fill="none" stroke="' + s.color + '" stroke-width="' + (rOut - rIn) + '"/>' +
+        '</g>';
+    } else {
+      const minRad = (1.2 * Math.PI) / 180;
+      const rawRads = slices.map(function (s) { return (s.tx / total) * Math.PI * 2; });
+      const adjRads = rawRads.map(function (r) { return Math.max(minRad, r); });
+      const sumAdj = adjRads.reduce(function (a, b) { return a + b; }, 0);
+      const scale = (Math.PI * 2) / sumAdj;
+
+      slices.forEach(function (s, idx) {
+        const sweep = adjRads[idx] * scale;
+        const endAng = startAng + sweep;
+        const largeArc = sweep > Math.PI ? 1 : 0;
+
+        const p1 = polar(rOut, startAng);
+        const p2 = polar(rOut, endAng);
+        const p3 = polar(rIn, endAng);
+        const p4 = polar(rIn, startAng);
+
+        const d = [
+          'M', p1[0].toFixed(2), p1[1].toFixed(2),
+          'A', rOut, rOut, 0, largeArc, 1, p2[0].toFixed(2), p2[1].toFixed(2),
+          'L', p3[0].toFixed(2), p3[1].toFixed(2),
+          'A', rIn, rIn, 0, largeArc, 0, p4[0].toFixed(2), p4[1].toFixed(2),
+          'Z'
+        ].join(' ');
+
+        const sharePct = (s.tx / total) * 100;
+        const tipRows = [
+          ['Transactions', fmtInt(s.tx) + ' TX', s.color],
+          ['Share', (sharePct < 0.01 ? '<0.01%' : sharePct.toFixed(2) + '%'), '#000000']
+        ];
+        if (s.dedTx != null) tipRows.push(['Dedicated TX', fmtInt(s.dedTx) + ' TX', '#15803D']);
+        if (s.srTx != null) tipRows.push(['Shared Rail TX', fmtInt(s.srTx) + ' TX', '#1E40AF']);
+        if (s.splitNote) {
+          tipRows.push(['Attribution', s.splitNote, '#4A4A4A']);
+        }
+        const clickNote = (opts && opts.clickNote) || 'Click to open full project dossier & 180D chart';
+        pathsSvg +=
+          '<path class="donut-slice tip-trigger" d="' + d + '" fill="' + s.color + '" stroke="#FFFFFF" stroke-width="1.5" ' +
+            'data-entity-id="' + escAttr(s.id) + '" data-tip-title="' + escAttr(s.name) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '" data-tip-note="' + escAttr(clickNote) + '"/>';
+        startAng = endAng;
+      });
+    }
+
+    const totalDisplay = total >= 1e6 ? (total / 1e6).toFixed(2) + 'M' : total >= 10000 ? fmtCompactAxis(total) : fmtInt(total);
+
+    return (
+      '<svg width="276" height="276" viewBox="0 0 ' + size + ' ' + size + '" role="img" aria-label="Real-World Project Share Donut">' +
+        pathsSvg +
+        '<text x="' + cx + '" y="' + (cy - 13) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="8.5" letter-spacing="0.06em" fill="#737373">' + escText(centerTop) + '</text>' +
+        '<text x="' + cx + '" y="' + (cy + 11) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="22" font-weight="600" fill="#000000">' + escText(totalDisplay) + '</text>' +
+        '<text x="' + cx + '" y="' + (cy + 29) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#4A4A4A">' + escText(centerSub) + '</text>' +
+      '</svg>'
+    );
+  }
+
+  /* ------------------------------------------------------------------------
+     2C. Dedicated Entity Activity Chart (Dossier Subpage — Daily | Cumulative)
+         Includes weekday tags + per-day framework/dedicated split in tooltips!
+     ------------------------------------------------------------------------ */
+  function renderEntityDailyChart(dates, values, opts) {
+    const color = (opts && opts.color) || '#15803D';
+    const isCum = Boolean(opts && opts.mode === 'cumulative');
+    const lang = (opts && opts.lang) || 'en';
+    const splitSeries = (opts && opts.dailySplit) || null; // Array of { label, values[], color }
+    const refOpt = (opts && opts.referenceLine && Number.isFinite(Number(opts.referenceLine.value)) && Number(opts.referenceLine.value) > 0 && (!isCum || opts.referenceLine.showInCumulative))
+      ? opts.referenceLine
+      : null;
+    const w = 1080;
+    const h = 236;
+    const padL = 62;
+    const padR = 24;
+    const padT = 22;
+    const padB = 34;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+
+    const n = Math.min(dates ? dates.length : 0, values ? values.length : 0);
+    if (!n) {
+      return '<svg class="chart-svg" viewBox="0 0 1080 236"></svg>';
+    }
+
+    let runCum = 0;
+    const cumArr = [];
+    for (let i = 0; i < n; i++) {
+      runCum += Number(values[i] || 0);
+      cumArr.push(runCum);
+    }
+
+    const plotVals = isCum ? cumArr : values.slice(0, n).map(function (v) { return Number(v || 0); });
+    const maxDataRaw = Math.max.apply(null, plotVals);
+    const maxRaw = refOpt ? Math.max(maxDataRaw, Number(refOpt.value)) : maxDataRaw;
+    const yMax = maxRaw <= 16 ? Math.ceil(Math.max(maxRaw, 4) / 4) * 4 : niceCeilingDiv4(Math.max(maxRaw * 1.12, 12));
+    const ticks = 4;
+
+    function xPos(i) {
+      return n === 1 ? padL + plotW / 2 : padL + ((i + 0.5) / n) * plotW;
+    }
+    function yPos(val) {
+      return padT + (1 - (val / yMax)) * plotH;
+    }
+
+    let gridSvg = '';
+    for (let t = 0; t <= ticks; t++) {
+      const v = (yMax / ticks) * t;
+      const y = yPos(v);
+      const yLabel = yMax >= 10000 ? fmtCompactAxis(v) : fmtInt(v);
+      gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
+      gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#737373">' + yLabel + '</text>';
+    }
+
+    const slotW = plotW / n;
+    const barW = n <= 35 ? Math.max(8, slotW * 0.52) : n <= 95 ? Math.max(3.5, slotW * 0.62) : Math.max(2.2, slotW * 0.7);
+    const pts = [];
+    let barsSvg = '';
+
+    for (let i = 0; i < n; i++) {
+      const v = plotVals[i];
+      const cx = xPos(i);
+      const y = yPos(v);
+      pts.push([cx, y]);
+      if (!isCum && v > 0) {
+        const barH = Math.max(1.5, (padT + plotH) - y);
+        barsSvg += '<rect x="' + (cx - barW / 2).toFixed(2) + '" y="' + y.toFixed(1) + '" width="' + barW.toFixed(2) + '" height="' + barH.toFixed(1) + '" fill="' + color + '" fill-opacity="0.28" stroke="' + color + '" stroke-width="' + (n <= 40 ? '1' : '0.6') + '"/>';
+      }
+    }
+
+    const poly = pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+    const baseY = (padT + plotH).toFixed(1);
+    let areaSvg = '';
+    if (isCum && pts.length > 1) {
+      const area = pts[0][0].toFixed(1) + ',' + baseY + ' ' + poly + ' ' + pts[n - 1][0].toFixed(1) + ',' + baseY;
+      areaSvg = '<polygon points="' + area + '" fill="' + color + '" fill-opacity="0.09"/>';
+    }
+    const lastPt = pts[n - 1];
+    const lineSvg =
+      '<polyline points="' + poly + '" fill="none" stroke="' + color + '" stroke-width="' + (isCum ? '2' : '1.6') + '"/>' +
+      (isCum ? '<rect x="' + (lastPt[0] - 2.8).toFixed(1) + '" y="' + (lastPt[1] - 2.8).toFixed(1) + '" width="5.6" height="5.6" fill="' + color + '"/>' : '');
+
+    let refSvg = '';
+    if (refOpt) {
+      const refVal = Number(refOpt.value);
+      const refCol = refOpt.color || '#1E40AF';
+      const refY = yPos(refVal);
+      const labelY = refY > padT + 14 ? (refY - 5) : (refY + 12);
+      const refLbl = refOpt.label || (fmtInt(refVal) + ' TX/d');
+      refSvg =
+        '<line x1="' + padL + '" y1="' + refY.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + refY.toFixed(1) + '" stroke="' + refCol + '" stroke-width="1.2" stroke-dasharray="5 3"/>' +
+        '<text x="' + (w - padR - 4) + '" y="' + labelY.toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="500" fill="' + refCol + '">' + escText(refLbl) + '</text>';
+    }
+
+    const xIdx = pickLabelIndices(n, 7);
+    let xSvg = '';
+    xIdx.forEach(function (i) {
+      const x = xPos(i);
+      xSvg += '<line x1="' + x.toFixed(1) + '" y1="' + (padT + plotH) + '" x2="' + x.toFixed(1) + '" y2="' + (padT + plotH + 4) + '" stroke="#000000" stroke-width="1"/>';
+      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#737373">' + fmtDateAxis(dates[i], false) + '</text>';
+    });
+
+    let hitsSvg = '';
+    for (let i = 0; i < n; i++) {
+      const cx = xPos(i);
+      const rx = Math.max(padL, cx - slotW / 2);
+      const rw = Math.min(w - padR, cx + slotW / 2) - rx;
+      const tipRows = [
+        [lang === 'de' ? 'Tages-TX' : 'Daily TX', fmtInt(values[i]) + ' TX', color],
+        [lang === 'de' ? 'Kumuliert (Zeitraum)' : 'Window Cumulative', fmtInt(cumArr[i]) + ' TX', '#000000']
+      ];
+      if (splitSeries && splitSeries.length) {
+        const activeSplits = splitSeries.filter(function (s) { return Number(s.values[i] || 0) > 0; });
+        if (activeSplits.length) {
+          tipRows.push(['---', '', '']);
+          tipRows.push([lang === 'de' ? 'AUFSCHLÜSSELUNG (TAG)' : 'SOURCE SPLIT (DAY)', '', '#737373']);
+          activeSplits.forEach(function (s) {
+            tipRows.push([s.label, fmtInt(s.values[i]) + ' TX', s.color || '#1E40AF']);
+          });
+        }
+      }
+      hitsSvg +=
+        '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(formatDateWithWeekday(dates[i], lang)) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
+          '<rect x="' + rx.toFixed(2) + '" y="' + padT + '" width="' + Math.max(1.5, rw).toFixed(2) + '" height="' + plotH + '" fill="transparent"/>' +
+          '<line class="chart-cursor-line" x1="' + cx.toFixed(1) + '" y1="' + padT + '" x2="' + cx.toFixed(1) + '" y2="' + (padT + plotH) + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '<rect class="chart-cursor-line" x="' + (pts[i][0] - 3).toFixed(1) + '" y="' + (pts[i][1] - 3).toFixed(1) + '" width="6" height="6" fill="' + color + '" stroke="#FFFFFF" stroke-width="1"/>' +
+        '</g>';
+    }
+
+    return (
+      '<svg class="chart-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Entity Transaction Activity">' +
+        gridSvg +
+        areaSvg +
+        barsSvg +
+        lineSvg +
+        refSvg +
+        xSvg +
+        hitsSvg +
+      '</svg>'
+    );
+  }
+
+  /* ------------------------------------------------------------------------
+     3. Exchange Netflow Stem Plot + Zero-Aligned Cumulative Overlay (Tab 3)
+     ------------------------------------------------------------------------ */
+  function renderExchangeNetflowChart(dailyRows, opts) {
+    const lang = (opts && opts.lang) || 'en';
+    const w = 468;
+    const h = 266;
+    const padL = 52;
+    const padR = 50;
+    const padT = 26;
+    const padB = 34;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+    const zeroY = padT + plotH / 2;
+
+    if (!dailyRows || dailyRows.length === 0) {
+      return '<svg class="chart-svg" viewBox="0 0 468 266"><line x1="52" y1="133" x2="418" y2="133" stroke="#E2E2E2" stroke-width="1"/><text x="235" y="124" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">NO EXTERNAL FLOWS IN WINDOW</text></svg>';
+    }
+
+    const n = dailyRows.length;
+    const maxDailyRaw = Math.max.apply(null, dailyRows.map(function (d) {
+      return Math.abs(d.netflow_iota || 0);
+    }));
+    const maxCumRaw = Math.max.apply(null, dailyRows.map(function (d) {
+      return Math.abs(d.cum_iota || 0);
+    }));
+    const yBoundDaily = niceCeiling(Math.max(maxDailyRaw * 1.15, 100000));
+    const yBoundCum = niceCeiling(Math.max(maxCumRaw * 1.15, yBoundDaily));
+
+    function xPos(i) {
+      if (n === 1) return padL + plotW / 2;
+      return padL + 6 + (i / (n - 1)) * (plotW - 12);
+    }
+    function yDaily(val) {
+      return zeroY - (val / yBoundDaily) * (plotH / 2);
+    }
+    function yCum(val) {
+      return zeroY - (val / yBoundCum) * (plotH / 2);
+    }
+
+    const tickFracs = [1, 0.5, 0, -0.5, -1];
+    let gridSvg = '';
+    tickFracs.forEach(function (f) {
+      const vd = yBoundDaily * f;
+      const vc = yBoundCum * f;
+      const y = yDaily(vd);
+      const isZero = f === 0;
+      gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (isZero ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
+      gridSvg += '<text x="' + (padL - 7) + '" y="' + (y + 3.2).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="' + (isZero ? '#000000' : '#737373') + '">' + fmtSignedAxis(vd) + '</text>';
+      if (f === 1 || f === 0 || f === -1) {
+        gridSvg += '<text x="' + (w - padR + 7) + '" y="' + (y + 3.2).toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="' + (isZero ? '#000000' : '#1E40AF') + '">' + fmtSignedAxis(vc) + '</text>';
+      }
+    });
+
+    gridSvg += '<text x="' + padL + '" y="14" font-family="IBM Plex Mono, monospace" font-size="9" fill="#DC2626" letter-spacing="0.03em">↑ INFLOW (+ TO CEX)</text>';
+    gridSvg += '<text x="' + (w - padR) + '" y="14" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9" fill="#15803D" letter-spacing="0.03em">↓ OUTFLOW (− OFF CEX)</text>';
+
+    const stemW = n <= 16 ? 2.5 : n <= 35 ? 1.9 : n <= 95 ? 1.45 : 1.1;
+    const showTips = n <= 35;
+    const tipSize = n <= 16 ? 4.4 : 3.4;
+
+    let stemsSvg = '';
+    const cumPts = [];
+    dailyRows.forEach(function (d, i) {
+      const x = xPos(i);
+      const val = d.netflow_iota || 0;
+      const y = yDaily(val);
+      const color = val >= 0 ? '#DC2626' : '#15803D';
+      stemsSvg += '<line x1="' + x.toFixed(1) + '" y1="' + zeroY.toFixed(1) + '" x2="' + x.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="' + color + '" stroke-width="' + stemW + '"/>';
+      if (showTips && Math.abs(val) > 0) {
+        stemsSvg += '<rect x="' + (x - tipSize / 2).toFixed(1) + '" y="' + (y - tipSize / 2).toFixed(1) + '" width="' + tipSize + '" height="' + tipSize + '" fill="' + color + '"/>';
+      }
+      cumPts.push([x, yCum(d.cum_iota || 0)]);
+    });
+
+    const cumPoly = cumPts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+    const lastCum = cumPts[cumPts.length - 1];
+    let overlaySvg = '<polyline points="' + cumPoly + '" fill="none" stroke="#1E40AF" stroke-width="1.65"/>';
+    overlaySvg += '<rect x="' + (lastCum[0] - 2.5).toFixed(1) + '" y="' + (lastCum[1] - 2.5).toFixed(1) + '" width="5" height="5" fill="#1E40AF"/>';
+
+    const xIdx = pickLabelIndices(n, 5);
+    let xSvg = '';
+    xIdx.forEach(function (i) {
+      const x = xPos(i);
+      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#737373">' + fmtDateAxis(dailyRows[i].day_utc, false) + '</text>';
+    });
+
+    const bandW = n > 1 ? (plotW - 12) / (n - 1) : plotW;
+    let hitsSvg = '';
+    dailyRows.forEach(function (d, i) {
+      const x = xPos(i);
+      const rx = Math.max(padL, x - bandW / 2);
+      const rw = Math.min(w - padR, x + bandW / 2) - rx;
+      const netColor = d.netflow_iota >= 0 ? '#DC2626' : '#15803D';
+      const tipRows = [
+        [lang === 'de' ? 'Zufluss (Auf Börse)' : 'Inflow (To Exchange)', '+' + fmtIotaExact(d.inflow_iota, 0), '#DC2626'],
+        [lang === 'de' ? 'Abfluss (Von Börse)' : 'Outflow (Off Exchange)', '-' + fmtIotaExact(d.outflow_iota, 0), '#15803D'],
+        [lang === 'de' ? 'Tages-Nettofluss' : 'Daily Netflow', fmtSignedIota(d.netflow_iota, 0), netColor],
+        [lang === 'de' ? 'Kumuliert (Zeitraum)' : 'Window Cumulative', fmtSignedIota(d.cum_iota, 0), '#1E40AF']
+      ];
+      hitsSvg +=
+        '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(formatDateWithWeekday(d.day_utc, lang)) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
+          '<rect x="' + rx.toFixed(2) + '" y="' + padT + '" width="' + Math.max(1.5, rw).toFixed(2) + '" height="' + plotH + '" fill="transparent"/>' +
+          '<line class="chart-cursor-line" x1="' + x.toFixed(1) + '" y1="' + padT + '" x2="' + x.toFixed(1) + '" y2="' + (padT + plotH) + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
+        '</g>';
+    });
+
+    return (
+      '<svg class="chart-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Exchange Daily Netflow Stem Plot">' +
+        gridSvg +
+        stemsSvg +
+        overlaySvg +
+        xSvg +
+        hitsSvg +
+      '</svg>'
+    );
+  }
+
+  /* ------------------------------------------------------------------------
+     4. Mirror-Flow Diverging Bar (Tab 3 Right Table)
+     ------------------------------------------------------------------------ */
+  function renderMirrorFlowBar(inflow, outflow, maxFlow) {
+    const w = 118;
+    const h = 28;
+    const mid = 59;
+    if (!inflow && !outflow) {
+      return (
+        '<svg width="118" height="28" viewBox="0 0 ' + w + ' ' + h + '" style="display:block;margin:0 auto;" aria-hidden="true">' +
+          '<line x1="12" y1="18" x2="106" y2="18" stroke="#EFEFEF" stroke-width="1"/>' +
+          '<line x1="' + mid + '" y1="13" x2="' + mid + '" y2="23" stroke="#C8C8C8" stroke-width="1"/>' +
+          '<text x="' + mid + '" y="10" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="#737373">0 FLOW</text>' +
+        '</svg>'
+      );
+    }
+    const maxBar = 51;
+    const scale = maxFlow > 0 ? maxBar / maxFlow : 0;
+    const outW = Math.max(outflow > 0 ? 3 : 0, Math.min(maxBar, outflow * scale));
+    const inW = Math.max(inflow > 0 ? 3 : 0, Math.min(maxBar, inflow * scale));
+    const outLbl = outflow > 0 ? '-' + fmtCompactAxis(outflow) : '0';
+    const inLbl = inflow > 0 ? '+' + fmtCompactAxis(inflow) : '0';
+
+    return (
+      '<svg width="118" height="28" viewBox="0 0 ' + w + ' ' + h + '" style="display:block;margin:0 auto;" aria-hidden="true">' +
+        '<text x="' + (mid - 4) + '" y="10" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="#15803D">' + outLbl + '</text>' +
+        '<text x="' + (mid + 4) + '" y="10" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="#DC2626">' + inLbl + '</text>' +
+        '<line x1="4" y1="19" x2="114" y2="19" stroke="#EFEFEF" stroke-width="1"/>' +
+        '<rect x="' + (mid - outW).toFixed(1) + '" y="17" width="' + outW.toFixed(1) + '" height="4" fill="#15803D"/>' +
+        '<rect x="' + mid + '" y="17" width="' + inW.toFixed(1) + '" height="4" fill="#DC2626"/>' +
+        '<line x1="' + mid + '" y1="13" x2="' + mid + '" y2="25" stroke="#000000" stroke-width="1"/>' +
+      '</svg>'
+    );
+  }
+
+  /* ------------------------------------------------------------------------
+     4B. Whale-to-CEX Daily Net Flow Stem Plot + Cumulative Overlay (Tab 4 Whales)
+     ------------------------------------------------------------------------ */
+  function renderWhaleFlowChart(dailyRows, opts) {
+    const lang = (opts && opts.lang) || 'en';
+    const w = 1080;
+    const h = 256;
+    const padL = 66;
+    const padR = 66;
+    const padT = 26;
+    const padB = 34;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+    const zeroY = padT + plotH / 2;
+
+    if (!dailyRows || !dailyRows.length) {
+      return '<svg class="chart-svg" viewBox="0 0 1080 256"></svg>';
+    }
+
+    let runCum = 0;
+    const rows = dailyRows.map(function (r) {
+      const w2c = Number(r.whale_to_cex_iota || 0);
+      const c2w = Number(r.cex_to_whale_iota || 0);
+      const net = w2c - c2w;
+      runCum += net;
+      return {
+        d: r.d,
+        w2c: w2c,
+        c2w: c2w,
+        w2w: Number(r.whale_to_whale_iota || 0),
+        net: net,
+        cum: runCum,
+        w2cTx: Number(r.whale_to_cex_tx || 0),
+        c2wTx: Number(r.cex_to_whale_tx || 0),
+        exclInt: Number(r.excluded_cex_internal_tx || 0),
+        exclSs: Number(r.excluded_single_sided_tx || 0)
+      };
+    });
+
+    const n = rows.length;
+    const maxDailyRaw = Math.max.apply(null, rows.map(function (r) { return Math.abs(r.net); }));
+    const maxCumRaw = Math.max.apply(null, rows.map(function (r) { return Math.abs(r.cum); }));
+    const yBoundDaily = niceCeiling(Math.max(maxDailyRaw * 1.15, 1000000));
+    const yBoundCum = niceCeiling(Math.max(maxCumRaw * 1.15, yBoundDaily));
+
+    function xPos(i) {
+      return n === 1 ? padL + plotW / 2 : padL + 8 + (i / (n - 1)) * (plotW - 16);
+    }
+    function yDaily(v) {
+      return zeroY - (v / yBoundDaily) * (plotH / 2);
+    }
+    function yCum(v) {
+      return zeroY - (v / yBoundCum) * (plotH / 2);
+    }
+
+    const tickFracs = [1, 0.5, 0, -0.5, -1];
+    let gridSvg = '';
+    tickFracs.forEach(function (f) {
+      const vd = yBoundDaily * f;
+      const vc = yBoundCum * f;
+      const y = yDaily(vd);
+      const isZ = f === 0;
+      gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (isZ ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
+      gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="' + (isZ ? '#000000' : '#737373') + '">' + fmtSignedAxis(vd) + '</text>';
+      if (f === 1 || f === 0 || f === -1) {
+        gridSvg += '<text x="' + (w - padR + 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="10" fill="' + (isZ ? '#000000' : '#1E40AF') + '">' + fmtSignedAxis(vc) + '</text>';
+      }
+    });
+
+    gridSvg += '<text x="' + padL + '" y="14" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#DC2626">↑ WHALE → CEX (+ SELL-SIDE DEPOSIT)</text>';
+    gridSvg += '<text x="' + (w - padR) + '" y="14" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#15803D">↓ CEX → WHALE (− OFF-EXCHANGE ACCUMULATION)</text>';
+
+    const stemW = n <= 35 ? 4.2 : 2.1;
+    let stemsSvg = '';
+    const cumPts = [];
+    rows.forEach(function (r, i) {
+      const x = xPos(i);
+      const y = yDaily(r.net);
+      const col = r.net >= 0 ? '#DC2626' : '#15803D';
+      stemsSvg += '<line x1="' + x.toFixed(1) + '" y1="' + zeroY.toFixed(1) + '" x2="' + x.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="' + col + '" stroke-width="' + stemW + '" stroke-opacity="0.82"/>';
+      if (n <= 35 && Math.abs(r.net) > 0) {
+        stemsSvg += '<rect x="' + (x - 2.4).toFixed(1) + '" y="' + (y - 2.4).toFixed(1) + '" width="4.8" height="4.8" fill="' + col + '"/>';
+      }
+      cumPts.push([x, yCum(r.cum)]);
+    });
+
+    const cumPoly = cumPts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+    const lastCum = cumPts[n - 1];
+    const overlaySvg =
+      '<polyline points="' + cumPoly + '" fill="none" stroke="#1E40AF" stroke-width="1.9"/>' +
+      '<rect x="' + (lastCum[0] - 3).toFixed(1) + '" y="' + (lastCum[1] - 3).toFixed(1) + '" width="6" height="6" fill="#1E40AF"/>';
+
+    const xIdx = pickLabelIndices(n, 7);
+    let xSvg = '';
+    xIdx.forEach(function (i) {
+      const x = xPos(i);
+      xSvg += '<line x1="' + x.toFixed(1) + '" y1="' + (padT + plotH) + '" x2="' + x.toFixed(1) + '" y2="' + (padT + plotH + 4) + '" stroke="#000000" stroke-width="1"/>';
+      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + fmtDateAxis(rows[i].d, false) + '</text>';
+    });
+
+    const bandW = n > 1 ? (plotW - 16) / (n - 1) : plotW;
+    let hitsSvg = '';
+    rows.forEach(function (r, i) {
+      const x = xPos(i);
+      const rx = Math.max(padL, x - bandW / 2);
+      const rw = Math.min(w - padR, x + bandW / 2) - rx;
+      const tipRows = [
+        ['Whale → CEX', '+' + fmtIotaExact(r.w2c, 0) + ' (' + r.w2cTx + ' TX)', '#DC2626'],
+        ['CEX → Whale', '-' + fmtIotaExact(r.c2w, 0) + ' (' + r.c2wTx + ' TX)', '#15803D'],
+        [lang === 'de' ? 'Tages-Netto' : 'Daily Net Whale → CEX', fmtSignedIota(r.net, 0), r.net >= 0 ? '#DC2626' : '#15803D'],
+        [lang === 'de' ? 'Kumuliertes Netto' : 'Window Cumulative Net', fmtSignedIota(r.cum, 0), '#1E40AF'],
+        ['Whale ↔ Whale', fmtIotaExact(r.w2w, 0), '#4A4A4A']
+      ];
+      hitsSvg +=
+        '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(formatDateWithWeekday(r.d, lang)) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
+          '<rect x="' + rx.toFixed(2) + '" y="' + padT + '" width="' + Math.max(1.5, rw).toFixed(2) + '" height="' + plotH + '" fill="transparent"/>' +
+          '<line class="chart-cursor-line" x1="' + x.toFixed(1) + '" y1="' + padT + '" x2="' + x.toFixed(1) + '" y2="' + (padT + plotH) + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '<rect class="chart-cursor-line" x="' + (cumPts[i][0] - 3).toFixed(1) + '" y="' + (cumPts[i][1] - 3).toFixed(1) + '" width="6" height="6" fill="#1E40AF" stroke="#FFFFFF" stroke-width="1"/>' +
+        '</g>';
+    });
+
+    return (
+      '<svg class="chart-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Whale-to-CEX Daily Net Flow Stem Chart">' +
+        gridSvg +
+        stemsSvg +
+        overlaySvg +
+        xSvg +
+        hitsSvg +
+      '</svg>'
+    );
+  }
+
+  /* ------------------------------------------------------------------------
+     4C. 360-Day Weekly Liquid Balance Trajectory (Wallet Dossier #wallet/<id>)
+     ------------------------------------------------------------------------ */
+  function renderWalletTrajectoryChart(weeklyRows, opts) {
+    const lang = (opts && opts.lang) || 'en';
+    const w = 1080;
+    const h = 232;
+    const padL = 70;
+    const padR = 24;
+    const padT = 24;
+    const padB = 34;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+
+    if (!weeklyRows || !weeklyRows.length) {
+      return '<svg class="chart-svg" viewBox="0 0 1080 232"></svg>';
+    }
+
+    const n = weeklyRows.length;
+    const vals = weeklyRows.map(function (r) { return Math.max(0, Number(r.bal_iota || 0)); });
+    const maxVal = Math.max.apply(null, vals);
+    const yMax = niceCeilingDiv4(Math.max(maxVal * 1.1, 100));
+
+    function xPos(i) {
+      return n === 1 ? padL + plotW / 2 : padL + (i / (n - 1)) * plotW;
+    }
+    function yPos(val) {
+      return padT + (1 - (Math.max(0, val) / yMax)) * plotH;
+    }
+
+    const steps = 4;
+    let gridSvg = '';
+    for (let t = 0; t <= steps; t++) {
+      const v = (yMax / steps) * t;
+      const y = yPos(v);
+      gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
+      gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#737373">' + fmtCompactAxis(v) + '</text>';
+    }
+    gridSvg += '<text x="' + padL + '" y="14" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#1E40AF">LIQUID BALANCE (IOTA · 53 WEEKLY SNAPSHOTS)</text>';
+
+    const pts = vals.map(function (v, i) { return [xPos(i), yPos(v)]; });
+    const poly = pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+    const baseY = (padT + plotH).toFixed(1);
+    const area = pts[0][0].toFixed(1) + ',' + baseY + ' ' + poly + ' ' + pts[n - 1][0].toFixed(1) + ',' + baseY;
+    const lastPt = pts[n - 1];
+
+    const seriesSvg =
+      '<polygon points="' + area + '" fill="#1E40AF" fill-opacity="0.075"/>' +
+      '<polyline points="' + poly + '" fill="none" stroke="#1E40AF" stroke-width="1.9"/>' +
+      '<rect x="' + (lastPt[0] - 3).toFixed(1) + '" y="' + (lastPt[1] - 3).toFixed(1) + '" width="6" height="6" fill="#1E40AF"/>';
+
+    const xIdx = pickLabelIndices(n, 7);
+    let xSvg = '';
+    xIdx.forEach(function (i) {
+      const x = xPos(i);
+      xSvg += '<line x1="' + x.toFixed(1) + '" y1="' + (padT + plotH) + '" x2="' + x.toFixed(1) + '" y2="' + (padT + plotH + 4) + '" stroke="#000000" stroke-width="1"/>';
+      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + fmtDateAxis(weeklyRows[i].d, true) + '</text>';
+    });
+
+    const bandW = n > 1 ? plotW / (n - 1) : plotW;
+    let hitsSvg = '';
+    weeklyRows.forEach(function (r, i) {
+      const x = xPos(i);
+      const rx = Math.max(padL, x - bandW / 2);
+      const rw = Math.min(w - padR, x + bandW / 2) - rx;
+      const cur = vals[i];
+      const prev = i > 0 ? vals[i - 1] : cur;
+      const wDelta = cur - prev;
+      const tipRows = [
+        [lang === 'de' ? 'Liquider Bestand' : 'Liquid Balance', fmtIotaExact(cur, 0), '#1E40AF'],
+        [lang === 'de' ? 'Veränderung ggü. Vorwoche' : 'WoW Delta', fmtSignedIota(wDelta, 0), wDelta > 0 ? '#15803D' : wDelta < 0 ? '#B45309' : '#737373']
+      ];
+      hitsSvg +=
+        '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(formatDateWithWeekday(r.d, lang)) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
+          '<rect x="' + rx.toFixed(2) + '" y="' + padT + '" width="' + Math.max(1.5, rw).toFixed(2) + '" height="' + plotH + '" fill="transparent"/>' +
+          '<line class="chart-cursor-line" x1="' + x.toFixed(1) + '" y1="' + padT + '" x2="' + x.toFixed(1) + '" y2="' + (padT + plotH) + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '<rect class="chart-cursor-line" x="' + (pts[i][0] - 3).toFixed(1) + '" y="' + (pts[i][1] - 3).toFixed(1) + '" width="6" height="6" fill="#1E40AF" stroke="#FFFFFF" stroke-width="1"/>' +
+        '</g>';
+    });
+
+    return (
+      '<svg class="chart-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Wallet 360-Day Weekly Liquid Balance">' +
+        gridSvg +
+        seriesSvg +
+        xSvg +
+        hitsSvg +
+      '</svg>'
+    );
+  }
+
+  /* ------------------------------------------------------------------------
+     4D. REAL Markets Forensics 30D Chart (#real-markets)
+         Modes: 'trades_cranks' (dual-axis trades + cranks) | 'humans'
+     ------------------------------------------------------------------------ */
+  function renderRealMarketsForensicsChart(dailyRows, opts) {
+    const mode = (opts && opts.mode) || 'trades_cranks';
+    const lang = (opts && opts.lang) || 'en';
+    const isHumans = mode === 'humans';
+    const w = 1080;
+    const h = 252;
+    const padL = 62;
+    const padR = isHumans ? 24 : 68;
+    const padT = 26;
+    const padB = 34;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+
+    if (!dailyRows || !dailyRows.length) {
+      return '<svg class="chart-svg" viewBox="0 0 1080 252"></svg>';
+    }
+
+    const n = dailyRows.length;
+    const leftVals = dailyRows.map(function (r) {
+      return isHumans ? Number(r.active_human_wallets || 0) : Number(r.matched_trades_tx || 0);
+    });
+    const rightVals = dailyRows.map(function (r) { return Number(r.pure_crank_tx || 0); });
+
+    const maxLeft = Math.max.apply(null, leftVals);
+    const maxRight = Math.max.apply(null, rightVals);
+    const yMaxLeft = isHumans
+      ? Math.ceil(Math.max(maxLeft * 1.15, 8) / 4) * 4
+      : niceCeilingDiv4(Math.max(maxLeft * 1.15, 10000));
+    const yMaxRight = niceCeilingDiv4(Math.max(maxRight * 1.12, 100000));
+
+    function xPos(i) {
+      return n === 1 ? padL + plotW / 2 : padL + ((i + 0.5) / n) * plotW;
+    }
+    function yLeft(v) { return padT + (1 - v / yMaxLeft) * plotH; }
+    function yRight(v) { return padT + (1 - v / yMaxRight) * plotH; }
+
+    const steps = 4;
+    let gridSvg = '';
+    for (let t = 0; t <= steps; t++) {
+      const vl = (yMaxLeft / steps) * t;
+      const y = yLeft(vl);
+      gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
+      gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="' + (isHumans ? '#15803D' : '#1E40AF') + '">' + (isHumans ? fmtInt(vl) : fmtCompactAxis(vl)) + '</text>';
+      if (!isHumans) {
+        const vr = (yMaxRight / steps) * t;
+        gridSvg += '<text x="' + (w - padR + 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#B45309">' + fmtCompactAxis(vr) + '</text>';
+      }
+    }
+
+    if (isHumans) {
+      gridSvg += '<text x="' + padL + '" y="14" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#15803D">ACTIVE HUMAN TRADER WALLETS / DAY</text>';
+    } else {
+      gridSvg += '<text x="' + padL + '" y="14" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#1E40AF">MATCHED ON-CHAIN TRADES / DAY</text>';
+      gridSvg += '<text x="' + (w - padR) + '" y="14" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#B45309">PURE CRANKS &amp; ORACLES / DAY</text>';
+    }
+
+    const slotW = plotW / n;
+    const barW = Math.max(8, slotW * 0.54);
+    const leftColor = isHumans ? '#15803D' : '#1E40AF';
+    const leftPts = [];
+    const rightPts = [];
+    let barsSvg = '';
+
+    dailyRows.forEach(function (r, i) {
+      const cx = xPos(i);
+      const yl = yLeft(leftVals[i]);
+      leftPts.push([cx, yl]);
+      rightPts.push([cx, yRight(rightVals[i])]);
+      if (leftVals[i] > 0) {
+        const bh = Math.max(1.5, (padT + plotH) - yl);
+        barsSvg += '<rect x="' + (cx - barW / 2).toFixed(1) + '" y="' + yl.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + bh.toFixed(1) + '" fill="' + leftColor + '" fill-opacity="0.22" stroke="' + leftColor + '" stroke-width="1"/>';
+      }
+    });
+
+    const leftPoly = leftPts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+    const rightPoly = rightPts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+    let linesSvg = '<polyline points="' + leftPoly + '" fill="none" stroke="' + leftColor + '" stroke-width="1.8"/>';
+    if (!isHumans) {
+      linesSvg += '<polyline points="' + rightPoly + '" fill="none" stroke="#B45309" stroke-width="1.7" stroke-dasharray="4 3"/>';
+    }
+
+    const xIdx = pickLabelIndices(n, 7);
+    let xSvg = '';
+    xIdx.forEach(function (i) {
+      const x = xPos(i);
+      xSvg += '<line x1="' + x.toFixed(1) + '" y1="' + (padT + plotH) + '" x2="' + x.toFixed(1) + '" y2="' + (padT + plotH + 4) + '" stroke="#000000" stroke-width="1"/>';
+      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + fmtDateAxis(dailyRows[i].d, false) + '</text>';
+    });
+
+    let hitsSvg = '';
+    dailyRows.forEach(function (r, i) {
+      const cx = xPos(i);
+      const rx = Math.max(padL, cx - slotW / 2);
+      const rw = Math.min(w - padR, cx + slotW / 2) - rx;
+      const tipRows = [
+        [lang === 'de' ? 'Gematchte Trades' : 'Matched Trades', fmtInt(r.matched_trades_tx) + ' TX', '#1E40AF'],
+        [lang === 'de' ? 'Reine Cranks & Oracles' : 'Pure Cranks & Oracles', fmtInt(r.pure_crank_tx) + ' TX', '#B45309'],
+        [lang === 'de' ? 'Gesamte PTBs' : 'Total PTBs', fmtInt(r.total_tx) + ' TX', '#000000'],
+        [lang === 'de' ? 'Aktive menschl. Wallets' : 'Active Human Wallets', fmtInt(r.active_human_wallets), '#15803D'],
+        [lang === 'de' ? 'Ein-/Auszahlungs-TX' : 'Deposit / Withdraw TX', fmtInt(r.user_deposit_withdraw_tx) + ' TX', '#0F766E'],
+        [lang === 'de' ? 'Gas Verbrannt' : 'Gas Burned', '🔥 ' + fmtIotaExact(r.gas_burned_iota, 1), '#4A4A4A']
+      ];
+      hitsSvg +=
+        '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(formatDateWithWeekday(r.d, lang)) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
+          '<rect x="' + rx.toFixed(2) + '" y="' + padT + '" width="' + Math.max(1.5, rw).toFixed(2) + '" height="' + plotH + '" fill="transparent"/>' +
+          '<line class="chart-cursor-line" x1="' + cx.toFixed(1) + '" y1="' + padT + '" x2="' + cx.toFixed(1) + '" y2="' + (padT + plotH) + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '<rect class="chart-cursor-line" x="' + (leftPts[i][0] - 3).toFixed(1) + '" y="' + (leftPts[i][1] - 3).toFixed(1) + '" width="6" height="6" fill="' + leftColor + '" stroke="#FFFFFF" stroke-width="1"/>' +
+        '</g>';
+    });
+
+    return (
+      '<svg class="chart-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="REAL Markets 30D Forensics Chart">' +
+        gridSvg +
+        barsSvg +
+        linesSvg +
+        xSvg +
+        hitsSvg +
+      '</svg>'
+    );
+  }
+
+  /* ------------------------------------------------------------------------
+     5A. Visual Real Staking Yield Explainer SVG (Monetary #section-yield)
+     ------------------------------------------------------------------------ */
+  function renderRealYieldExplainerChart(opts) {
+    const nom = Number(opts.nominalApy || 10.72);
+    const infl = Number(opts.inflationPct || 5.53);
+    const real = Number(opts.realYieldPct || 4.92);
+    const lbl = opts.labels || {};
+
+    const w = 640;
+    const h = 196;
+    const padL = 16;
+    const padR = 16;
+    const minPct = -8;
+    const maxPct = 13.5;
+    const plotW = w - padL - padR;
+
+    function xPct(v) {
+      return padL + ((v - minPct) / (maxPct - minPct)) * plotW;
+    }
+
+    const zeroX = xPct(0);
+    const ticks = [-5, 0, 5, 10];
+    let gridSvg = '';
+    ticks.forEach(function (tk) {
+      const x = xPct(tk);
+      const isZ = tk === 0;
+      gridSvg += '<line x1="' + x.toFixed(1) + '" y1="40" x2="' + x.toFixed(1) + '" y2="82" stroke="' + (isZ ? '#000000' : '#EFEFEF') + '" stroke-width="' + (isZ ? '1.3' : '1') + '"/>';
+      gridSvg += '<line x1="' + x.toFixed(1) + '" y1="116" x2="' + x.toFixed(1) + '" y2="' + (h - 24) + '" stroke="' + (isZ ? '#000000' : '#EFEFEF') + '" stroke-width="' + (isZ ? '1.3' : '1') + '"/>';
+      gridSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 8) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="' + (isZ ? '600' : '400') + '" fill="' + (isZ ? '#000000' : '#737373') + '">' + (tk > 0 ? '+' + tk : tk) + '%</text>';
+    });
+
+    const nonX = xPct(-infl);
+    const nonW = zeroX - nonX;
+    const row1Y = 48;
+
+    const nomX = xPct(nom);
+    const realX = xPct(real);
+    const row2Y = 122;
+
+    return (
+      '<svg class="chart-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Real Staking Yield Visual Comparison">' +
+        gridSvg +
+        '<text x="' + padL + '" y="30" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600" letter-spacing="0.05em" fill="#000000">' + escText(lbl.nonStaker || 'NON-STAKER (0.00% NOMINAL − ANNUAL SUPPLY INFLATION)') + '</text>' +
+        '<rect x="' + nonX.toFixed(1) + '" y="' + row1Y + '" width="' + nonW.toFixed(1) + '" height="24" fill="#DC2626" fill-opacity="0.16" stroke="#DC2626" stroke-width="1.4"/>' +
+        '<text x="' + (nonX + nonW / 2).toFixed(1) + '" y="' + (row1Y + 15.5) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="#DC2626">-' + infl.toFixed(2) + '%</text>' +
+        '<text x="' + (zeroX + 10).toFixed(1) + '" y="' + (row1Y + 15.5) + '" font-family="IBM Plex Sans, sans-serif" font-size="11.5" fill="#737373">' + escText(lbl.nonStakerNote || 'Real purchasing-power dilution / yr') + '</text>' +
+        '<line x1="' + padL + '" y1="90" x2="' + (w - padR) + '" y2="90" stroke="#EFEFEF" stroke-width="1"/>' +
+        '<text x="' + padL + '" y="108" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600" letter-spacing="0.05em" fill="#000000">' + escText(lbl.staker || 'ACTIVE STAKER (AVG VALIDATOR · NOMINAL APY MINUS INFLATION)') + '</text>' +
+        '<rect x="' + zeroX.toFixed(1) + '" y="' + row2Y + '" width="' + (nomX - zeroX).toFixed(1) + '" height="24" fill="#1E40AF" fill-opacity="0.07" stroke="#1E40AF" stroke-width="1.2" stroke-dasharray="3 2"/>' +
+        '<line x1="' + realX.toFixed(1) + '" y1="' + (row2Y + 12) + '" x2="' + nomX.toFixed(1) + '" y2="' + (row2Y + 12) + '" stroke="#B45309" stroke-width="1" stroke-dasharray="2 2"/>' +
+        '<text x="' + ((realX + nomX) / 2).toFixed(1) + '" y="' + (row2Y + 37) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#B45309">−' + infl.toFixed(2) + '% ' + escText(lbl.inflShort || 'INFL. DRAG') + '</text>' +
+        '<text x="' + (nomX + 6).toFixed(1) + '" y="' + (row2Y + 15.5) + '" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="500" fill="#1E40AF">+' + nom.toFixed(2) + '%</text>' +
+        '<rect x="' + zeroX.toFixed(1) + '" y="' + row2Y + '" width="' + (realX - zeroX).toFixed(1) + '" height="24" fill="#15803D" fill-opacity="0.22" stroke="#15803D" stroke-width="1.6"/>' +
+        '<text x="' + ((zeroX + realX) / 2).toFixed(1) + '" y="' + (row2Y + 15.5) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11.5" font-weight="600" fill="#15803D">+' + real.toFixed(2) + '%</text>' +
+        '<text x="' + (zeroX + 2).toFixed(1) + '" y="' + (row2Y + 37) + '" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#15803D">' + escText(lbl.realShort || 'NET REAL YIELD') + '</text>' +
+      '</svg>'
+    );
+  }
+
+  /* ------------------------------------------------------------------------
+     5B. Long-Horizon Epoch / Sector / Project Gas Burn Chart (Monetary #section-burn)
+     ------------------------------------------------------------------------ */
+  function renderEpochBurnChart(epochs, opts) {
+    const lang = (opts && opts.lang) || 'en';
+    const isFiltered = Boolean(opts && opts.filtered);
+    const barColor = (opts && opts.barColor) || '#B45309';
+    const sourceLabel = (opts && opts.sourceLabel) || 'Gas Burned';
+    const w = 1080;
+    const h = 252;
+    const padL = 62;
+    const padR = 68;
+    const padT = 26;
+    const padB = 34;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+
+    if (!epochs || epochs.length === 0) {
+      return '<svg class="chart-svg" viewBox="0 0 1080 252"></svg>';
+    }
+
+    const n = epochs.length;
+    const maxBurnRaw = Math.max.apply(null, epochs.map(function (e) { return Number(e.gas_burned_iota || 0); }));
+    const maxCumRaw = Math.max.apply(null, epochs.map(function (e) { return Number(e.cumulative_burned_iota || 0); }));
+    const maxBurn = maxBurnRaw <= 0 ? 1 : (maxBurnRaw < 1 ? niceCeilingDiv4(maxBurnRaw * 1.2) : niceCeilingDiv4(Math.max(maxBurnRaw * 1.12, 1)));
+    const maxCum = maxCumRaw <= 0 ? 4 : (maxCumRaw < 1 ? niceCeilingDiv4(maxCumRaw * 1.2) : niceCeilingDiv4(Math.max(maxCumRaw * 1.08, 4)));
+
+    function xPos(i) {
+      return n === 1 ? padL + plotW / 2 : padL + ((i + 0.5) / n) * plotW;
+    }
+    function yBurn(v) {
+      return padT + (1 - v / maxBurn) * plotH;
+    }
+    function yCum(v) {
+      return padT + (1 - v / maxCum) * plotH;
+    }
+
+    let gridSvg = '';
+    const steps = 4;
+    for (let t = 0; t <= steps; t++) {
+      const vb = (maxBurn / steps) * t;
+      const vc = (maxCum / steps) * t;
+      const y = yBurn(vb);
+      gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
+      gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="' + barColor + '">' + fmtCompactAxis(vb) + '</text>';
+      gridSvg += '<text x="' + (w - padR + 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#1E40AF">' + fmtCompactAxis(vc) + '</text>';
+    }
+
+    gridSvg += '<text x="' + padL + '" y="14" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="' + barColor + '">DAILY GAS BURNED (IOTA)</text>';
+    gridSvg += '<text x="' + (w - padR) + '" y="14" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#1E40AF">CUMULATIVE BURN (IOTA)</text>';
+
+    const slotW = plotW / n;
+    const barW = n <= 10 ? Math.min(38, slotW * 0.42) : n <= 35 ? Math.max(8, slotW * 0.55) : n <= 100 ? Math.max(3, slotW * 0.58) : Math.max(1.1, slotW * 0.72);
+    const showBarLabels = n <= 10;
+
+    let barsSvg = '';
+    const cumPts = [];
+    epochs.forEach(function (e, i) {
+      const cx = xPos(i);
+      const val = Number(e.gas_burned_iota || 0);
+      const topY = yBurn(val);
+      const barH = val > 0 ? Math.max(1.2, (padT + plotH) - topY) : 0;
+      if (barH > 0) {
+        if (n <= 35) {
+          barsSvg += '<rect x="' + (cx - barW / 2).toFixed(1) + '" y="' + topY.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + barH.toFixed(1) + '" fill="' + barColor + '" fill-opacity="0.22" stroke="' + barColor + '" stroke-width="1"/>';
+        } else {
+          barsSvg += '<rect x="' + (cx - barW / 2).toFixed(2) + '" y="' + topY.toFixed(1) + '" width="' + barW.toFixed(2) + '" height="' + barH.toFixed(1) + '" fill="' + barColor + '" fill-opacity="0.62"/>';
+        }
+      }
+      if (showBarLabels && val > 0) {
+        const lblVal = val >= 100 ? fmtInt(val) : val >= 1 ? val.toFixed(1) : val.toFixed(3);
+        barsSvg += '<text x="' + cx.toFixed(1) + '" y="' + (topY - 7).toFixed(1) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="500" fill="#000000">' + lblVal + '</text>';
+      }
+      cumPts.push([cx, yCum(Number(e.cumulative_burned_iota || 0))]);
+    });
+
+    const cumPoly = cumPts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+    const lastCum = cumPts[cumPts.length - 1];
+    let lineSvg = '<polyline points="' + cumPoly + '" fill="none" stroke="#1E40AF" stroke-width="2"/>';
+    if (n <= 15) {
+      cumPts.forEach(function (p) {
+        lineSvg += '<rect x="' + (p[0] - 2.4).toFixed(1) + '" y="' + (p[1] - 2.4).toFixed(1) + '" width="4.8" height="4.8" fill="#1E40AF"/>';
+      });
+    } else {
+      lineSvg += '<rect x="' + (lastCum[0] - 3).toFixed(1) + '" y="' + (lastCum[1] - 3).toFixed(1) + '" width="6" height="6" fill="#1E40AF"/>';
+    }
+
+    const showYear = n > 190;
+    const xIdx = pickLabelIndices(n, n <= 10 ? n : 7);
+    let xSvg = '';
+    xIdx.forEach(function (i) {
+      const e = epochs[i];
+      const cx = xPos(i);
+      const lbl = isFiltered
+        ? fmtDateAxis(e.date_utc, showYear)
+        : (n <= 10 ? ('E' + e.epoch + ' · ' + fmtDateAxis(e.date_utc, false)) : ('E' + e.epoch + ' (' + fmtDateAxis(e.date_utc, showYear) + ')'));
+      xSvg += '<line x1="' + cx.toFixed(1) + '" y1="' + (padT + plotH) + '" x2="' + cx.toFixed(1) + '" y2="' + (padT + plotH + 4) + '" stroke="#000000" stroke-width="1"/>';
+      xSvg += '<text x="' + cx.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + lbl + '</text>';
+    });
+
+    let hitsSvg = '';
+    epochs.forEach(function (e, i) {
+      const cx = xPos(i);
+      const rx = Math.max(padL, cx - slotW / 2);
+      const rw = Math.min(w - padR, cx + slotW / 2) - rx;
+      const burnDec = maxBurn < 10 ? 3 : maxBurn < 100 ? 2 : 1;
+      const cumDec = maxCum < 10 ? 3 : maxCum < 100 ? 2 : 0;
+      const tipTitle = isFiltered
+        ? formatDateWithWeekday(e.date_utc, lang)
+        : ('Epoch ' + e.epoch + ' · ' + formatDateWithWeekday(e.date_utc, lang));
+      const tipRows = isFiltered
+        ? [
+            [sourceLabel + ' (Day)', '🔥 ' + fmtIotaExact(e.gas_burned_iota, burnDec), barColor],
+            [lang === 'de' ? 'Kumuliert (Fenster)' : 'Window Cumulative', '🔥 ' + fmtIotaExact(e.cumulative_burned_iota, cumDec), '#1E40AF'],
+            [lang === 'de' ? 'Tages-TX' : 'Daily TX', fmtInt(e.raw_tx_count) + ' TX', '#4A4A4A']
+          ]
+        : [
+            [lang === 'de' ? 'Gas Verbrannt' : 'Gas Burned', '🔥 -' + fmtIotaExact(e.gas_burned_iota, 1), '#B45309'],
+            [lang === 'de' ? 'Epochen-Emission' : 'Epoch Issuance', '+' + fmtIotaExact(e.rewards_iota, 0), '#000000'],
+            ['Burn / Issuance', Number(e.burn_to_issuance_pct || 0).toFixed(3) + '%', '#1E40AF'],
+            [lang === 'de' ? 'Kumulierter Burn' : 'Cumulative Burn', fmtIotaExact(e.cumulative_burned_iota, 0), '#1E40AF'],
+            [lang === 'de' ? 'TX Gesamt' : 'Total TX', fmtInt(e.raw_tx_count), '#4A4A4A']
+          ];
+      hitsSvg +=
+        '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(tipTitle) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
+          '<rect x="' + rx.toFixed(2) + '" y="' + padT + '" width="' + Math.max(1.2, rw).toFixed(2) + '" height="' + plotH + '" fill="transparent"/>' +
+          '<line class="chart-cursor-line" x1="' + cx.toFixed(1) + '" y1="' + padT + '" x2="' + cx.toFixed(1) + '" y2="' + (padT + plotH) + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '<rect class="chart-cursor-line" x="' + (cumPts[i][0] - 3.2).toFixed(1) + '" y="' + (cumPts[i][1] - 3.2).toFixed(1) + '" width="6.4" height="6.4" fill="#1E40AF" stroke="#FFFFFF" stroke-width="1"/>' +
+        '</g>';
+    });
+
+    return (
+      '<svg class="chart-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Gas Burn and Cumulative Burn">' +
+        gridSvg +
+        barsSvg +
+        lineSvg +
+        xSvg +
+        hitsSvg +
+      '</svg>'
+    );
+  }
+
+  /* ------------------------------------------------------------------------
+     5C. Historical Storage Fund Trajectory Chart (Monetary #section-storage)
+     ------------------------------------------------------------------------ */
+  function renderStorageFundChart(rows, opts) {
+    const lang = (opts && opts.lang) || 'en';
+    const w = 1080;
+    const h = 244;
+    const padL = 68;
+    const padR = 26;
+    const padT = 24;
+    const padB = 34;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+
+    if (!rows || !rows.length) {
+      return '<svg class="chart-svg" viewBox="0 0 1080 244"></svg>';
+    }
+
+    const n = rows.length;
+    const vals = rows.map(function (r) { return Number(r.balance_iota || 0); });
+    const maxVal = Math.max.apply(null, vals);
+    const minVal = Math.min.apply(null, vals);
+    const yMin = n > 200 ? 0 : Math.max(0, Math.floor((minVal * 0.94) / 1000) * 1000);
+    const yMax = niceCeiling(Math.max(maxVal * 1.06, yMin + 1000));
+    const span = yMax - yMin || 1;
+
+    function xPos(i) {
+      return n === 1 ? padL + plotW / 2 : padL + (i / (n - 1)) * plotW;
+    }
+    function yPos(val) {
+      return padT + (1 - (val - yMin) / span) * plotH;
+    }
+
+    const steps = 4;
+    let gridSvg = '';
+    for (let t = 0; t <= steps; t++) {
+      const v = yMin + (span / steps) * t;
+      const y = yPos(v);
+      gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
+      gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#737373">' + fmtCompactAxis(v) + '</text>';
+    }
+    gridSvg += '<text x="' + padL + '" y="14" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#0F766E">STORAGE FUND BALANCE (IOTA · 100% REFUNDABLE)</text>';
+
+    const pts = rows.map(function (r, i) { return [xPos(i), yPos(Number(r.balance_iota || 0))]; });
+    const poly = pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+    const baseY = (padT + plotH).toFixed(1);
+    const area = pts[0][0].toFixed(1) + ',' + baseY + ' ' + poly + ' ' + pts[n - 1][0].toFixed(1) + ',' + baseY;
+    const lastPt = pts[n - 1];
+
+    const seriesSvg =
+      '<polygon points="' + area + '" fill="#0F766E" fill-opacity="0.08"/>' +
+      '<polyline points="' + poly + '" fill="none" stroke="#0F766E" stroke-width="1.85"/>' +
+      '<rect x="' + (lastPt[0] - 3).toFixed(1) + '" y="' + (lastPt[1] - 3).toFixed(1) + '" width="6" height="6" fill="#0F766E"/>';
+
+    const showYear = n > 190;
+    const xIdx = pickLabelIndices(n, 7);
+    let xSvg = '';
+    xIdx.forEach(function (i) {
+      const r = rows[i];
+      const x = xPos(i);
+      xSvg += '<line x1="' + x.toFixed(1) + '" y1="' + (padT + plotH) + '" x2="' + x.toFixed(1) + '" y2="' + (padT + plotH + 4) + '" stroke="#000000" stroke-width="1"/>';
+      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">E' + r.epoch + ' (' + fmtDateAxis(r.d, showYear) + ')</text>';
+    });
+
+    const bandW = n > 1 ? plotW / (n - 1) : plotW;
+    let hitsSvg = '';
+    rows.forEach(function (r, i) {
+      const x = xPos(i);
+      const rx = Math.max(padL, x - bandW / 2);
+      const rw = Math.min(w - padR, x + bandW / 2) - rx;
+      const net = Number(r.net_delta_iota || 0);
+      const tipRows = [
+        [lang === 'de' ? 'Speicherfonds-Bestand' : 'Storage Fund Balance', fmtIotaExact(r.balance_iota, 1), '#0F766E'],
+        [lang === 'de' ? 'Tages-Nettoänderung' : 'Daily Net Delta', fmtSignedIota(net, 1), net >= 0 ? '#15803D' : '#B45309'],
+        [lang === 'de' ? 'Kautions-Zufluss' : 'Deposit Inflow', '+' + fmtIotaExact(r.inflow_iota, 1), '#4A4A4A'],
+        [lang === 'de' ? 'Rückerstattung' : 'Rebate Outflow', '-' + fmtIotaExact(r.outflow_iota, 1), '#4A4A4A']
+      ];
+      hitsSvg +=
+        '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr('Epoch ' + r.epoch + ' · ' + formatDateWithWeekday(r.d, lang)) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
+          '<rect x="' + rx.toFixed(2) + '" y="' + padT + '" width="' + Math.max(1.2, rw).toFixed(2) + '" height="' + plotH + '" fill="transparent"/>' +
+          '<line class="chart-cursor-line" x1="' + x.toFixed(1) + '" y1="' + padT + '" x2="' + x.toFixed(1) + '" y2="' + (padT + plotH) + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '<rect class="chart-cursor-line" x="' + (pts[i][0] - 3.2).toFixed(1) + '" y="' + (pts[i][1] - 3.2).toFixed(1) + '" width="6.4" height="6.4" fill="#0F766E" stroke="#FFFFFF" stroke-width="1"/>' +
+        '</g>';
+    });
+
+    return (
+      '<svg class="chart-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Historical Storage Fund Trajectory">' +
+        gridSvg +
+        seriesSvg +
+        xSvg +
+        hitsSvg +
+      '</svg>'
+    );
+  }
+
+  /* ------------------------------------------------------------------------
+     5D. Historical Validator Stake Balance Trajectory (#validator/<address>)
+     ------------------------------------------------------------------------ */
+  function renderValidatorHistoryChart(points, opts) {
+    const lang = (opts && opts.lang) || 'en';
+    const w = 1080;
+    const h = 248;
+    const padL = 70;
+    const padR = 26;
+    const padT = 26;
+    const padB = 34;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+
+    if (!points || !points.length) {
+      return '<svg class="chart-svg" viewBox="0 0 1080 248"></svg>';
+    }
+
+    const n = points.length;
+    const vals = points.map(function (p) { return Math.max(0, Number(p.stake_iota || 0)); });
+    const maxVal = Math.max.apply(null, vals);
+    const minVal = Math.min.apply(null, vals);
+    const yMin = n > 50 || minVal < maxVal * 0.25 ? 0 : Math.max(0, Math.floor((minVal * 0.9) / 1e6) * 1e6);
+    const yMax = niceCeiling(Math.max(maxVal * 1.08, yMin + 1e6));
+    const span = yMax - yMin || 1;
+
+    function xPos(i) {
+      return n === 1 ? padL + plotW / 2 : padL + (i / (n - 1)) * plotW;
+    }
+    function yPos(val) {
+      return padT + (1 - (val - yMin) / span) * plotH;
+    }
+
+    const steps = 4;
+    let gridSvg = '';
+    for (let t = 0; t <= steps; t++) {
+      const v = yMin + (span / steps) * t;
+      const y = yPos(v);
+      gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
+      gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#737373">' + fmtCompactAxis(v) + '</text>';
+    }
+    gridSvg += '<text x="' + padL + '" y="14" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#1E40AF">VALIDATOR STAKED BALANCE (IOTA)</text>';
+
+    const pts = vals.map(function (v, i) { return [xPos(i), yPos(v)]; });
+    const poly = pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+    const baseY = (padT + plotH).toFixed(1);
+    const area = pts[0][0].toFixed(1) + ',' + baseY + ' ' + poly + ' ' + pts[n - 1][0].toFixed(1) + ',' + baseY;
+    const lastPt = pts[n - 1];
+
+    const seriesSvg =
+      '<polygon points="' + area + '" fill="#1E40AF" fill-opacity="0.08"/>' +
+      '<polyline points="' + poly + '" fill="none" stroke="#1E40AF" stroke-width="2"/>' +
+      '<rect x="' + (lastPt[0] - 3).toFixed(1) + '" y="' + (lastPt[1] - 3).toFixed(1) + '" width="6" height="6" fill="#1E40AF"/>';
+
+    const showYear = n > 40;
+    const xIdx = pickLabelIndices(n, 7);
+    let xSvg = '';
+    xIdx.forEach(function (i) {
+      const p = points[i];
+      const x = xPos(i);
+      xSvg += '<line x1="' + x.toFixed(1) + '" y1="' + (padT + plotH) + '" x2="' + x.toFixed(1) + '" y2="' + (padT + plotH + 4) + '" stroke="#000000" stroke-width="1"/>';
+      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">E' + p.e + ' (' + fmtDateAxis(p.d, showYear) + ')</text>';
+    });
+
+    const firstStake = vals[0];
+    const bandW = n > 1 ? plotW / (n - 1) : plotW;
+    let hitsSvg = '';
+    points.forEach(function (p, i) {
+      const x = xPos(i);
+      const rx = Math.max(padL, x - bandW / 2);
+      const rw = Math.min(w - padR, x + bandW / 2) - rx;
+      const cur = vals[i];
+      const share = p.act_iota > 0 ? (cur / p.act_iota) * 100 : 0;
+      const deltaStart = cur - firstStake;
+      const tipRows = [
+        [lang === 'de' ? 'Gestakter Bestand' : 'Staked Balance', fmtIotaExact(cur, 0), '#1E40AF'],
+        [lang === 'de' ? 'Netzwerk-Anteil' : 'Share of Active Stake', share.toFixed(2) + '%', '#000000'],
+        [lang === 'de' ? 'Δ seit Fensterstart' : 'Δ vs. Window Start', fmtSignedIota(deltaStart, 0), deltaStart >= 0 ? '#15803D' : '#DC2626']
+      ];
+      hitsSvg +=
+        '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr('Epoch ' + p.e + ' · ' + formatDateWithWeekday(p.d, lang)) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
+          '<rect x="' + rx.toFixed(2) + '" y="' + padT + '" width="' + Math.max(1.5, rw).toFixed(2) + '" height="' + plotH + '" fill="transparent"/>' +
+          '<line class="chart-cursor-line" x1="' + x.toFixed(1) + '" y1="' + padT + '" x2="' + x.toFixed(1) + '" y2="' + (padT + plotH) + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '<rect class="chart-cursor-line" x="' + (pts[i][0] - 3.2).toFixed(1) + '" y="' + (pts[i][1] - 3.2).toFixed(1) + '" width="6.4" height="6.4" fill="#1E40AF" stroke="#FFFFFF" stroke-width="1"/>' +
+        '</g>';
+    });
+
+    return (
+      '<svg class="chart-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Validator Historical Stake Trajectory">' +
+        gridSvg +
+        seriesSvg +
+        xSvg +
+        hitsSvg +
+      '</svg>'
+    );
+  }
+
+  /* ------------------------------------------------------------------------
+     6A. Combined DeFi TVL Trajectory (DefiLlama + REAL Markets USDT0)
+     ------------------------------------------------------------------------ */
+  function renderCombinedTvlChart(rows, opts) {
+    const lang = (opts && opts.lang) || 'en';
+    const w = 1080;
+    const h = 256;
+    const padL = 68;
+    const padR = 24;
+    const padT = 26;
+    const padB = 34;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+
+    if (!rows || !rows.length) {
+      return '<svg class="chart-svg" viewBox="0 0 1080 256"></svg>';
+    }
+
+    const n = rows.length;
+    let peakIdx = 0;
+    let peakVal = -1;
+    rows.forEach(function (r, i) {
+      const c = Number(r.combined_tvl_usd || 0);
+      if (c > peakVal) {
+        peakVal = c;
+        peakIdx = i;
+      }
+    });
+    const yMax = niceCeilingDiv4(Math.max(peakVal * 1.12, 100000));
+
+    function xPos(i) {
+      return n === 1 ? padL + plotW / 2 : padL + (i / (n - 1)) * plotW;
+    }
+    function yPos(val) {
+      return padT + (1 - (val / yMax)) * plotH;
+    }
+
+    const steps = 4;
+    let gridSvg = '';
+    for (let t = 0; t <= steps; t++) {
+      const v = (yMax / steps) * t;
+      const y = yPos(v);
+      gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
+      gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#737373">' + fmtUsdAxis(v) + '</text>';
+    }
+
+    const combPts = rows.map(function (r, i) { return [xPos(i), yPos(Number(r.combined_tvl_usd || 0))]; });
+    const rmPts = rows.map(function (r, i) { return [xPos(i), yPos(Number(r.real_markets_usdt0_usd || 0))]; });
+    const dlPts = rows.map(function (r, i) { return [xPos(i), yPos(Number(r.defillama_tvl_usd || 0))]; });
+
+    const combPoly = combPts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+    const rmPoly = rmPts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+    const dlPoly = dlPts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+
+    const baseY = (padT + plotH).toFixed(1);
+    const combArea = combPts[0][0].toFixed(1) + ',' + baseY + ' ' + combPoly + ' ' + combPts[n - 1][0].toFixed(1) + ',' + baseY;
+    const rmArea = rmPts[0][0].toFixed(1) + ',' + baseY + ' ' + rmPoly + ' ' + rmPts[n - 1][0].toFixed(1) + ',' + baseY;
+
+    const peakPt = combPts[peakIdx];
+    const peakAnchor = peakPt[0] > w - 180 ? 'end' : peakPt[0] < padL + 120 ? 'start' : 'middle';
+    const peakLabelX = peakAnchor === 'end' ? peakPt[0] - 6 : peakAnchor === 'start' ? peakPt[0] + 6 : peakPt[0];
+    const lastComb = combPts[n - 1];
+    const lastRm = rmPts[n - 1];
+    const lastDl = dlPts[n - 1];
+
+    const seriesSvg =
+      '<polygon points="' + combArea + '" fill="#000000" fill-opacity="0.035"/>' +
+      '<polygon points="' + rmArea + '" fill="#1E40AF" fill-opacity="0.06"/>' +
+      '<polyline points="' + dlPoly + '" fill="none" stroke="#0F766E" stroke-width="1.55" stroke-dasharray="5 3"/>' +
+      '<polyline points="' + rmPoly + '" fill="none" stroke="#1E40AF" stroke-width="1.85"/>' +
+      '<polyline points="' + combPoly + '" fill="none" stroke="#000000" stroke-width="2.1"/>' +
+      '<rect x="' + (peakPt[0] - 2.8).toFixed(1) + '" y="' + (peakPt[1] - 2.8).toFixed(1) + '" width="5.6" height="5.6" fill="#000000"/>' +
+      '<text x="' + peakLabelX.toFixed(1) + '" y="' + Math.max(14, peakPt[1] - 8).toFixed(1) + '" text-anchor="' + peakAnchor + '" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="500" fill="#000000">PEAK ' + fmtUsdPeak(peakVal) + ' (' + rows[peakIdx].d + ')</text>' +
+      '<rect x="' + (lastComb[0] - 2.8).toFixed(1) + '" y="' + (lastComb[1] - 2.8).toFixed(1) + '" width="5.6" height="5.6" fill="#000000"/>' +
+      '<rect x="' + (lastRm[0] - 2.4).toFixed(1) + '" y="' + (lastRm[1] - 2.4).toFixed(1) + '" width="4.8" height="4.8" fill="#1E40AF"/>' +
+      '<rect x="' + (lastDl[0] - 2.2).toFixed(1) + '" y="' + (lastDl[1] - 2.2).toFixed(1) + '" width="4.4" height="4.4" fill="#0F766E"/>';
+
+    const showYear = n > 190;
+    const xIdx = pickLabelIndices(n, 7);
+    let xSvg = '';
+    xIdx.forEach(function (i) {
+      const x = xPos(i);
+      xSvg += '<line x1="' + x.toFixed(1) + '" y1="' + (padT + plotH) + '" x2="' + x.toFixed(1) + '" y2="' + (padT + plotH + 4) + '" stroke="#000000" stroke-width="1"/>';
+      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#737373">' + fmtDateAxis(rows[i].d, showYear) + '</text>';
+    });
+
+    const bandW = n > 1 ? plotW / (n - 1) : plotW;
+    let hitsSvg = '';
+    rows.forEach(function (r, i) {
+      const x = xPos(i);
+      const rx = Math.max(padL, x - bandW / 2);
+      const rw = Math.min(w - padR, x + bandW / 2) - rx;
+      const tipRows = [
+        [lang === 'de' ? 'Kombinierte berein. TVL' : 'Combined Adjusted TVL', fmtUsdExact(r.combined_tvl_usd), '#000000'],
+        ['REAL Markets USDT0', fmtUsdExact(r.real_markets_usdt0_usd), '#1E40AF'],
+        ['DefiLlama Chain TVL', fmtUsdExact(r.defillama_tvl_usd), '#0F766E']
+      ];
+      hitsSvg +=
+        '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(formatDateWithWeekday(r.d, lang)) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
+          '<rect x="' + rx.toFixed(2) + '" y="' + padT + '" width="' + Math.max(1.2, rw).toFixed(2) + '" height="' + plotH + '" fill="transparent"/>' +
+          '<line class="chart-cursor-line" x1="' + x.toFixed(1) + '" y1="' + padT + '" x2="' + x.toFixed(1) + '" y2="' + (padT + plotH) + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '<rect class="chart-cursor-line" x="' + (combPts[i][0] - 3.2).toFixed(1) + '" y="' + (combPts[i][1] - 3.2).toFixed(1) + '" width="6.4" height="6.4" fill="#000000" stroke="#FFFFFF" stroke-width="1"/>' +
+          '<rect class="chart-cursor-line" x="' + (rmPts[i][0] - 2.8).toFixed(1) + '" y="' + (rmPts[i][1] - 2.8).toFixed(1) + '" width="5.6" height="5.6" fill="#1E40AF" stroke="#FFFFFF" stroke-width="1"/>' +
+        '</g>';
+    });
+
+    return (
+      '<svg class="chart-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Combined Adjusted IOTA L1 DeFi TVL">' +
+        gridSvg +
+        seriesSvg +
+        xSvg +
+        hitsSvg +
+      '</svg>'
+    );
+  }
+
+  /* ------------------------------------------------------------------------
+     6B. Standalone REAL Markets USDT0 Vault Trajectory Chart
+     ------------------------------------------------------------------------ */
+  function renderRealMarketsVaultChart(rows, opts) {
+    const lang = (opts && opts.lang) || 'en';
+    const w = 1080;
+    const h = 256;
+    const padL = 68;
+    const padR = 24;
+    const padT = 26;
+    const padB = 34;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+
+    if (!rows || !rows.length) {
+      return '<svg class="chart-svg" viewBox="0 0 1080 256"></svg>';
+    }
+
+    const n = rows.length;
+    let peakIdx = 0;
+    let peakVal = -1;
+    rows.forEach(function (r, i) {
+      const b = Number(r.balance_usd || 0);
+      if (b > peakVal) {
+        peakVal = b;
+        peakIdx = i;
+      }
+    });
+    const yMax = niceCeilingDiv4(Math.max(peakVal * 1.12, 100000));
+
+    function xPos(i) {
+      return n === 1 ? padL + plotW / 2 : padL + (i / (n - 1)) * plotW;
+    }
+    function yPos(val) {
+      return padT + (1 - (val / yMax)) * plotH;
+    }
+
+    const steps = 4;
+    let gridSvg = '';
+    for (let t = 0; t <= steps; t++) {
+      const v = (yMax / steps) * t;
+      const y = yPos(v);
+      gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
+      gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#737373">' + fmtUsdAxis(v) + '</text>';
+    }
+
+    const pts = rows.map(function (r, i) { return [xPos(i), yPos(Number(r.balance_usd || 0))]; });
+    const poly = pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+    const baseY = (padT + plotH).toFixed(1);
+    const area = pts[0][0].toFixed(1) + ',' + baseY + ' ' + poly + ' ' + pts[n - 1][0].toFixed(1) + ',' + baseY;
+
+    const peakPt = pts[peakIdx];
+    const lastPt = pts[n - 1];
+    const peakAnchor = peakPt[0] > w - 180 ? 'end' : peakPt[0] < padL + 120 ? 'start' : 'middle';
+    const peakLabelX = peakAnchor === 'end' ? peakPt[0] - 6 : peakAnchor === 'start' ? peakPt[0] + 6 : peakPt[0];
+
+    const seriesSvg =
+      '<polygon points="' + area + '" fill="#1E40AF" fill-opacity="0.08"/>' +
+      '<polyline points="' + poly + '" fill="none" stroke="#1E40AF" stroke-width="2"/>' +
+      '<rect x="' + (peakPt[0] - 2.8).toFixed(1) + '" y="' + (peakPt[1] - 2.8).toFixed(1) + '" width="5.6" height="5.6" fill="#1E40AF"/>' +
+      '<text x="' + peakLabelX.toFixed(1) + '" y="' + Math.max(14, peakPt[1] - 8).toFixed(1) + '" text-anchor="' + peakAnchor + '" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="500" fill="#1E40AF">PEAK ' + fmtUsdPeak(peakVal) + ' (' + rows[peakIdx].d + ')</text>' +
+      '<rect x="' + (lastPt[0] - 3).toFixed(1) + '" y="' + (lastPt[1] - 3).toFixed(1) + '" width="6" height="6" fill="#1E40AF"/>';
+
+    const xIdx = pickLabelIndices(n, 7);
+    let xSvg = '';
+    xIdx.forEach(function (i) {
+      const x = xPos(i);
+      xSvg += '<line x1="' + x.toFixed(1) + '" y1="' + (padT + plotH) + '" x2="' + x.toFixed(1) + '" y2="' + (padT + plotH + 4) + '" stroke="#000000" stroke-width="1"/>';
+      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#737373">' + fmtDateAxis(rows[i].d, false) + '</text>';
+    });
+
+    const bandW = n > 1 ? plotW / (n - 1) : plotW;
+    let hitsSvg = '';
+    rows.forEach(function (r, i) {
+      const x = xPos(i);
+      const rx = Math.max(padL, x - bandW / 2);
+      const rw = Math.min(w - padR, x + bandW / 2) - rx;
+      const net = Number(r.net_delta_usd || 0);
+      const tipRows = [
+        ['Total USDT0 Vaults', fmtUsdExact(r.balance_usd), '#1E40AF'],
+        ['Primary Vault', fmtUsdExact(r.primary_usd), '#000000'],
+        ['Secondary Vault', fmtUsdExact(r.secondary_usd), '#4A4A4A'],
+        [lang === 'de' ? 'Tages-Nettofluss' : 'Daily Net Flow', fmtSignedUsd(net), net >= 0 ? '#15803D' : '#DC2626'],
+        [lang === 'de' ? 'Ein- / Auszahlungen' : 'Deposits / Withdrawals', '+' + fmtUsdExact(r.deposit_usd) + ' / -' + fmtUsdExact(r.withdraw_usd), '#737373']
+      ];
+      hitsSvg +=
+        '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(formatDateWithWeekday(r.d, lang)) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
+          '<rect x="' + rx.toFixed(2) + '" y="' + padT + '" width="' + Math.max(1.2, rw).toFixed(2) + '" height="' + plotH + '" fill="transparent"/>' +
+          '<line class="chart-cursor-line" x1="' + x.toFixed(1) + '" y1="' + padT + '" x2="' + x.toFixed(1) + '" y2="' + (padT + plotH) + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '<rect class="chart-cursor-line" x="' + (pts[i][0] - 3.2).toFixed(1) + '" y="' + (pts[i][1] - 3.2).toFixed(1) + '" width="6.4" height="6.4" fill="#1E40AF" stroke="#FFFFFF" stroke-width="1"/>' +
+        '</g>';
+    });
+
+    return (
+      '<svg class="chart-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="REAL Markets USDT0 Vault Trajectory">' +
+        gridSvg +
+        seriesSvg +
+        xSvg +
+        hitsSvg +
+      '</svg>'
+    );
+  }
+
+  /* ------------------------------------------------------------------------
+     6C. Historical DeFi Chain TVL Chart (DefiLlama Only)
+     ------------------------------------------------------------------------ */
+  function renderHistoricalTvlChart(rows, opts) {
+    const lang = (opts && opts.lang) || 'en';
+    const w = 1080;
+    const h = 256;
+    const padL = 68;
+    const padR = 24;
+    const padT = 26;
+    const padB = 34;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+
+    if (!rows || rows.length === 0) {
+      return '<svg class="chart-svg" viewBox="0 0 1080 256"></svg>';
+    }
+
+    const n = rows.length;
+    let peakIdx = 0;
+    let peakVal = -1;
+    rows.forEach(function (r, i) {
+      if ((r.tvl_usd || 0) > peakVal) {
+        peakVal = r.tvl_usd || 0;
+        peakIdx = i;
+      }
+    });
+    const yMax = niceCeilingDiv4(Math.max(peakVal * 1.12, 100000));
+
+    function xPos(i) {
+      return n === 1 ? padL + plotW / 2 : padL + (i / (n - 1)) * plotW;
+    }
+    function yPos(val) {
+      return padT + (1 - (val / yMax)) * plotH;
+    }
+
+    const steps = 4;
+    let gridSvg = '';
+    for (let t = 0; t <= steps; t++) {
+      const v = (yMax / steps) * t;
+      const y = yPos(v);
+      gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
+      gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#737373">' + fmtUsdAxis(v) + '</text>';
+    }
+
+    const pts = rows.map(function (r, i) { return [xPos(i), yPos(r.tvl_usd || 0)]; });
+    const poly = pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+    const baseY = (padT + plotH).toFixed(1);
+    const area = pts[0][0].toFixed(1) + ',' + baseY + ' ' + poly + ' ' + pts[n - 1][0].toFixed(1) + ',' + baseY;
+
+    const peakPt = pts[peakIdx];
+    const lastPt = pts[n - 1];
+    const peakAnchor = peakPt[0] > w - 160 ? 'end' : peakPt[0] < padL + 110 ? 'start' : 'middle';
+    const peakLabelX = peakAnchor === 'end' ? peakPt[0] - 6 : peakAnchor === 'start' ? peakPt[0] + 6 : peakPt[0];
+
+    const seriesSvg =
+      '<polygon points="' + area + '" fill="#0F766E" fill-opacity="0.07"/>' +
+      '<polyline points="' + poly + '" fill="none" stroke="#0F766E" stroke-width="1.85"/>' +
+      '<rect x="' + (peakPt[0] - 2.8).toFixed(1) + '" y="' + (peakPt[1] - 2.8).toFixed(1) + '" width="5.6" height="5.6" fill="#0F766E"/>' +
+      '<text x="' + peakLabelX.toFixed(1) + '" y="' + Math.max(14, peakPt[1] - 8).toFixed(1) + '" text-anchor="' + peakAnchor + '" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#0F766E">PEAK ' + fmtUsdPeak(peakVal) + ' (' + rows[peakIdx].date_utc + ')</text>' +
+      '<rect x="' + (lastPt[0] - 2.8).toFixed(1) + '" y="' + (lastPt[1] - 2.8).toFixed(1) + '" width="5.6" height="5.6" fill="#0F766E"/>';
+
+    const showYear = n > 190;
+    const xIdx = pickLabelIndices(n, 7);
+    let xSvg = '';
+    xIdx.forEach(function (i) {
+      const x = xPos(i);
+      xSvg += '<line x1="' + x.toFixed(1) + '" y1="' + (padT + plotH) + '" x2="' + x.toFixed(1) + '" y2="' + (padT + plotH + 4) + '" stroke="#000000" stroke-width="1"/>';
+      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#737373">' + fmtDateAxis(rows[i].date_utc, showYear) + '</text>';
+    });
+
+    const bandW = n > 1 ? plotW / (n - 1) : plotW;
+    let hitsSvg = '';
+    rows.forEach(function (r, i) {
+      const x = xPos(i);
+      const rx = Math.max(padL, x - bandW / 2);
+      const rw = Math.min(w - padR, x + bandW / 2) - rx;
+      const tipRows = [
+        ['DefiLlama Chain TVL', fmtUsdExact(r.tvl_usd), '#0F766E']
+      ];
+      hitsSvg +=
+        '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(formatDateWithWeekday(r.date_utc, lang)) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
+          '<rect x="' + rx.toFixed(2) + '" y="' + padT + '" width="' + Math.max(1.2, rw).toFixed(2) + '" height="' + plotH + '" fill="transparent"/>' +
+          '<line class="chart-cursor-line" x1="' + x.toFixed(1) + '" y1="' + padT + '" x2="' + x.toFixed(1) + '" y2="' + (padT + plotH) + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '<rect class="chart-cursor-line" x="' + (pts[i][0] - 3.2).toFixed(1) + '" y="' + (pts[i][1] - 3.2).toFixed(1) + '" width="6.4" height="6.4" fill="#0F766E" stroke="#FFFFFF" stroke-width="1"/>' +
+        '</g>';
+    });
+
+    return (
+      '<svg class="chart-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Historical DefiLlama Chain TVL">' +
+        gridSvg +
+        seriesSvg +
+        xSvg +
+        hitsSvg +
+      '</svg>'
+    );
+  }
+
+  /* ------------------------------------------------------------------------
+     7A. Real-World TX & Gas-Burn Projection Chart (Tab 2 Real World [ 03 ])
+         3-Layer Separation:
+           Left  -> Verified On-Chain Monthly History (Solid Emerald #15803D)
+           Rule  -> Vertical ON-CHAIN CUTOFF / MODELED PROJECTION -> hairline
+           Right -> Baseline (Dashed Grey #737373) + Conservative-Ambitious
+                    Cobalt 10% Envelope + Active Scenario (Cobalt or Teal)
+         Supports BOTH:
+           renderRealWorldProjectionChart(containerEl, model, opts)
+           renderRealWorldProjectionChart(model, opts) -> returns SVG string
+     ------------------------------------------------------------------------ */
+  function isDomContainer(el) {
+    return !!(el && typeof el === 'object' && typeof el.innerHTML === 'string' && typeof el.nodeType === 'number');
+  }
+
+  function fmtCompactGasIota(v) {
+    const val = Number(v || 0);
+    if (val === 0) return '0 IOTA';
+    if (val >= 1000) return fmtInt(val) + ' IOTA';
+    if (val >= 10) return val.toFixed(1) + ' IOTA';
+    return val.toFixed(2) + ' IOTA';
+  }
+
+  function renderRealWorldProjectionChart(arg1, arg2, arg3) {
+    let container = null;
+    let model = null;
+    let opts = {};
+    if (isDomContainer(arg1)) {
+      container = arg1;
+      model = arg2;
+      opts = arg3 || {};
+    } else if (arg1 === null && arg2 && typeof arg2 === 'object') {
+      model = arg2;
+      opts = arg3 || {};
+    } else {
+      model = arg1;
+      opts = arg2 || {};
+    }
+
+    const lang = (opts && opts.lang) || 'en';
+    const isDe = lang === 'de';
+    const scaleMode = (opts && opts.scale === 'log') ? 'log' : 'linear';
+    const w = 1080;
+    const h = 336;
+    const padL = 70;
+    const padR = 142;
+    const padT = 44;
+    const padB = 38;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+    const baseY = padT + plotH;
+
+    if (!model || !model.scenarios || !model.scenarios.active || !model.scenarios.active.months || !model.scenarios.active.months.length) {
+      const emptySvg = '<svg class="chart-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Real-World TX Projection Chart"></svg>';
+      if (container) container.innerHTML = emptySvg;
+      return emptySvg;
+    }
+
+    const hist = Array.isArray(model.history_months) ? model.history_months : [];
+    const activeScen = model.scenarios.active;
+    const consScen = model.scenarios.conservative || activeScen;
+    const ambScen = model.scenarios.ambitious || activeScen;
+    const projMonths = activeScen.months || [];
+    const consMonths = consScen.months || projMonths;
+    const ambMonths = ambScen.months || projMonths;
+
+    const nHist = hist.length;
+    const nProj = projMonths.length;
+    const nTotal = nHist + nProj;
+    const baselineMo = Number(model.baseline_monthly_tx != null ? model.baseline_monthly_tx : (model.baseline && model.baseline.monthly_tx) || 0);
+    const baselineAnn = Number(model.baseline_annual_tx != null ? model.baseline_annual_tx : baselineMo * 12);
+    const isCustom = Boolean(model.is_custom || activeScen.is_custom || model.active_preset === 'custom');
+    const activeColor = isCustom ? '#0F766E' : '#1E40AF';
+    const presetKey = String(model.active_preset || activeScen.preset || 'base').toLowerCase();
+    const cutoffDate = (model.meta && model.meta.as_of_complete_utc_day) || (nHist ? hist[nHist - 1].last_day_utc : '');
+
+    // Determine Y domain across all 3 layers (always includes 0 in linear mode)
+    const allVals = [baselineMo];
+    hist.forEach(function (m) { allVals.push(Number(m.monthly_tx || 0)); });
+    projMonths.forEach(function (m) { allVals.push(Number(m.monthly_tx || 0)); });
+    consMonths.forEach(function (m) { allVals.push(Number(m.monthly_tx || 0)); });
+    ambMonths.forEach(function (m) { allVals.push(Number(m.monthly_tx || 0)); });
+
+    const maxRaw = Math.max.apply(null, allVals.concat([100]));
+    const yMax = niceCeilingDiv4(Math.max(maxRaw * 1.08, 100));
+
+    // Optional log-scale bounds (strictly opt-in via opts.scale === 'log')
+    const positiveVals = allVals.filter(function (v) { return v > 0; });
+    const minPos = positiveVals.length ? Math.min.apply(null, positiveVals) : 100;
+    const logMinExp = Math.max(0, Math.floor(Math.log10(Math.max(10, minPos * 0.6))));
+    const logMaxExp = Math.max(logMinExp + 1, Math.ceil(Math.log10(Math.max(100, maxRaw * 1.15))));
+
+    function xPos(idx) {
+      return nTotal <= 1 ? padL + plotW / 2 : padL + (idx / (nTotal - 1)) * plotW;
+    }
+
+    function yPos(val) {
+      const v = Math.max(0, Number(val || 0));
+      if (scaleMode === 'log') {
+        const lv = Math.log10(Math.max(Math.pow(10, logMinExp), v));
+        const frac = (lv - logMinExp) / (logMaxExp - logMinExp);
+        return padT + (1 - Math.max(0, Math.min(1, frac))) * plotH;
+      }
+      return padT + (1 - Math.min(1.02, v / yMax)) * plotH;
+    }
+
+    const cutoffX = nHist > 0 ? (xPos(nHist - 1) + xPos(nHist)) / 2 : padL;
+    const projEndX = xPos(nTotal - 1);
+
+    // Subtle Swiss utility backdrop for Modeled Projection right zone
+    let bgSvg = '';
+    bgSvg += '<rect x="' + cutoffX.toFixed(1) + '" y="' + padT + '" width="' + Math.max(0, (w - padR) - cutoffX).toFixed(1) + '" height="' + plotH + '" fill="#FAFAFA"/>';
+
+    // Gridlines & Y-Axis Ticks
+    let gridSvg = '';
+    if (scaleMode === 'log') {
+      for (let e = logMinExp; e <= logMaxExp; e++) {
+        const val = Math.pow(10, e);
+        const y = yPos(val);
+        const isBase = e === logMinExp;
+        gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (isBase ? '#000000' : '#E8E8E8') + '" stroke-width="1"/>';
+        gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + fmtCompactAxis(val) + '</text>';
+      }
+    } else {
+      const steps = 4;
+      for (let t = 0; t <= steps; t++) {
+        const v = (yMax / steps) * t;
+        const y = yPos(v);
+        const isZero = t === 0;
+        const lbl = yMax >= 10000 ? fmtCompactAxis(v) : fmtInt(v);
+        gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (isZero ? '#000000' : '#EAEAEA') + '" stroke-width="1"/>';
+        gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="' + (isZero ? '#000000' : '#737373') + '">' + lbl + '</text>';
+      }
+    }
+
+    // Y-axis unit tag + top split header zone banner
+    const yUnitLbl = isDe ? 'TX / MONAT' : 'TX / MONTH';
+    const leftHeader = isDe ? '◀ VERIFIZIERT ON-CHAIN' : '◀ VERIFIED ON-CHAIN';
+    const rightHeader = isDe ? 'MODELL-PROJEKTION →' : 'MODELED PROJECTION →';
+    const cutoffStamp = (isDe ? 'STICHTAG ' : 'ON-CHAIN CUTOFF ') + (cutoffDate || '');
+
+    let headerSvg = '';
+    headerSvg += '<text x="' + (padL - 10) + '" y="24" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9" font-weight="600" letter-spacing="0.04em" fill="#737373">' + escText(yUnitLbl) + '</text>';
+    if (nHist > 0) {
+      headerSvg += '<text x="' + (cutoffX - 8).toFixed(1) + '" y="18" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" letter-spacing="0.04em" fill="#15803D">' + escText(leftHeader) + '</text>';
+      headerSvg += '<text x="' + (cutoffX - 8).toFixed(1) + '" y="32" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="#737373">' + escText(cutoffStamp) + '</text>';
+    }
+    headerSvg += '<text x="' + (cutoffX + 8).toFixed(1) + '" y="18" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" letter-spacing="0.04em" fill="' + activeColor + '">' + escText(rightHeader) + '</text>';
+    const envLegend = isDe
+      ? 'Konservativ–Ambitioniert Band · 24M Katalysator-Szenario'
+      : 'Conservative–Ambitious Envelope · 24M Catalyst Scenario';
+    headerSvg += '<text x="' + (cutoffX + 8).toFixed(1) + '" y="32" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="#737373">' + escText(envLegend) + '</text>';
+
+    // Catalyst Milestone vertical ticks (non-overlapping staggered rows)
+    let milestoneSvg = '';
+    const milestones = Array.isArray(model.milestones) ? model.milestones : [];
+    let lastMsRow0X = -999;
+    milestones.forEach(function (ms) {
+      const mIdx = Number(ms.month_index || 0);
+      if (mIdx < 1 || mIdx > nProj) return;
+      const mx = xPos(nHist + mIdx - 1);
+      const row = (mx - lastMsRow0X) < 92 ? 1 : 0;
+      if (row === 0) lastMsRow0X = mx;
+      const my = padT + (row === 0 ? 13 : 25);
+      const lbl = isDe ? (ms.short_de || ms.label_de) : (ms.short_en || ms.label_en);
+      milestoneSvg += '<line x1="' + mx.toFixed(1) + '" y1="' + padT + '" x2="' + mx.toFixed(1) + '" y2="' + baseY + '" stroke="#E2E2E2" stroke-width="1" stroke-dasharray="2 3"/>';
+      milestoneSvg += '<rect x="' + (mx - 1.5).toFixed(1) + '" y="' + (padT - 1.5).toFixed(1) + '" width="3" height="3" fill="#A3A3A3"/>';
+      milestoneSvg += '<text x="' + (mx + 4).toFixed(1) + '" y="' + my.toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="#737373">' + escText(lbl) + '</text>';
+    });
+
+    // Layer 3 Envelope: Shaded Conservative -> Ambitious Cobalt 10% polygon
+    const anchorY = yPos(baselineMo);
+    const ambPts = [[cutoffX, anchorY]];
+    const consPts = [[cutoffX, anchorY]];
+    const activePts = [[cutoffX, anchorY]];
+    for (let j = 0; j < nProj; j++) {
+      const x = xPos(nHist + j);
+      ambPts.push([x, yPos(ambMonths[j].monthly_tx)]);
+      consPts.push([x, yPos(consMonths[j].monthly_tx)]);
+      activePts.push([x, yPos(projMonths[j].monthly_tx)]);
+    }
+
+    const envPolygonPts = ambPts.concat(consPts.slice().reverse())
+      .map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); })
+      .join(' ');
+    const ambPoly = ambPts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+    const consPoly = consPts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+    const activePoly = activePts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+
+    let seriesSvg = '';
+    seriesSvg += '<polygon points="' + envPolygonPts + '" fill="#1E40AF" fill-opacity="0.10"/>';
+    seriesSvg += '<polyline points="' + ambPoly + '" fill="none" stroke="#93C5FD" stroke-width="1" stroke-dasharray="3 3"/>';
+    seriesSvg += '<polyline points="' + consPoly + '" fill="none" stroke="#93C5FD" stroke-width="1" stroke-dasharray="3 3"/>';
+
+    // Layer 2: Pure Historical Trailing Baseline Run-Rate (Dashed Grey #737373)
+    seriesSvg += '<line x1="' + cutoffX.toFixed(1) + '" y1="' + anchorY.toFixed(1) + '" x2="' + projEndX.toFixed(1) + '" y2="' + anchorY.toFixed(1) + '" stroke="#737373" stroke-width="1.5" stroke-dasharray="5 4"/>';
+
+    // Layer 1: Verified On-Chain Monthly History (Solid Emerald #15803D + subtle light emerald fill)
+    const histPts = [];
+    if (nHist > 0) {
+      hist.forEach(function (m, i) {
+        histPts.push([xPos(i), yPos(m.monthly_tx)]);
+      });
+      const histPoly = histPts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+      if (histPts.length > 1) {
+        const histArea = histPts[0][0].toFixed(1) + ',' + baseY.toFixed(1) + ' ' + histPoly + ' ' + histPts[nHist - 1][0].toFixed(1) + ',' + baseY.toFixed(1);
+        seriesSvg += '<polygon points="' + histArea + '" fill="#15803D" fill-opacity="0.08"/>';
+      }
+      // Delicate connector bridge from last verified month to cutoff baseline anchor
+      const lastHistPt = histPts[nHist - 1];
+      seriesSvg += '<line x1="' + lastHistPt[0].toFixed(1) + '" y1="' + lastHistPt[1].toFixed(1) + '" x2="' + cutoffX.toFixed(1) + '" y2="' + anchorY.toFixed(1) + '" stroke="#BDBDBD" stroke-width="1" stroke-dasharray="2 2"/>';
+      seriesSvg += '<polyline points="' + histPoly + '" fill="none" stroke="#15803D" stroke-width="2.1"/>';
+      hist.forEach(function (m, i) {
+        const p = histPts[i];
+        if (m.is_partial_month) {
+          seriesSvg += '<rect x="' + (p[0] - 2.4).toFixed(1) + '" y="' + (p[1] - 2.4).toFixed(1) + '" width="4.8" height="4.8" fill="#FFFFFF" stroke="#15803D" stroke-width="1.5"/>';
+        } else {
+          seriesSvg += '<rect x="' + (p[0] - 2.2).toFixed(1) + '" y="' + (p[1] - 2.2).toFixed(1) + '" width="4.4" height="4.4" fill="#15803D"/>';
+        }
+      });
+    }
+
+    // Explicit Vertical ON-CHAIN CUTOFF / MODELED PROJECTION Hairline Divider
+    seriesSvg += '<line x1="' + cutoffX.toFixed(1) + '" y1="10" x2="' + cutoffX.toFixed(1) + '" y2="' + baseY + '" stroke="#000000" stroke-width="1.2" stroke-dasharray="4 3"/>';
+    seriesSvg += '<rect x="' + (cutoffX - 2.5).toFixed(1) + '" y="' + (anchorY - 2.5).toFixed(1) + '" width="5" height="5" fill="#000000"/>';
+
+    // Layer 3 Active Scenario Line (Cobalt #1E40AF or Teal #0F766E for Custom)
+    seriesSvg += '<polyline points="' + activePoly + '" fill="none" stroke="' + activeColor + '" stroke-width="2.4"/>';
+    const lastActivePt = activePts[activePts.length - 1];
+    seriesSvg += '<rect x="' + (lastActivePt[0] - 3.2).toFixed(1) + '" y="' + (lastActivePt[1] - 3.2).toFixed(1) + '" width="6.4" height="6.4" fill="' + activeColor + '"/>';
+
+    // Right-Edge End-of-Horizon Callout Badges with vertical anti-collision solver
+    const presetShortMap = isDe
+      ? { conservative: 'KONS.', base: 'BASIS', ambitious: 'AMB.', custom: 'CUSTOM' }
+      : { conservative: 'CONS.', base: 'BASE', ambitious: 'AMB.', custom: 'CUSTOM' };
+    const activeShort = presetShortMap[presetKey] || 'ACTIVE';
+    const endActiveMo = projMonths[nProj - 1].monthly_tx;
+    const endAmbMo = ambMonths[nProj - 1].monthly_tx;
+    const moUnit = isDe ? '/Mon.' : '/mo';
+
+    const rawBadges = [
+      {
+        id: 'active',
+        naturalY: lastActivePt[1],
+        label: activeShort + ' ' + fmtCompactAxis(endActiveMo) + moUnit,
+        color: activeColor,
+        bg: isCustom ? '#F0FDFA' : '#EFF6FF',
+        border: activeColor,
+        bold: true
+      },
+      {
+        id: 'baseline',
+        naturalY: anchorY,
+        label: (isDe ? 'BASISL. ' : 'BASEL. ') + fmtCompactAxis(baselineMo) + moUnit,
+        color: '#525252',
+        bg: '#FAFAFA',
+        border: '#CCCCCC',
+        bold: false
+      }
+    ];
+    if (presetKey !== 'ambitious' && Math.abs(endAmbMo - endActiveMo) / Math.max(1, endAmbMo) > 0.04) {
+      rawBadges.push({
+        id: 'ambitious',
+        naturalY: ambPts[ambPts.length - 1][1],
+        label: (isDe ? 'AMB. ' : 'AMB. ') + fmtCompactAxis(endAmbMo) + moUnit,
+        color: '#1E40AF',
+        bg: '#FFFFFF',
+        border: '#BFDBFE',
+        bold: false
+      });
+    }
+
+    // Sort top-to-bottom and enforce minimum 24px vertical separation
+    rawBadges.sort(function (a, b) { return a.naturalY - b.naturalY; });
+    const minBadgeGap = 24;
+    const minBadgeY = padT + 10;
+    const maxBadgeY = baseY - 10;
+    rawBadges.forEach(function (b) { b.y = Math.max(minBadgeY, Math.min(maxBadgeY, b.naturalY)); });
+    for (let bi = 1; bi < rawBadges.length; bi++) {
+      if (rawBadges[bi].y < rawBadges[bi - 1].y + minBadgeGap) {
+        rawBadges[bi].y = rawBadges[bi - 1].y + minBadgeGap;
+      }
+    }
+    if (rawBadges.length && rawBadges[rawBadges.length - 1].y > maxBadgeY) {
+      rawBadges[rawBadges.length - 1].y = maxBadgeY;
+      for (let bi = rawBadges.length - 2; bi >= 0; bi--) {
+        if (rawBadges[bi].y > rawBadges[bi + 1].y - minBadgeGap) {
+          rawBadges[bi].y = Math.max(minBadgeY, rawBadges[bi + 1].y - minBadgeGap);
+        }
+      }
+    }
+
+    let calloutsSvg = '';
+    const badgeX = w - padR + 10;
+    const badgeW = padR - 16;
+    rawBadges.forEach(function (b) {
+      const boxY = b.y - 9.5;
+      calloutsSvg += '<line x1="' + (projEndX + 2).toFixed(1) + '" y1="' + b.naturalY.toFixed(1) + '" x2="' + (badgeX - 2).toFixed(1) + '" y2="' + b.y.toFixed(1) + '" stroke="' + b.border + '" stroke-width="1"/>';
+      calloutsSvg += '<rect x="' + badgeX + '" y="' + boxY.toFixed(1) + '" width="' + badgeW + '" height="19" fill="' + b.bg + '" stroke="' + b.border + '" stroke-width="1"/>';
+      calloutsSvg += '<text x="' + (badgeX + 6) + '" y="' + (b.y + 3.2).toFixed(1) + '" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="' + (b.bold ? '600' : '500') + '" fill="' + b.color + '">' + escText(b.label) + '</text>';
+    });
+
+    // X-Axis Labels (clean, non-overlapping across History & Forecast)
+    let xSvg = '';
+    const xLabelIndices = [];
+    if (nHist > 0) {
+      xLabelIndices.push(0);
+      if (nHist >= 8) xLabelIndices.push(Math.floor(nHist / 2));
+      xLabelIndices.push(nHist - 1);
+    }
+    [5, 11, 17, nProj - 1].forEach(function (j) {
+      if (j >= 0 && j < nProj) xLabelIndices.push(nHist + j);
+    });
+
+    let lastTickX = -999;
+    xLabelIndices.forEach(function (idx) {
+      const x = xPos(idx);
+      if (x - lastTickX < 58) return;
+      lastTickX = x;
+      const isHistIdx = idx < nHist;
+      const rec = isHistIdx ? hist[idx] : projMonths[idx - nHist];
+      const lbl = isDe ? (rec.label_de || rec.label_short || rec.ym) : (rec.label_en || rec.label_short || rec.ym);
+      xSvg += '<line x1="' + x.toFixed(1) + '" y1="' + baseY + '" x2="' + x.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="#000000" stroke-width="1"/>';
+      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 12) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="' + (isHistIdx ? '#15803D' : '#525252') + '">' + escText(lbl) + '</text>';
+    });
+
+    // Interactive Hover Hit Columns (Verified On-Chain History + Modeled Projection)
+    const bandW = nTotal > 1 ? plotW / (nTotal - 1) : plotW;
+    let hitsSvg = '';
+
+    hist.forEach(function (m, i) {
+      const x = xPos(i);
+      const rx = Math.max(padL, x - bandW / 2);
+      const rw = Math.min(w - padR, x + bandW / 2) - rx;
+      const tipTitle = m.ym + ' · ' + (isDe ? 'VERIFIZIERT ON-CHAIN' : 'VERIFIED ON-CHAIN');
+      const tipRows = [
+        [isDe ? 'Status' : 'Status', isDe ? 'VERIFIZIERT ON-CHAIN' : 'VERIFIED ON-CHAIN', '#15803D'],
+        [isDe ? (m.is_partial_month ? 'Norm. Monatstempo' : 'Monats-TX') : (m.is_partial_month ? 'Normalized Monthly Pace' : 'Monthly TX'), fmtInt(m.monthly_tx) + ' TX' + moUnit, '#15803D']
+      ];
+      if (m.is_partial_month) {
+        tipRows.push([
+          isDe ? ('Beobachtet MTD (' + m.complete_days + '/' + m.days_in_month + ' T.)') : ('Observed MTD (' + m.complete_days + '/' + m.days_in_month + 'd)'),
+          fmtInt(m.observed_tx) + ' TX',
+          '#4A4A4A'
+        ]);
+      }
+      tipRows.push([isDe ? 'Annualisierte Run-Rate' : 'Annualized Run-Rate', fmtInt(m.annualized_tx) + ' TX/yr', '#000000']);
+      tipRows.push([isDe ? 'Tagesdurchschnitt' : 'Daily Average', fmtInt(m.daily_tx) + ' TX/d', '#4A4A4A']);
+      tipRows.push([isDe ? 'Gesch. Gas-Burn' : 'Est. Gas Burn', '🔥 ' + fmtCompactGasIota(m.monthly_gas_iota) + moUnit, '#B45309']);
+
+      const tipNote = isDe
+        ? 'Beobachteter On-Chain-Istwert (nur vollständige 24h-UTC-Tage).'
+        : 'Observed mainnet fact (strictly complete 24h UTC days).';
+
+      hitsSvg +=
+        '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(tipTitle) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '" data-tip-note="' + escAttr(tipNote) + '">' +
+          '<rect x="' + rx.toFixed(2) + '" y="' + padT + '" width="' + Math.max(2, rw).toFixed(2) + '" height="' + plotH + '" fill="transparent"/>' +
+          '<line class="chart-cursor-line" x1="' + padL + '" y1="' + histPts[i][1].toFixed(1) + '" x2="' + x.toFixed(1) + '" y2="' + histPts[i][1].toFixed(1) + '" stroke="#D4D4D4" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '<line class="chart-cursor-line" x1="' + x.toFixed(1) + '" y1="' + padT + '" x2="' + x.toFixed(1) + '" y2="' + baseY + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '<rect class="chart-cursor-line" x="' + (histPts[i][0] - 3.4).toFixed(1) + '" y="' + (histPts[i][1] - 3.4).toFixed(1) + '" width="6.8" height="6.8" fill="#15803D" stroke="#FFFFFF" stroke-width="1.2"/>' +
+        '</g>';
+    });
+
+    projMonths.forEach(function (m, j) {
+      const idx = nHist + j;
+      const x = xPos(idx);
+      const rx = Math.max(padL, x - bandW / 2);
+      const rw = Math.min(w - padR, x + bandW / 2) - rx;
+      const pt = activePts[j + 1];
+      const cm = consMonths[j] || m;
+      const am = ambMonths[j] || m;
+      const tipTitle = m.ym + ' · ' + (isDe ? 'MODELL-PROJEKTION' : 'MODELED PROJECTION') + ' (+' + m.month_index + 'M)';
+      const tipRows = [
+        [isDe ? 'Szenario' : 'Scenario', (isDe ? 'MODELL · ' : 'MODELED · ') + activeShort, activeColor],
+        [isDe ? 'Projizierte Monats-TX' : 'Projected Monthly TX', fmtInt(m.monthly_tx) + ' TX' + moUnit, activeColor],
+        [isDe ? 'Annualisierte Run-Rate' : 'Annualized Run-Rate', fmtInt(m.annualized_tx) + ' TX/yr', '#000000'],
+        [isDe ? 'Historische Basislinie' : 'Historical Baseline', fmtInt(baselineMo) + ' TX' + moUnit + ' (' + fmtCompactAxis(baselineAnn) + '/yr)', '#737373'],
+        [isDe ? 'Konserv.–Amb. Band' : 'Cons.–Amb. Range', fmtCompactAxis(cm.monthly_tx) + ' – ' + fmtCompactAxis(am.monthly_tx) + moUnit, '#1E40AF'],
+        [isDe ? 'Gesch. Gas-Burn' : 'Est. Gas Burn', '🔥 ' + fmtCompactGasIota(m.monthly_gas_iota) + moUnit + ' (' + fmtCompactGasIota(m.annualized_gas_iota) + '/yr)', '#B45309']
+      ];
+
+      if (m.top_drivers && m.top_drivers.length) {
+        tipRows.push(['---', '', '']);
+        tipRows.push([isDe ? 'TOP-TREIBER (MONAT)' : 'TOP DRIVERS (MONTH)', '', '#737373']);
+        m.top_drivers.forEach(function (dr) {
+          if (dr.monthly_tx > 0) {
+            tipRows.push([
+              isDe ? dr.name_de : dr.name_en,
+              fmtCompactAxis(dr.monthly_tx) + moUnit + ' (' + Number(dr.share_pct || 0).toFixed(1) + '%)',
+              dr.color || '#4A4A4A'
+            ]);
+          }
+        });
+      }
+
+      const tipNote = isDe
+        ? 'Szenariomodell (KEINE historischen Daten). Basiert auf Bottom-up-Katalysator-Annahmen.'
+        : 'Modeled scenario (NOT historical data). Bottom-up smoothstep catalyst assumptions.';
+
+      hitsSvg +=
+        '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(tipTitle) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '" data-tip-note="' + escAttr(tipNote) + '">' +
+          '<rect x="' + rx.toFixed(2) + '" y="' + padT + '" width="' + Math.max(2, rw).toFixed(2) + '" height="' + plotH + '" fill="transparent"/>' +
+          '<line class="chart-cursor-line" x1="' + padL + '" y1="' + pt[1].toFixed(1) + '" x2="' + x.toFixed(1) + '" y2="' + pt[1].toFixed(1) + '" stroke="#D4D4D4" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '<line class="chart-cursor-line" x1="' + x.toFixed(1) + '" y1="' + padT + '" x2="' + x.toFixed(1) + '" y2="' + baseY + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '<rect class="chart-cursor-line" x="' + (pt[0] - 3.4).toFixed(1) + '" y="' + (pt[1] - 3.4).toFixed(1) + '" width="6.8" height="6.8" fill="' + activeColor + '" stroke="#FFFFFF" stroke-width="1.2"/>' +
+        '</g>';
+    });
+
+    const svgHtml =
+      '<svg class="chart-svg projection-chart-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="' + escAttr(isDe ? 'Realwirtschaftliche TX-Projektion' : 'Real-World TX Projection Chart') + '">' +
+        bgSvg +
+        gridSvg +
+        headerSvg +
+        milestoneSvg +
+        seriesSvg +
+        calloutsSvg +
+        xSvg +
+        hitsSvg +
+      '</svg>';
+
+    if (container) container.innerHTML = svgHtml;
+    return svgHtml;
+  }
+
+  /* ------------------------------------------------------------------------
+     7B. 30-Day Heartbeat Uptime Barcode (JB-ANCHOR-V1 Industrial Telemetry)
+         DePINscan-inspired crisp Swiss 0px-radius vertical blocks:
+           - Emerald #15803D: met_cadence === true (full UTC day >= expected)
+           - Slate   #94A3B8: is_launch_partial === true
+           - Crimson #DC2626: missed cadence (anchors < expected_tx)
+         Supports BOTH:
+           renderUptimeBarcode(containerEl, dailyProdSeries, opts)
+           renderUptimeBarcode(dailyProdSeries, opts) -> returns SVG string
+     ------------------------------------------------------------------------ */
+  function renderUptimeBarcode(arg1, arg2, arg3) {
+    let container = null;
+    let rawSeries = null;
+    let opts = {};
+    if (isDomContainer(arg1)) {
+      container = arg1;
+      rawSeries = arg2;
+      opts = arg3 || {};
+    } else if (arg1 === null && arg2 != null) {
+      rawSeries = arg2;
+      opts = arg3 || {};
+    } else {
+      rawSeries = arg1;
+      opts = arg2 || {};
+    }
+
+    // Gracefully accept either daily_prod_series[] OR full anchor_telemetry object
+    let rows = Array.isArray(rawSeries)
+      ? rawSeries
+      : (rawSeries && Array.isArray(rawSeries.daily_prod_series) ? rawSeries.daily_prod_series : []);
+
+    const lang = (opts && opts.lang) || 'en';
+    const isDe = lang === 'de';
+    const compact = Boolean(opts && opts.compact);
+    const maxDays = Number((opts && opts.maxDays) || 31);
+    if (rows.length > maxDays) {
+      rows = rows.slice(-maxDays);
+    }
+
+    const w = Number((opts && opts.width) || (compact ? 220 : 760));
+    const h = Number((opts && opts.height) || (compact ? 22 : 56));
+    const padX = compact ? 1 : 2;
+    const barTop = compact ? 2 : 4;
+    const barH = compact ? (h - 4) : 28;
+
+    if (!rows.length) {
+      const emptySvg =
+        '<svg class="uptime-barcode-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Uptime Barcode">' +
+          '<line x1="2" y1="' + (barTop + barH / 2).toFixed(1) + '" x2="' + (w - 2) + '" y2="' + (barTop + barH / 2).toFixed(1) + '" stroke="#E2E2E2" stroke-width="1" stroke-dasharray="2 2"/>' +
+        '</svg>';
+      if (container) container.innerHTML = emptySvg;
+      return emptySvg;
+    }
+
+    const n = rows.length;
+    const gap = compact ? 1.5 : 3;
+    const usableW = w - padX * 2;
+    const blockW = Math.max(2, (usableW - gap * (n - 1)) / n);
+
+    let fullDays = 0;
+    let metDays = 0;
+    let blocksSvg = '';
+
+    rows.forEach(function (r, i) {
+      const x = padX + i * (blockW + gap);
+      const isLaunchPartial = Boolean(r.is_launch_partial);
+      const anchors = Number(r.anchors || 0);
+      const expected = Number(r.expected_tx != null ? r.expected_tx : 48);
+      const records = Number(r.records || 0);
+      const activePlants = Number(r.active_plants || 0);
+      const isMissed = !isLaunchPartial && (r.met_cadence === false || anchors < expected);
+
+      let fill = '#15803D';
+      let statusKey = 'met';
+      let statusLabel = isDe ? 'TAKT ERFÜLLT (100%)' : 'CADENCE MET (100%)';
+
+      if (isLaunchPartial) {
+        fill = '#94A3B8';
+        statusKey = 'launch_partial';
+        statusLabel = isDe ? 'STARTTAG (TEILTAG)' : 'LAUNCH DAY (PARTIAL)';
+      } else if (isMissed) {
+        fill = '#DC2626';
+        statusKey = 'missed';
+        statusLabel = isDe ? 'TAKT VERFEHLT' : 'MISSED CADENCE';
+        fullDays += 1;
+      } else {
+        fullDays += 1;
+        metDays += 1;
+      }
+
+      const tipTitle = formatDateWithWeekday(r.d, lang);
+      const tipRows = [
+        [isDe ? 'Status' : 'Status', statusLabel, fill],
+        [isDe ? 'Anker / Soll' : 'Anchors / Expected', fmtInt(anchors) + ' / ' + fmtInt(expected) + ' TX', '#000000'],
+        [isDe ? 'Verankerte IoT-Messwerte' : 'Anchored IoT Records', fmtInt(records) + (isDe ? ' Datensätze' : ' records'), '#1E40AF']
+      ];
+      if (!isLaunchPartial) {
+        tipRows.push([isDe ? 'Verifizierte Anlagen' : 'Active Verified Plants', fmtInt(activePlants), '#4A4A4A']);
+      }
+      const tipNote = isLaunchPartial
+        ? (isDe ? 'Produktionsstart im Tagesverlauf — nicht als Ausfall gewertet.' : 'Intraday production launch — excluded from downtime count.')
+        : (isDe ? 'JB-ANCHOR-V1 · 30-Min.-Takt (48 TX/Tag/Anlage) · Vollständiger UTC-Tag.' : 'JB-ANCHOR-V1 · 30-min cadence (48 TX/day/plant) · Complete UTC day.');
+
+      blocksSvg +=
+        '<g class="chart-hit tip-trigger uptime-bar" data-day="' + escAttr(r.d) + '" data-status="' + statusKey + '" data-tip-title="' + escAttr(tipTitle) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '" data-tip-note="' + escAttr(tipNote) + '">' +
+          '<rect x="' + x.toFixed(2) + '" y="' + barTop + '" width="' + blockW.toFixed(2) + '" height="' + barH + '" fill="' + fill + '"/>' +
+          '<rect class="chart-cursor-line" x="' + (x - 0.6).toFixed(2) + '" y="' + (barTop - 0.6) + '" width="' + (blockW + 1.2).toFixed(2) + '" height="' + (barH + 1.2) + '" fill="none" stroke="#000000" stroke-width="1.2"/>' +
+        '</g>';
+    });
+
+    let footerSvg = '';
+    if (!compact) {
+      const ruleY = barTop + barH + 5;
+      const textY = ruleY + 14;
+      const uptimePct = fullDays > 0 ? (metDays / fullDays) * 100 : 100;
+      const midSummary = isDe
+        ? (metDays + '/' + fullDays + ' VOLLE UTC-TAGE · ' + uptimePct.toFixed(1) + '% TAKT')
+        : (metDays + '/' + fullDays + ' FULL UTC DAYS · ' + uptimePct.toFixed(1) + '% CADENCE');
+      footerSvg += '<line x1="' + padX + '" y1="' + ruleY + '" x2="' + (w - padX) + '" y2="' + ruleY + '" stroke="#E2E2E2" stroke-width="1"/>';
+      footerSvg += '<text x="' + padX + '" y="' + textY + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#737373">' + escText(rows[0].d) + '</text>';
+      footerSvg += '<text x="' + (w / 2).toFixed(1) + '" y="' + textY + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="500" fill="' + (metDays === fullDays ? '#15803D' : '#DC2626') + '">' + escText(midSummary) + '</text>';
+      footerSvg += '<text x="' + (w - padX) + '" y="' + textY + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#737373">' + escText(rows[n - 1].d) + '</text>';
+    }
+
+    const svgHtml =
+      '<svg class="uptime-barcode-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="' + escAttr(isDe ? '30-Tage Herzschlag-Uptime-Barcode' : '30-Day Heartbeat Uptime Barcode') + '">' +
+        blocksSvg +
+        footerSvg +
+      '</svg>';
+
+    if (container) container.innerHTML = svgHtml;
+    return svgHtml;
+  }
+
+  /* ------------------------------------------------------------------------
+     8A. Interactive 4-Layer IOTA Ecosystem Architecture Stack (Tab 1 Overview)
+         Clean Swiss Technical Editorial clickable stack:
+           Layer 4 (Top):    DeFi, Bridges & Ecosystem
+           Layer 3:          Real-World & Enterprise Deployments
+           Layer 2:          Shared IOTA Frameworks / Rails
+           Layer 1 (Bottom): IOTA L1 Move Core & Validators
+         Supports BOTH (containerEl, snapshot, opts) and (snapshot, opts).
+     ------------------------------------------------------------------------ */
+  function fmtYmLabel(ym, lang) {
+    if (!ym || String(ym).length < 7) return String(ym || '');
+    const mEn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const mDe = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+    const mIdx = parseInt(String(ym).slice(5, 7), 10) - 1;
+    const arr = lang === 'de' ? mDe : mEn;
+    return (arr[mIdx] || String(ym).slice(5, 7)) + " '" + String(ym).slice(2, 4);
+  }
+
+  function renderEcosystemStackDiagram(arg1, arg2, arg3) {
+    let container = null;
+    let snapshot = null;
+    let opts = {};
+    if (isDomContainer(arg1)) {
+      container = arg1;
+      snapshot = arg2;
+      opts = arg3 || {};
+    } else if (arg1 === null && arg2 && typeof arg2 === 'object') {
+      snapshot = arg2;
+      opts = arg3 || {};
+    } else {
+      snapshot = arg1;
+      opts = arg2 || {};
+    }
+
+    const lang = (opts && opts.lang) || 'en';
+    const isDe = lang === 'de';
+    const w = 1080;
+    const h = 474;
+
+    const snap = snapshot || {};
+    const sh = snap.sentio_historical || {};
+    const ea = sh.entity_attribution || {};
+    const cov = sh.coverage_summary || {};
+    const cov30 = (cov.windows && cov.windows['30d'] && cov.windows['30d'].shared_rail_by_framework) || {};
+    const covAll = (cov.windows && cov.windows['all'] && cov.windows['all'].shared_rail_by_framework) || {};
+    const nm = snap.network_and_monetary || {};
+    const curEp = nm.current_epoch || {};
+    const sup = nm.supply || {};
+    const vdh = snap.validator_decentralization_history || {};
+    const liveEp = vdh.live_epoch_summary || {};
+    const na = snap.network_adoption || {};
+    const tx30 = (na.tx_economics && na.tx_economics.window_30d) || {};
+    const dd = snap.defi_deep_dive || {};
+
+    // Index all entities for live counts & tooltips
+    const entById = {};
+    (ea.real_world_projects || [])
+      .concat(ea.iota_frameworks || [], ea.hft_fee_paying || [], ea.defi_bridge_infra || [])
+      .forEach(function (e) {
+        if (e && e.id) entById[e.id] = e;
+      });
+
+    function entTxLabel(id, winField, fallbackTag) {
+      const e = entById[id];
+      if (!e) return fallbackTag || '—';
+      const v = Number(e[winField] != null ? e[winField] : (e.tx_all || 0));
+      const tag = winField === 'tx_90d' ? '90D' : winField === 'tx_30d' ? '30D' : 'ALL';
+      return fmtCompactAxis(v) + ' ' + tag + ' TX';
+    }
+
+    function buildEntityTipRows(id, extraRows) {
+      const e = entById[id];
+      const rows = [];
+      if (e) {
+        if (e.tx_30d != null) rows.push([isDe ? '30T Transaktionen' : '30D Transactions', fmtInt(e.tx_30d) + ' TX', '#000000']);
+        if (e.tx_90d != null) rows.push([isDe ? '90T Transaktionen' : '90D Transactions', fmtInt(e.tx_90d) + ' TX', '#4A4A4A']);
+        if (e.tx_all != null) rows.push([isDe ? 'Gesamt-TX (All-Time)' : 'All-Time TX', fmtInt(e.tx_all) + ' TX', '#1E40AF']);
+        if (e.sponsored_pct_30d != null && Number(e.tx_30d || 0) > 0) {
+          rows.push([isDe ? 'Gaslos gesponsert (30T)' : 'Gas-Sponsored (30D)', Number(e.sponsored_pct_30d).toFixed(1) + '%', '#15803D']);
+        }
+        if (e.gas_burned_all_iota != null) {
+          rows.push([isDe ? 'Gas Verbrannt (Gesamt)' : 'Gas Burned (All-Time)', fmtCompactGasIota(e.gas_burned_all_iota), '#B45309']);
+        }
+      }
+      (extraRows || []).forEach(function (r) { rows.push(r); });
+      return rows;
+    }
+
+    // Live DeFi metrics for Layer 4
+    const pools = dd.pools_finance || {};
+    const virtue = dd.virtue_money || {};
+    const usdt0 = dd.usdt0_bridge || {};
+    const lstArr = (dd.lst_comparison && dd.lst_comparison.protocols) || [];
+    const swirlLst = lstArr.find(function (p) { return p && (String(p.id || p.symbol || '').toLowerCase().indexOf('swirl') !== -1 || String(p.symbol || '').toLowerCase() === 'stiota'); }) || {};
+    const tokenlabsLst = lstArr.find(function (p) { return p && (String(p.id || p.symbol || '').toLowerCase().indexOf('tokenlabs') !== -1 || String(p.symbol || '').toLowerCase() === 'viota'); }) || {};
+    const idunnInfo = (dd.lst_staking_analytics && dd.lst_staking_analytics.idunn_staking) || {};
+    const swirlSunset = (dd.lst_staking_analytics && dd.lst_staking_analytics.swirl_sunset) || {};
+    const ecoNames = snap.ecosystem_iota_names || {};
+    const iotaNames = (dd.emerging_ecosystem && dd.emerging_ecosystem.iota_names) || {};
+    const activeNamesCount = ecoNames.active_total != null ? ecoNames.active_total : (iotaNames.active_names || 0);
+    const rmAllNotional = (sh.real_markets_forensics && sh.real_markets_forensics.total_notional_usd_all_time) || 0;
+    const rm30 = (sh.real_markets_forensics && sh.real_markets_forensics.total_ptbs) || (entById['real-markets-primary'] && entById['real-markets-primary'].tx_30d) || 0;
+
+    const layer4Row1 = [
+      {
+        title: 'REAL Markets',
+        sub: rmAllNotional > 0 ? (fmtUsdPeak(rmAllNotional) + ' · 13 Perps') : (fmtCompactAxis(rm30) + ' 30D PTBs'),
+        projectId: 'real-markets-primary',
+        routeHash: '#real-markets',
+        accent: '#B45309',
+        tipRows: buildEntityTipRows('real-markets-primary', [
+          [isDe ? 'All-Time Volumen' : 'All-Time Notional', fmtUsdExact(rmAllNotional), '#0F766E'],
+          [isDe ? 'Kategorie' : 'Role', 'HFT · FEE-PAYING (13 Perps)', '#B45309']
+        ])
+      },
+      {
+        title: 'Pools Finance',
+        sub: fmtUsdPeak(pools.total_volume_all_time_usd || pools.mtm_tvl_usd || 0) + (pools.total_volume_all_time_usd ? ' Vol · 14 Pools' : (' MTM · ' + (pools.total_pools || 14))),
+        projectId: 'pools-finance',
+        routeHash: '#defi/pools-finance',
+        accent: '#0F766E',
+        tipRows: buildEntityTipRows('pools-finance', [
+          ['MTM TVL', fmtUsdExact(pools.mtm_tvl_usd || 0), '#0F766E'],
+          [isDe ? 'All-Time Volumen' : 'All-Time Volume', fmtUsdExact(pools.total_volume_all_time_usd || 0), '#1E40AF']
+        ])
+      },
+      {
+        title: 'Virtue Money',
+        sub: 'VUSD $' + Number((virtue.vusd_peg_audit && virtue.vusd_peg_audit.amm_spot_price_usd) || 0).toFixed(2) + ' · 4 Vaults',
+        projectId: 'virtue-money',
+        routeHash: '#defi/vusd-peg',
+        accent: '#B45309',
+        tipRows: buildEntityTipRows('virtue-money', [
+          [isDe ? 'Besicherung (CR)' : 'Active Vault CR', Number(virtue.aggregate_cr_pct || 0).toFixed(1) + '%', '#0F766E'],
+          ['VUSD Spot', '$' + Number((virtue.vusd_peg_audit && virtue.vusd_peg_audit.amm_spot_price_usd) || 0).toFixed(4), '#B45309']
+        ])
+      },
+      {
+        title: 'USDT0 OFT',
+        sub: fmtUsdPeak(usdt0.live_supply_usd || 0) + ' · ETH L0',
+        projectId: 'usdt0',
+        routeHash: '#bridge/usdt0',
+        accent: '#0F766E',
+        tipRows: buildEntityTipRows('usdt0', [
+          [isDe ? 'Live Bestand' : 'Live Supply', fmtUsdExact(usdt0.live_supply_usd || 0), '#15803D'],
+          [isDe ? '30T Netto-Bridge' : '30D Net Bridge Flow', fmtSignedUsd((usdt0.windows && usdt0.windows['30d'] && usdt0.windows['30d'].net_usd) || 0), '#1E40AF']
+        ])
+      },
+      {
+        title: 'IOTA Names',
+        sub: fmtInt(activeNamesCount) + (isDe ? ' aktive .iota' : ' active .iota'),
+        projectId: 'iota-names',
+        routeHash: '#ecosystem/iota-names',
+        accent: '#0F766E',
+        tipRows: buildEntityTipRows('iota-names', [
+          [isDe ? 'Aktive .iota Einträge' : 'Active .iota Records', fmtInt(activeNamesCount), '#0F766E'],
+          [isDe ? 'Primär-Umsatz' : 'Primary Revenue', fmtIotaExact(ecoNames.primary_revenue_iota || 0, 0), '#1E40AF']
+        ])
+      }
+    ];
+    const layer4Row2 = [
+      {
+        title: 'Swirl (stIOTA)',
+        sub: (swirlLst.implied_apy_since_launch_pct != null ? Number(swirlLst.implied_apy_since_launch_pct).toFixed(1) + '% APY' : 'LST') + (swirlSunset.nov_dec_net_outflow_iota ? (isDe ? ' · Sunset' : ' · Sunset') : ''),
+        projectId: 'swirl-v2',
+        routeHash: '#defi/lst-staking',
+        accent: '#B45309',
+        tipRows: buildEntityTipRows('swirl-v2', [
+          ['TVL', fmtUsdExact(swirlLst.tvl_usd || 0), '#0F766E'],
+          [isDe ? 'Nov–Dez Abfluss' : 'Nov–Dec Net Outflow', fmtSignedIota(swirlSunset.nov_dec_net_outflow_iota || 0, 0), '#DC2626'],
+          [isDe ? 'Wallet-Halter (>0)' : 'Wallet Holders (>0)', fmtInt(swirlLst.wallet_holders_gt0 || 0), '#4A4A4A']
+        ])
+      },
+      {
+        title: 'TokenLabs (vIOTA)',
+        sub: (tokenlabsLst.implied_apy_since_launch_pct != null ? Number(tokenlabsLst.implied_apy_since_launch_pct).toFixed(2) + '% APY' : 'LST') + (tokenlabsLst.wallet_holders_gt0 != null ? (' · ' + fmtInt(tokenlabsLst.wallet_holders_gt0) + ' h.') : ''),
+        projectId: 'tokenlabs',
+        routeHash: '#defi/lst-staking',
+        accent: '#0F766E',
+        tipRows: buildEntityTipRows('tokenlabs', [
+          ['TVL', fmtUsdExact(tokenlabsLst.tvl_usd || 0), '#0F766E'],
+          [isDe ? 'Impl. APY (seit Start)' : 'Implied CAGR APY', Number(tokenlabsLst.implied_apy_since_launch_pct || 0).toFixed(2) + '%', '#15803D'],
+          [isDe ? 'Wallet-Halter (>0)' : 'Wallet Holders (>0)', fmtInt(tokenlabsLst.wallet_holders_gt0 || 0), '#4A4A4A']
+        ])
+      },
+      {
+        title: 'Idunn / BALDUR',
+        sub: fmtCompactAxis(idunnInfo.combined_tvl_iota || 0) + ' IOTA · 2 LSTs',
+        projectId: 'idunn-staking',
+        routeHash: '#defi/lst-staking',
+        accent: '#15803D',
+        tipRows: buildEntityTipRows('idunn-staking', [
+          [isDe ? 'Kombinierter LST-TVL' : 'Combined LST TVL', fmtIotaExact(idunnInfo.combined_tvl_iota || 0, 0) + ' (' + fmtUsdExact(idunnInfo.combined_tvl_usd || 0) + ')', '#15803D'],
+          [isDe ? 'Gebühren' : 'Fee Structure', '1.0% Reward · 0.1% Instant Exit', '#4A4A4A']
+        ])
+      },
+      {
+        title: 'Cyberperp / CPLP',
+        sub: entTxLabel('cyberperp-cplp', 'tx_all', 'Perps'),
+        projectId: 'cyberperp-cplp',
+        accent: '#0F766E',
+        tipRows: buildEntityTipRows('cyberperp-cplp', [])
+      }
+    ];
+
+    // Live Real-World metrics for Layer 3
+    const jbTele = (entById['jumbo-block'] && entById['jumbo-block'].anchor_telemetry) || {};
+    const jbPlants = jbTele.active_verified_plants != null ? jbTele.active_verified_plants : 1;
+    const jbUptime = jbTele.uptime_pct != null ? Number(jbTele.uptime_pct).toFixed(0) + '%' : '100%';
+
+    const layer3Row1 = [
+      { title: 'TuringCerts', sub: entTxLabel('turingcerts', 'tx_90d'), projectId: 'turingcerts', accent: '#15803D', tipRows: buildEntityTipRows('turingcerts', []) },
+      { title: 'TWIN', sub: entTxLabel('twin-immutable-proof', 'tx_90d'), projectId: 'twin-immutable-proof', accent: '#15803D', tipRows: buildEntityTipRows('twin-immutable-proof', []) },
+      { title: 'Jumbo Block', sub: jbPlants + (isDe ? ' Anlage · ' : ' plant · ') + jbUptime, projectId: 'jumbo-block', accent: '#15803D', tipRows: buildEntityTipRows('jumbo-block', [[isDe ? '30T Uptime' : '30D Cadence Uptime', Number(jbTele.uptime_pct || 100).toFixed(1) + '%', '#15803D']]) },
+      { title: 'Trade Finance', sub: entTxLabel('iota-trade-finance', 'tx_all') + (isDe ? ' · Pilot' : ' · Pilot'), projectId: 'iota-trade-finance', accent: '#15803D', tipRows: buildEntityTipRows('iota-trade-finance', [[isDe ? 'Pilot' : 'Pilot', isDe ? '640 Säcke Kaffee (KE→US)' : '640 bags coffee (KE→US)', '#15803D']]) },
+      { title: 'Orobo', sub: entTxLabel('orobo', 'tx_all') + ' · DPP', projectId: 'orobo', accent: '#15803D', tipRows: buildEntityTipRows('orobo', []) }
+    ];
+    const layer3Row2 = [
+      { title: 'Siemens TrustPass', sub: entTxLabel('siemens-sirius-dpp', 'tx_all') + ' · AAS', projectId: 'siemens-sirius-dpp', accent: '#15803D', tipRows: buildEntityTipRows('siemens-sirius-dpp', []) },
+      { title: 'IncucaiID', sub: entTxLabel('incucai-id', 'tx_all') + (isDe ? ' · Gesundh.' : ' · Health'), projectId: 'incucai-id', accent: '#15803D', tipRows: buildEntityTipRows('incucai-id', []) },
+      { title: 'Salus v2', sub: entTxLabel('salus-platform', 'tx_all') + ' · 61 pkgs', projectId: 'salus-platform', accent: '#15803D', tipRows: buildEntityTipRows('salus-platform', []) },
+      { title: 'ObjectID', sub: entTxLabel('objectid', 'tx_all') + ' · 29 pkgs', projectId: 'objectid', accent: '#15803D', tipRows: buildEntityTipRows('objectid', []) }
+    ];
+
+    // Live Framework Rails for Layer 2
+    function fwCoverage(id) {
+      const r30 = cov30[id];
+      const rAll = covAll[id];
+      if (r30 && r30.attributed_pct != null) {
+        return { pct: Number(r30.attributed_pct), win: '30D', total: Number(r30.total_tx || 0), attr: Number(r30.attributed_tx || 0) };
+      }
+      if (rAll && rAll.attributed_pct != null) {
+        return { pct: Number(rAll.attributed_pct), win: 'ALL', total: Number(rAll.total_tx || 0), attr: Number(rAll.attributed_tx || 0) };
+      }
+      return { pct: 100, win: 'ALL', total: 0, attr: 0 };
+    }
+
+    const layer2Nodes = [
+      { id: 'iota-audit-trails', title: 'IOTA Audit Trails' },
+      { id: 'iota-hierarchies', title: 'IOTA Hierarchies' },
+      { id: 'iota-identity', title: 'IOTA Identity' },
+      { id: 'iota-notarization', title: 'IOTA Notarization' }
+    ].map(function (item) {
+      const c = fwCoverage(item.id);
+      const pctStr = c.pct >= 99.995 ? '100%' : (c.pct >= 99.5 ? c.pct.toFixed(2) + '%' : c.pct.toFixed(1) + '%');
+      return {
+        projectId: item.id,
+        title: item.title,
+        pct: c.pct,
+        pctStr: pctStr,
+        win: c.win,
+        tipRows: buildEntityTipRows(item.id, [
+          [isDe ? 'Shared-Rail Zuordnung (' + c.win + ')' : 'Shared-Rail Attributed (' + c.win + ')', pctStr + ' (' + fmtInt(c.attr) + '/' + fmtInt(c.total) + ' TX)', '#1E40AF']
+        ])
+      };
+    });
+
+    // Live Layer 1 L1 Core & Validators metrics
+    const valCount = Number(liveEp.active_validators || curEp.active_validator_count || 60);
+    const nakVp = liveEp.nakamoto_vp != null ? liveEp.nakamoto_vp : 7;
+    const nakStake = liveEp.nakamoto_stake != null ? liveEp.nakamoto_stake : 6;
+    const stakedPct = Number(sup.staking_ratio_of_total_pct || 0);
+    const avgTps = Number(tx30.avg_daily_total_tps || 0);
+    const peakTps = Number(tx30.peak_daily_total_tps || 0);
+    const ptbSuccPct = Number(tx30.ptb_success_rate_pct || 0);
+    const liveEpochId = Number(liveEp.epoch || curEp.epoch_id || 0);
+
+    const railX = 16;
+    const railW = 186;
+    const gridX = 214;
+    const gridW = 850;
+    const clickProjectNote = isDe ? 'Klicken für vollständiges On-Chain-Dossier' : 'Click to inspect full on-chain project dossier';
+    const clickTabNote = isDe ? 'Klicken um direkt zum Tab zu wechseln' : 'Click to jump directly to this dashboard section';
+
+    let svg =
+      '<style>' +
+        '.eco-stack-node { cursor: pointer; outline: none; }' +
+        '.eco-stack-node .eco-node-bg { transition: fill 140ms ease, stroke 140ms ease; }' +
+        '.eco-stack-node:hover .eco-node-bg, .eco-stack-node:focus .eco-node-bg { fill: #F8FAFC; stroke: #1E40AF; stroke-width: 1.4; }' +
+        '.eco-stack-node:hover .eco-node-title, .eco-stack-node:focus .eco-node-title { fill: #1E40AF; }' +
+      '</style>';
+
+    // Subtle top architectural bar
+    svg += '<text x="' + railX + '" y="20" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" letter-spacing="0.06em" fill="#737373">' + escText(isDe ? 'IOTA MAINNET ARCHITEKTUR-STACK · 4 EBENEN' : 'IOTA MAINNET ARCHITECTURE STACK · 4 LAYERS') + '</text>';
+    svg += '<text x="' + (w - 16) + '" y="20" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#1E40AF">' + escText(isDe ? 'KLICKBAR · LIVE-METRIKEN AUS SNAPSHOT' : 'INTERACTIVE · LIVE SNAPSHOT METRICS') + '</text>';
+    svg += '<line x1="' + railX + '" y1="28" x2="' + (w - 16) + '" y2="28" stroke="#000000" stroke-width="1"/>';
+
+    function renderLayerRail(yTop, boxH, numTag, title, sub, accentColor, navTarget) {
+      const tipTitle = title;
+      const tipRows = [[isDe ? 'Ebene' : 'Architecture Layer', numTag + ' · ' + title, accentColor]];
+      return (
+        '<g class="eco-stack-layer eco-stack-node tip-trigger" role="button" tabindex="0" data-nav-target="' + escAttr(navTarget) + '" aria-label="' + escAttr(title) + '" data-tip-title="' + escAttr(tipTitle) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '" data-tip-note="' + escAttr(clickTabNote) + '">' +
+          '<rect class="eco-node-bg" x="' + railX + '" y="' + yTop + '" width="' + railW + '" height="' + boxH + '" fill="#FAFAFA" stroke="#E2E2E2" stroke-width="1"/>' +
+          '<rect x="' + railX + '" y="' + yTop + '" width="2.5" height="' + boxH + '" fill="' + accentColor + '"/>' +
+          '<text x="' + (railX + 12) + '" y="' + (yTop + 20) + '" font-family="IBM Plex Mono, monospace" font-size="9" font-weight="600" letter-spacing="0.06em" fill="' + accentColor + '">' + escText(numTag) + '</text>' +
+          '<text class="eco-node-title" x="' + (railX + 12) + '" y="' + (yTop + 37) + '" font-family="IBM Plex Sans, sans-serif" font-size="12.5" font-weight="500" fill="#000000">' + escText(title) + '</text>' +
+          '<text x="' + (railX + 12) + '" y="' + (yTop + 53) + '" font-family="IBM Plex Mono, monospace" font-size="9" fill="#737373">' + escText(sub) + '</text>' +
+        '</g>'
+      );
+    }
+
+    function renderFlowConnector(yLine) {
+      let out = '<line x1="' + gridX + '" y1="' + yLine + '" x2="' + (gridX + gridW) + '" y2="' + yLine + '" stroke="#EFEFEF" stroke-width="1" stroke-dasharray="3 3"/>';
+      [0.18, 0.5, 0.82].forEach(function (frac) {
+        const cx = gridX + gridW * frac;
+        out += '<text x="' + cx.toFixed(1) + '" y="' + (yLine + 3.5) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="#A3A3A3">▲</text>';
+      });
+      return out;
+    }
+
+    function renderBoxNode(x, y, bw, bh, item) {
+      const routeAttr = item.routeHash ? (' data-route-hash="' + escAttr(item.routeHash) + '"') : '';
+      const note = item.routeHash
+        ? (isDe ? 'Klicken für dedizierte Deep-Dive-Analyse' : 'Click to open dedicated deep-dive page')
+        : clickProjectNote;
+      return (
+        '<g class="eco-stack-node tip-trigger" role="button" tabindex="0" data-project-id="' + escAttr(item.projectId) + '"' + routeAttr + ' aria-label="' + escAttr(item.title) + '" data-tip-title="' + escAttr(item.title) + '" data-tip-rows="' + escAttr(JSON.stringify(item.tipRows || [])) + '" data-tip-note="' + escAttr(note) + '">' +
+          '<rect class="eco-node-bg" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1) + '" fill="#FFFFFF" stroke="#E2E2E2" stroke-width="1"/>' +
+          '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="2" height="' + bh.toFixed(1) + '" fill="' + item.accent + '"/>' +
+          '<text class="eco-node-title" x="' + (x + 10).toFixed(1) + '" y="' + (y + 18).toFixed(1) + '" font-family="IBM Plex Sans, sans-serif" font-size="11.5" font-weight="500" fill="#000000">' + escText(item.title) + '</text>' +
+          '<text x="' + (x + 10).toFixed(1) + '" y="' + (y + 33.5).toFixed(1) + '" font-family="IBM Plex Mono, monospace" font-size="9.2" fill="#525252">' + escText(item.sub) + '</text>' +
+        '</g>'
+      );
+    }
+
+    // --- LAYER 4 (Top): DeFi, Bridges & Ecosystem ---
+    const l4Y = 38;
+    const l4H = 98;
+    svg += renderLayerRail(
+      l4Y, l4H,
+      isDe ? 'EBENE 04 · TOP' : 'LAYER 04 · TOP',
+      isDe ? 'DeFi, Bridges & Apps' : 'DeFi, Bridges & Apps',
+      isDe ? '9 Protokolle → DeFi-Tab' : '9 protocols → DeFi tab',
+      '#0F766E', 'defi'
+    );
+    const l4Gap = 10;
+    const l4R1W = (gridW - l4Gap * 4) / 5;
+    layer4Row1.forEach(function (item, idx) {
+      svg += renderBoxNode(gridX + idx * (l4R1W + l4Gap), l4Y, l4R1W, 44, item);
+    });
+    const l4R2W = (gridW - l4Gap * 3) / 4;
+    layer4Row2.forEach(function (item, idx) {
+      svg += renderBoxNode(gridX + idx * (l4R2W + l4Gap), l4Y + 54, l4R2W, 44, item);
+    });
+
+    svg += renderFlowConnector(146);
+
+    // --- LAYER 3: Real-World & Enterprise Deployments ---
+    const l3Y = 156;
+    const l3H = 98;
+    svg += renderLayerRail(
+      l3Y, l3H,
+      isDe ? 'EBENE 03 · REALWELT' : 'LAYER 03 · ENTERPRISE',
+      isDe ? 'Realwirtschaft' : 'Real-World & Enterprise',
+      isDe ? '9 Live-Projekte → Real World' : '9 live projects → Real World',
+      '#15803D', 'realworld'
+    );
+    const l3Gap = 10;
+    const l3R1W = (gridW - l3Gap * 4) / 5;
+    layer3Row1.forEach(function (item, idx) {
+      svg += renderBoxNode(gridX + idx * (l3R1W + l3Gap), l3Y, l3R1W, 44, item);
+    });
+    const l3R2W = (gridW - l3Gap * 3) / 4;
+    layer3Row2.forEach(function (item, idx) {
+      svg += renderBoxNode(gridX + idx * (l3R2W + l3Gap), l3Y + 54, l3R2W, 44, item);
+    });
+
+    svg += renderFlowConnector(264);
+
+    // --- LAYER 2: Shared IOTA Frameworks / Rails ---
+    const l2Y = 274;
+    const l2H = 66;
+    svg += renderLayerRail(
+      l2Y, l2H,
+      isDe ? 'EBENE 02 · RAILS' : 'LAYER 02 · RAILS',
+      isDe ? 'IOTA Frameworks' : 'Shared IOTA Rails',
+      isDe ? 'Shared-Rail Zuordnung' : 'Shared-rail attribution',
+      '#1E40AF', 'realworld'
+    );
+    const l2Gap = 10;
+    const l2ColW = (gridW - l2Gap * 3) / 4;
+    layer2Nodes.forEach(function (item, idx) {
+      const nx = gridX + idx * (l2ColW + l2Gap);
+      const barInnerW = l2ColW - 20;
+      const fillW = Math.max(2, (Math.min(100, item.pct) / 100) * barInnerW);
+      svg +=
+        '<g class="eco-stack-node tip-trigger" role="button" tabindex="0" data-project-id="' + escAttr(item.projectId) + '" aria-label="' + escAttr(item.title) + '" data-tip-title="' + escAttr(item.title) + '" data-tip-rows="' + escAttr(JSON.stringify(item.tipRows)) + '" data-tip-note="' + escAttr(clickProjectNote) + '">' +
+          '<rect class="eco-node-bg" x="' + nx.toFixed(1) + '" y="' + l2Y + '" width="' + l2ColW.toFixed(1) + '" height="' + l2H + '" fill="#FFFFFF" stroke="#E2E2E2" stroke-width="1"/>' +
+          '<rect x="' + nx.toFixed(1) + '" y="' + l2Y + '" width="2" height="' + l2H + '" fill="#1E40AF"/>' +
+          '<text class="eco-node-title" x="' + (nx + 10).toFixed(1) + '" y="' + (l2Y + 20) + '" font-family="IBM Plex Sans, sans-serif" font-size="11.5" font-weight="500" fill="#000000">' + escText(item.title) + '</text>' +
+          '<text x="' + (nx + 10).toFixed(1) + '" y="' + (l2Y + 37) + '" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600" fill="#1E40AF">' + escText(item.pctStr) + ' <tspan font-weight="400" font-size="8.5" fill="#737373">' + escText((isDe ? 'ZUGEORDNET · ' : 'ATTRIBUTED · ') + item.win) + '</tspan></text>' +
+          '<rect x="' + (nx + 10).toFixed(1) + '" y="' + (l2Y + 47) + '" width="' + barInnerW.toFixed(1) + '" height="4" fill="#EFEFEF"/>' +
+          '<rect x="' + (nx + 10).toFixed(1) + '" y="' + (l2Y + 47) + '" width="' + fillW.toFixed(1) + '" height="4" fill="#1E40AF"/>' +
+        '</g>';
+    });
+
+    svg += renderFlowConnector(350);
+
+    // --- LAYER 1 (Bottom): IOTA L1 Move Core & Validators ---
+    const l1Y = 360;
+    const l1H = 74;
+    svg += renderLayerRail(
+      l1Y, l1H,
+      isDe ? 'EBENE 01 · BASIS' : 'LAYER 01 · CORE',
+      isDe ? 'IOTA L1 Move Core' : 'IOTA L1 Move Core',
+      isDe ? ('Epoche ' + liveEpochId + ' → Monetary') : ('Epoch ' + liveEpochId + ' → Monetary'),
+      '#000000', 'monetary'
+    );
+
+    const l1Cells = [
+      { k: isDe ? 'AKTIVE VALIDATOREN' : 'ACTIVE VALIDATORS', v: fmtInt(valCount), s: isDe ? 'Epoche ' + liveEpochId + ' aktiv' : 'Epoch ' + liveEpochId + ' active', c: '#000000' },
+      { k: isDe ? 'NAKAMOTO (VP)' : 'NAKAMOTO (VP)', v: String(nakVp), s: (isDe ? 'Stake-Basis: ' : 'Stake basis: ') + nakStake, c: '#1E40AF' },
+      { k: isDe ? 'GESTAKTER ANTEIL' : 'SUPPLY STAKED', v: stakedPct.toFixed(1) + '%', s: fmtCompactAxis(sup.total_staked_iota || 0) + ' IOTA', c: '#15803D' },
+      { k: isDe ? 'Ø TPS (30T)' : 'AVG TPS (30D)', v: avgTps.toFixed(1), s: (isDe ? 'Peak: ' : 'Peak: ') + peakTps.toFixed(1) + ' TPS', c: '#000000' },
+      { k: isDe ? 'PTB ERFOLGSRATE' : 'PTB SUCCESS RATE', v: ptbSuccPct.toFixed(2) + '%', s: isDe ? '30T vollst. UTC-Tage' : '30D complete UTC days', c: '#0F766E' }
+    ];
+    const l1TipRows = [
+      [isDe ? 'Aktive Validatoren' : 'Active Validators', fmtInt(valCount) + ' (Epoch ' + liveEpochId + ')', '#000000'],
+      ['Nakamoto (Voting Power / Stake)', nakVp + ' VP / ' + nakStake + ' Stake', '#1E40AF'],
+      [isDe ? 'Gestakter Bestand' : 'Total Staked', fmtIotaExact(sup.total_staked_iota || 0, 0) + ' (' + stakedPct.toFixed(2) + '%)', '#15803D'],
+      [isDe ? 'Durchschn. / Peak TPS (30T)' : 'Avg / Peak TPS (30D)', avgTps.toFixed(2) + ' / ' + peakTps.toFixed(2) + ' TPS', '#4A4A4A'],
+      [isDe ? 'PTB Erfolgsrate (30T)' : 'PTB Success Rate (30D)', ptbSuccPct.toFixed(2) + '%', '#0F766E']
+    ];
+
+    const cellW = gridW / l1Cells.length;
+    let l1Inner =
+      '<g class="eco-stack-node tip-trigger" role="button" tabindex="0" data-nav-target="monetary" aria-label="' + escAttr(isDe ? 'IOTA L1 Move Core und Validatoren' : 'IOTA L1 Move Core and Validators') + '" data-tip-title="' + escAttr('IOTA L1 Move Core · Epoch ' + liveEpochId) + '" data-tip-rows="' + escAttr(JSON.stringify(l1TipRows)) + '" data-tip-note="' + escAttr(isDe ? 'Klicken für Monetary & Staking Deep-Dive' : 'Click to open Monetary & Staking tab') + '">' +
+        '<rect class="eco-node-bg" x="' + gridX + '" y="' + l1Y + '" width="' + gridW + '" height="' + l1H + '" fill="#FAFAFA" stroke="#000000" stroke-width="1"/>';
+    l1Cells.forEach(function (cell, idx) {
+      const cx = gridX + idx * cellW;
+      if (idx > 0) {
+        l1Inner += '<line x1="' + cx.toFixed(1) + '" y1="' + (l1Y + 10) + '" x2="' + cx.toFixed(1) + '" y2="' + (l1Y + l1H - 10) + '" stroke="#E2E2E2" stroke-width="1"/>';
+      }
+      l1Inner += '<text x="' + (cx + 14).toFixed(1) + '" y="' + (l1Y + 21) + '" font-family="IBM Plex Mono, monospace" font-size="8.5" letter-spacing="0.04em" fill="#737373">' + escText(cell.k) + '</text>';
+      l1Inner += '<text class="eco-node-title" x="' + (cx + 14).toFixed(1) + '" y="' + (l1Y + 45) + '" font-family="IBM Plex Mono, monospace" font-size="18" font-weight="600" fill="' + cell.c + '">' + escText(cell.v) + '</text>';
+      l1Inner += '<text x="' + (cx + 14).toFixed(1) + '" y="' + (l1Y + 61) + '" font-family="IBM Plex Mono, monospace" font-size="9" fill="#525252">' + escText(cell.s) + '</text>';
+    });
+    l1Inner += '</g>';
+    svg += l1Inner;
+
+    // Footer instruction cue
+    svg += '<text x="' + railX + '" y="458" font-family="Courier Prime, monospace" font-size="10" fill="#737373">' + escText(isDe ? 'Klicken Sie auf ein Modul für das vollständige On-Chain-Dossier · Alle Beträge strikt in IOTA.' : 'Click any module to open its verified on-chain dossier or section · All native amounts strictly in IOTA.') + '</text>';
+
+    const svgHtml =
+      '<svg class="chart-svg eco-stack-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="' + escAttr(isDe ? 'Interaktiver 4-Ebenen IOTA Ökosystem-Stack' : 'Interactive 4-Layer IOTA Ecosystem Stack') + '">' +
+        svg +
+      '</svg>';
+
+    if (container) container.innerHTML = svgHtml;
+    return svgHtml;
+  }
+
+  /* ------------------------------------------------------------------------
+     8B. Network Adoption Momentum Chart (Tab 1 Overview Network Pulse)
+         Modes:
+           'wallets' -> 30D complete-UTC-day DAU (dau_non_hft vs dau_excl_turingcerts)
+           'deploys' -> 20-month stacked Move package publishes (non_salus vs salus_batch)
+           'gasless' -> 30D complete-UTC-day Gas-Sponsored PTB % (non-truncated 0..100%)
+         Supports BOTH (containerEl, snapshot, opts) and (snapshot, opts).
+     ------------------------------------------------------------------------ */
+  function renderAdoptionMomentumChart(arg1, arg2, arg3) {
+    let container = null;
+    let source = null;
+    let opts = {};
+    if (isDomContainer(arg1)) {
+      container = arg1;
+      source = arg2;
+      opts = arg3 || {};
+    } else if (arg1 === null && arg2 && typeof arg2 === 'object') {
+      source = arg2;
+      opts = arg3 || {};
+    } else {
+      source = arg1;
+      opts = arg2 || {};
+    }
+
+    const lang = (opts && opts.lang) || 'en';
+    const isDe = lang === 'de';
+    const mode = (opts && opts.mode) || 'wallets';
+    const w = 1080;
+    const h = 272;
+    const padL = 62;
+    const padR = 26;
+    const padT = 30;
+    const padB = 34;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+    const baseY = padT + plotH;
+
+    const snap = source || {};
+    const na = snap.network_adoption || snap;
+    const gs30 = (snap.gas_sponsorship && snap.gas_sponsorship.summary_30d) || {};
+    const partialDay = (na && na.partial_today_excluded_utc) ||
+      (snap.sentio_historical && snap.sentio_historical.partial_today_utc && snap.sentio_historical.partial_today_utc.date_utc) || '';
+
+    function wrapAndReturn(inner, aria) {
+      const svgHtml = '<svg class="chart-svg adoption-momentum-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="' + escAttr(aria) + '">' + inner + '</svg>';
+      if (container) container.innerHTML = svgHtml;
+      return svgHtml;
+    }
+
+    /* ----- MODE 1: WALLETS (30D Non-HFT DAU vs Excl. TuringCerts DAU) ----- */
+    if (mode === 'wallets') {
+      const rawRows = ((na.active_senders && na.active_senders.daily_30d) || []).filter(function (r) {
+        return r && r.d && (!partialDay || r.d !== partialDay);
+      });
+      if (!rawRows.length) return wrapAndReturn('', 'Active Wallets Chart');
+
+      const n = rawRows.length;
+      const maxVal = Math.max.apply(null, rawRows.map(function (r) {
+        return Math.max(Number(r.dau_non_hft || 0), Number(r.dau_excl_turingcerts || 0));
+      }));
+      const yMax = niceCeilingDiv4(Math.max(maxVal * 1.12, 100));
+
+      function xPos(i) { return n === 1 ? padL + plotW / 2 : padL + (i / (n - 1)) * plotW; }
+      function yPos(v) { return padT + (1 - Math.max(0, Number(v || 0)) / yMax) * plotH; }
+
+      let gridSvg = '';
+      for (let t = 0; t <= 4; t++) {
+        const v = (yMax / 4) * t;
+        const y = yPos(v);
+        gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
+        gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + fmtCompactAxis(v) + '</text>';
+      }
+      gridSvg += '<text x="' + padL + '" y="16" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#1E40AF">' + escText(isDe ? '■ NON-HFT DAU (INKL. TURINGCERTS)' : '■ NON-HFT DAU (INCL. TURINGCERTS)') + '</text>';
+      gridSvg += '<text x="' + (w - padR) + '" y="16" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#15803D">' + escText(isDe ? '■ EXKL. TURINGCERTS DAU (ORGANISCH)' : '■ EXCL. TURINGCERTS DAU (ORGANIC)') + '</text>';
+
+      const nonHftPts = rawRows.map(function (r, i) { return [xPos(i), yPos(r.dau_non_hft)]; });
+      const exTcPts = rawRows.map(function (r, i) { return [xPos(i), yPos(r.dau_excl_turingcerts)]; });
+      const nonHftPoly = nonHftPts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+      const exTcPoly = exTcPts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+      const nonHftArea = nonHftPts[0][0].toFixed(1) + ',' + baseY.toFixed(1) + ' ' + nonHftPoly + ' ' + nonHftPts[n - 1][0].toFixed(1) + ',' + baseY.toFixed(1);
+      const exTcArea = exTcPts[0][0].toFixed(1) + ',' + baseY.toFixed(1) + ' ' + exTcPoly + ' ' + exTcPts[n - 1][0].toFixed(1) + ',' + baseY.toFixed(1);
+
+      let seriesSvg =
+        '<polygon points="' + nonHftArea + '" fill="#1E40AF" fill-opacity="0.075"/>' +
+        '<polygon points="' + exTcArea + '" fill="#15803D" fill-opacity="0.11"/>' +
+        '<polyline points="' + nonHftPoly + '" fill="none" stroke="#1E40AF" stroke-width="2"/>' +
+        '<polyline points="' + exTcPoly + '" fill="none" stroke="#15803D" stroke-width="1.9"/>' +
+        '<rect x="' + (nonHftPts[n - 1][0] - 2.8).toFixed(1) + '" y="' + (nonHftPts[n - 1][1] - 2.8).toFixed(1) + '" width="5.6" height="5.6" fill="#1E40AF"/>' +
+        '<rect x="' + (exTcPts[n - 1][0] - 2.6).toFixed(1) + '" y="' + (exTcPts[n - 1][1] - 2.6).toFixed(1) + '" width="5.2" height="5.2" fill="#15803D"/>';
+
+      const xIdx = pickLabelIndices(n, 7);
+      let xSvg = '';
+      xIdx.forEach(function (i) {
+        const x = xPos(i);
+        xSvg += '<line x1="' + x.toFixed(1) + '" y1="' + baseY + '" x2="' + x.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="#000000" stroke-width="1"/>';
+        xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + fmtDateAxis(rawRows[i].d, false) + '</text>';
+      });
+
+      const bandW = n > 1 ? plotW / (n - 1) : plotW;
+      let hitsSvg = '';
+      rawRows.forEach(function (r, i) {
+        const x = xPos(i);
+        const rx = Math.max(padL, x - bandW / 2);
+        const rw = Math.min(w - padR, x + bandW / 2) - rx;
+        const tipRows = [
+          [isDe ? 'Non-HFT DAU (Gesamt)' : 'Non-HFT DAU (Incl. TC)', fmtInt(r.dau_non_hft), '#1E40AF'],
+          [isDe ? 'Exkl. TuringCerts DAU' : 'Excl. TuringCerts DAU', fmtInt(r.dau_excl_turingcerts), '#15803D'],
+          ['---', '', ''],
+          [isDe ? 'Neue Wallets (Gesamt)' : 'New Senders (All)', '+' + fmtInt(r.new_all), '#000000'],
+          [isDe ? 'Neue Exkl. TuringCerts' : 'New Excl. TuringCerts', '+' + fmtInt(r.new_excl_turingcerts), '#15803D'],
+          [isDe ? 'Neue TuringCerts-Empfänger' : 'New TuringCerts Recipients', '+' + fmtInt(r.new_turingcerts_only), '#B45309']
+        ];
+        hitsSvg +=
+          '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(formatDateWithWeekday(r.d, lang)) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
+            '<rect x="' + rx.toFixed(2) + '" y="' + padT + '" width="' + Math.max(2, rw).toFixed(2) + '" height="' + plotH + '" fill="transparent"/>' +
+            '<line class="chart-cursor-line" x1="' + padL + '" y1="' + nonHftPts[i][1].toFixed(1) + '" x2="' + x.toFixed(1) + '" y2="' + nonHftPts[i][1].toFixed(1) + '" stroke="#D4D4D4" stroke-width="1" stroke-dasharray="2 2"/>' +
+            '<line class="chart-cursor-line" x1="' + x.toFixed(1) + '" y1="' + padT + '" x2="' + x.toFixed(1) + '" y2="' + baseY + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
+            '<rect class="chart-cursor-line" x="' + (nonHftPts[i][0] - 3.2).toFixed(1) + '" y="' + (nonHftPts[i][1] - 3.2).toFixed(1) + '" width="6.4" height="6.4" fill="#1E40AF" stroke="#FFFFFF" stroke-width="1"/>' +
+            '<rect class="chart-cursor-line" x="' + (exTcPts[i][0] - 3.0).toFixed(1) + '" y="' + (exTcPts[i][1] - 3.0).toFixed(1) + '" width="6" height="6" fill="#15803D" stroke="#FFFFFF" stroke-width="1"/>' +
+          '</g>';
+      });
+
+      return wrapAndReturn(gridSvg + seriesSvg + xSvg + hitsSvg, isDe ? 'Tägliche aktive Wallets (30T)' : 'Daily Active Wallets (30D)');
+    }
+
+    /* ----- MODE 2: DEPLOYS (20-Month Stacked Move Package Deployments) ----- */
+    if (mode === 'deploys') {
+      const mRows = (na.move_deployments && na.move_deployments.monthly) || [];
+      if (!mRows.length) return wrapAndReturn('', 'Move Package Deployments');
+
+      const n = mRows.length;
+      let peakIdx = 0;
+      let peakVal = 0;
+      mRows.forEach(function (r, i) {
+        const tot = Number(r.packages_published || 0);
+        if (tot > peakVal) { peakVal = tot; peakIdx = i; }
+      });
+      const yMax = niceCeilingDiv4(Math.max(peakVal * 1.15, 20));
+
+      function xPos(i) { return n === 1 ? padL + plotW / 2 : padL + ((i + 0.5) / n) * plotW; }
+      function yPos(v) { return padT + (1 - Math.max(0, Number(v || 0)) / yMax) * plotH; }
+
+      let gridSvg = '';
+      for (let t = 0; t <= 4; t++) {
+        const v = (yMax / 4) * t;
+        const y = yPos(v);
+        gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
+        gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + fmtInt(v) + '</text>';
+      }
+      gridSvg += '<text x="' + padL + '" y="16" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#1E40AF">' + escText(isDe ? '■ MOVE-PAKETE (OHNE SALUS-BATCHES)' : '■ MOVE PACKAGES (NON-SALUS)') + '</text>';
+      gridSvg += '<text x="' + (w - padR) + '" y="16" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#B45309">' + escText(isDe ? '■ SALUS BATCH-PAKETE' : '■ SALUS BATCH PUBLISHES') + '</text>';
+
+      const slotW = plotW / n;
+      const barW = Math.max(12, Math.min(34, slotW * 0.62));
+      let barsSvg = '';
+      mRows.forEach(function (r, i) {
+        const cx = xPos(i);
+        const nonSalus = Number(r.non_salus_publishes || 0);
+        const salus = Number(r.salus_batch_publishes || 0);
+        const tot = nonSalus + salus;
+        const yNon = yPos(nonSalus);
+        const yTot = yPos(tot);
+        if (nonSalus > 0) {
+          barsSvg += '<rect x="' + (cx - barW / 2).toFixed(1) + '" y="' + yNon.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + Math.max(1.2, baseY - yNon).toFixed(1) + '" fill="#1E40AF" fill-opacity="0.78"/>';
+        }
+        if (salus > 0) {
+          barsSvg += '<rect x="' + (cx - barW / 2).toFixed(1) + '" y="' + yTot.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + Math.max(1.2, yNon - yTot).toFixed(1) + '" fill="#B45309" fill-opacity="0.88"/>';
+        }
+      });
+
+      const peakX = xPos(peakIdx);
+      const peakY = yPos(peakVal);
+      const peakAnchor = peakX > w - 180 ? 'end' : peakX < padL + 120 ? 'start' : 'middle';
+      barsSvg += '<text x="' + peakX.toFixed(1) + '" y="' + Math.max(padT + 10, peakY - 6).toFixed(1) + '" text-anchor="' + peakAnchor + '" font-family="IBM Plex Mono, monospace" font-size="9" font-weight="600" fill="#000000">PEAK ' + fmtInt(peakVal) + ' (' + escText(mRows[peakIdx].month_utc) + ')</text>';
+
+      const xIdx = pickLabelIndices(n, 7);
+      let xSvg = '';
+      xIdx.forEach(function (i) {
+        const x = xPos(i);
+        xSvg += '<line x1="' + x.toFixed(1) + '" y1="' + baseY + '" x2="' + x.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="#000000" stroke-width="1"/>';
+        xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + escText(fmtYmLabel(mRows[i].month_utc, lang)) + '</text>';
+      });
+
+      let hitsSvg = '';
+      mRows.forEach(function (r, i) {
+        const cx = xPos(i);
+        const rx = Math.max(padL, cx - slotW / 2);
+        const rw = Math.min(w - padR, cx + slotW / 2) - rx;
+        const totY = yPos(Number(r.packages_published || 0));
+        const tipRows = [
+          [isDe ? 'Veröffentlichte Pakete' : 'Packages Published', fmtInt(r.packages_published), '#000000'],
+          [isDe ? 'Standard-Move-Pakete' : 'Non-Salus Packages', fmtInt(r.non_salus_publishes), '#1E40AF'],
+          [isDe ? 'Salus Batch-Pakete' : 'Salus Batch Publishes', fmtInt(r.salus_batch_publishes), '#B45309'],
+          [isDe ? 'Einzigartige Deployer' : 'Unique Deployers', fmtInt(r.unique_deployers), '#15803D'],
+          [isDe ? 'Erfolgsrate' : 'Publish Success Rate', Number(r.success_rate_pct || 0).toFixed(1) + '%', '#0F766E']
+        ];
+        hitsSvg +=
+          '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(r.month_utc + ' · ' + (isDe ? 'MOVE-PAKET-DEPLOYS' : 'MOVE PACKAGE DEPLOYS')) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
+            '<rect x="' + rx.toFixed(2) + '" y="' + padT + '" width="' + Math.max(2, rw).toFixed(2) + '" height="' + plotH + '" fill="transparent"/>' +
+            '<line class="chart-cursor-line" x1="' + cx.toFixed(1) + '" y1="' + padT + '" x2="' + cx.toFixed(1) + '" y2="' + baseY + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
+            '<rect class="chart-cursor-line" x="' + (cx - 3.2).toFixed(1) + '" y="' + (totY - 3.2).toFixed(1) + '" width="6.4" height="6.4" fill="#000000" stroke="#FFFFFF" stroke-width="1"/>' +
+          '</g>';
+      });
+
+      return wrapAndReturn(gridSvg + barsSvg + xSvg + hitsSvg, isDe ? 'Monatliche Move-Paket-Deployments' : 'Monthly Move Package Deployments');
+    }
+
+    /* ----- MODE 3: GASLESS (30D Complete-UTC-Day Gas-Sponsored TX %) ----- */
+    const gRows = ((na.tx_economics && na.tx_economics.daily_30d) || []).filter(function (r) {
+      return r && r.d && (!partialDay || r.d !== partialDay);
+    });
+    if (!gRows.length) return wrapAndReturn('', 'Gas-Sponsored TX Percentage');
+
+    const n = gRows.length;
+    function xPosG(i) { return n === 1 ? padL + plotW / 2 : padL + (i / (n - 1)) * plotW; }
+    function yPosG(pct) { return padT + (1 - Math.max(0, Math.min(100, Number(pct || 0))) / 100) * plotH; }
+
+    let gridSvg = '';
+    [0, 25, 50, 75, 100].forEach(function (pct) {
+      const y = yPosG(pct);
+      gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (pct === 0 ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
+      gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + pct + '%</text>';
+    });
+    const avgGasless = (na.tx_economics && na.tx_economics.window_30d && na.tx_economics.window_30d.gasless_ptb_pct != null)
+      ? Number(na.tx_economics.window_30d.gasless_ptb_pct)
+      : Number(gs30.gasless_ptb_pct || 99.62);
+    const organicGasless = gs30.organic_gasless_pct != null ? Number(gs30.organic_gasless_pct) : null;
+    const rwGasless = gs30.real_world_gasless_pct != null ? Number(gs30.real_world_gasless_pct) : null;
+
+    gridSvg += '<text x="' + padL + '" y="16" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#1E40AF">' + escText((isDe ? 'MAINNET GASLOS-ANTEIL (30T Ø ' : 'MAINNET GAS-SPONSORED SHARE (30D AVG ') + avgGasless.toFixed(2) + '%)') + '</text>';
+    if (rwGasless != null) {
+      gridSvg += '<text x="' + (w - padR) + '" y="16" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#15803D">' + escText((isDe ? 'REALWELT GASLOS: ' : 'REAL-WORLD GASLESS: ') + rwGasless.toFixed(2) + '%') + '</text>';
+    }
+
+    const gPts = gRows.map(function (r, i) { return [xPosG(i), yPosG(r.gasless_ptb_pct)]; });
+    const gPoly = gPts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+    const gArea = gPts[0][0].toFixed(1) + ',' + baseY.toFixed(1) + ' ' + gPoly + ' ' + gPts[n - 1][0].toFixed(1) + ',' + baseY.toFixed(1);
+
+    let seriesSvg =
+      '<polygon points="' + gArea + '" fill="#1E40AF" fill-opacity="0.09"/>' +
+      '<polyline points="' + gPoly + '" fill="none" stroke="#1E40AF" stroke-width="2.1"/>' +
+      '<rect x="' + (gPts[n - 1][0] - 2.8).toFixed(1) + '" y="' + (gPts[n - 1][1] - 2.8).toFixed(1) + '" width="5.6" height="5.6" fill="#1E40AF"/>';
+
+    if (organicGasless != null && organicGasless > 0) {
+      const yOrg = yPosG(organicGasless);
+      seriesSvg += '<line x1="' + padL + '" y1="' + yOrg.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + yOrg.toFixed(1) + '" stroke="#15803D" stroke-width="1.3" stroke-dasharray="5 3"/>';
+      seriesSvg += '<text x="' + (w - padR - 4) + '" y="' + (yOrg - 5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="500" fill="#15803D">' + escText((isDe ? 'NON-HFT ORGANISCH GASLOS (30T): ' : 'NON-HFT ORGANIC GASLESS (30D): ') + organicGasless.toFixed(2) + '%') + '</text>';
+    }
+
+    const xIdx = pickLabelIndices(n, 7);
+    let xSvg = '';
+    xIdx.forEach(function (i) {
+      const x = xPosG(i);
+      xSvg += '<line x1="' + x.toFixed(1) + '" y1="' + baseY + '" x2="' + x.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="#000000" stroke-width="1"/>';
+      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + fmtDateAxis(gRows[i].d, false) + '</text>';
+    });
+
+    const bandW = n > 1 ? plotW / (n - 1) : plotW;
+    let hitsSvg = '';
+    gRows.forEach(function (r, i) {
+      const x = xPosG(i);
+      const rx = Math.max(padL, x - bandW / 2);
+      const rw = Math.min(w - padR, x + bandW / 2) - rx;
+      const tipRows = [
+        [isDe ? 'Gaslos gesponserte PTBs' : 'Gas-Sponsored PTB Share', Number(r.gasless_ptb_pct || 0).toFixed(2) + '%', '#1E40AF'],
+        [isDe ? 'Gaslose TX (Tag)' : 'Sponsored TX (Day)', fmtInt(r.gasless_ptb_tx) + ' / ' + fmtInt(r.ptb_tx) + ' TX', '#000000'],
+        [isDe ? 'PTB Erfolgsrate' : 'PTB Success Rate', Number(r.ptb_success_rate_pct || 0).toFixed(2) + '%', '#15803D'],
+        [isDe ? 'Median Rechengebühr' : 'Median Comp Gas', Number(r.median_comp_gas_iota || 0).toFixed(4) + ' IOTA', '#4A4A4A']
+      ];
+      hitsSvg +=
+        '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(formatDateWithWeekday(r.d, lang)) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
+          '<rect x="' + rx.toFixed(2) + '" y="' + padT + '" width="' + Math.max(2, rw).toFixed(2) + '" height="' + plotH + '" fill="transparent"/>' +
+          '<line class="chart-cursor-line" x1="' + padL + '" y1="' + gPts[i][1].toFixed(1) + '" x2="' + x.toFixed(1) + '" y2="' + gPts[i][1].toFixed(1) + '" stroke="#D4D4D4" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '<line class="chart-cursor-line" x1="' + x.toFixed(1) + '" y1="' + padT + '" x2="' + x.toFixed(1) + '" y2="' + baseY + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '<rect class="chart-cursor-line" x="' + (gPts[i][0] - 3.2).toFixed(1) + '" y="' + (gPts[i][1] - 3.2).toFixed(1) + '" width="6.4" height="6.4" fill="#1E40AF" stroke="#FFFFFF" stroke-width="1"/>' +
+        '</g>';
+    });
+
+    return wrapAndReturn(gridSvg + seriesSvg + xSvg + hitsSvg, isDe ? 'Täglicher Gaslos-Anteil (30T)' : 'Daily Gas-Sponsored TX Share (30D)');
+  }
+
+  /* ------------------------------------------------------------------------
+     8C. USDT0 LayerZero OFT Bridge Netflow Stem + Cumulative Chart (Tab 6 DeFi)
+         Emerald #15803D upward stems (Mint/In) / Crimson #DC2626 downward stems
+         (Burn/Out) + Cobalt #1E40AF cumulative netflow overlay line.
+         Supports BOTH (containerEl, usdt0Bridge, opts) and (usdt0Bridge, opts).
+     ------------------------------------------------------------------------ */
+  function renderBridgeNetflowChart(arg1, arg2, arg3) {
+    let container = null;
+    let source = null;
+    let opts = {};
+    if (isDomContainer(arg1)) {
+      container = arg1;
+      source = arg2;
+      opts = arg3 || {};
+    } else if (arg1 === null && arg2 != null) {
+      source = arg2;
+      opts = arg3 || {};
+    } else {
+      source = arg1;
+      opts = arg2 || {};
+    }
+
+    const lang = (opts && opts.lang) || 'en';
+    const isDe = lang === 'de';
+    const winDays = (opts && opts.windowDays != null && opts.windowDays !== 'all') ? Number(opts.windowDays) : null;
+    const w = 1080;
+    const h = 268;
+    const padL = 68;
+    const padR = 68;
+    const padT = 28;
+    const padB = 34;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+
+    const bridge = (source && source.defi_deep_dive && source.defi_deep_dive.usdt0_bridge)
+      ? source.defi_deep_dive.usdt0_bridge
+      : source;
+    const partialDay = (source && source.sentio_historical && source.sentio_historical.partial_today_utc && source.sentio_historical.partial_today_utc.date_utc) || '';
+    let rows = Array.isArray(bridge)
+      ? bridge
+      : ((bridge && Array.isArray(bridge.daily_series)) ? bridge.daily_series : []);
+    rows = rows.filter(function (r) { return r && r.d && (!partialDay || r.d !== partialDay); });
+    if (winDays && Number.isFinite(winDays) && winDays > 0 && rows.length > winDays) {
+      rows = rows.slice(-winDays);
+    }
+
+    if (!rows.length) {
+      const emptySvg = '<svg class="chart-svg bridge-netflow-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="USDT0 Bridge Netflow Chart"></svg>';
+      if (container) container.innerHTML = emptySvg;
+      return emptySvg;
+    }
+
+    const n = rows.length;
+    const maxIn = Math.max.apply(null, rows.map(function (r) { return Math.max(0, Number(r.in_usd || 0)); }));
+    const maxOut = Math.max.apply(null, rows.map(function (r) { return Math.max(0, Number(r.out_usd || 0)); }));
+    const maxCum = Math.max.apply(null, rows.map(function (r) { return Math.max(0, Number(r.cumulative_net_usd || 0)); }));
+
+    const posBound = niceCeilingDiv4(Math.max(maxIn * 1.12, 10000));
+    const negBound = Math.max(posBound * 0.22, niceCeiling(Math.max(maxOut * 1.25, 2500)));
+    const totalSpan = posBound + negBound;
+    const zeroY = padT + (posBound / totalSpan) * plotH;
+    const yMaxCum = niceCeilingDiv4(Math.max(maxCum * 1.10, 10000));
+
+    function xPos(i) {
+      return n === 1 ? padL + plotW / 2 : padL + 8 + (i / (n - 1)) * (plotW - 16);
+    }
+    function yFlow(val) {
+      return zeroY - (val / totalSpan) * plotH;
+    }
+    function yCum(val) {
+      const upperH = Math.max(20, zeroY - padT);
+      return zeroY - (Math.max(0, Number(val || 0)) / yMaxCum) * upperH;
+    }
+
+    let gridSvg = '';
+    [1, 0.5, 0].forEach(function (f) {
+      const vd = posBound * f;
+      const vc = yMaxCum * f;
+      const y = yFlow(vd);
+      const isZ = f === 0;
+      gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (isZ ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
+      gridSvg += '<text x="' + (padL - 9) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="' + (isZ ? '#000000' : '#15803D') + '">' + (isZ ? '$0' : '+' + fmtUsdAxis(vd)) + '</text>';
+      gridSvg += '<text x="' + (w - padR + 9) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="10" fill="' + (isZ ? '#000000' : '#1E40AF') + '">' + fmtUsdAxis(vc) + '</text>';
+    });
+    const yNeg = yFlow(-negBound);
+    gridSvg += '<line x1="' + padL + '" y1="' + yNeg.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + yNeg.toFixed(1) + '" stroke="#EFEFEF" stroke-width="1"/>';
+    gridSvg += '<text x="' + (padL - 9) + '" y="' + (yNeg + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="#DC2626">-' + fmtUsdAxis(negBound) + '</text>';
+
+    gridSvg += '<text x="' + padL + '" y="15" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#15803D">' + escText(isDe ? '↑ ZUFLUSS MINT (+) / ↓ ABFLUSS BURN (−)' : '↑ INBOUND MINT (+) / ↓ OUTBOUND BURN (−)') + '</text>';
+    gridSvg += '<text x="' + (w - padR) + '" y="15" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#1E40AF">' + escText(isDe ? 'KUMULIERTER NETTO-ZUFLUSS (USD)' : 'CUMULATIVE NET FLOW (USD)') + '</text>';
+
+    const stemW = n <= 35 ? 4.2 : 2.3;
+    let stemsSvg = '';
+    const cumPts = [];
+    rows.forEach(function (r, i) {
+      const x = xPos(i);
+      const inVal = Math.max(0, Number(r.in_usd || 0));
+      const outVal = Math.max(0, Number(r.out_usd || 0));
+      if (inVal > 0) {
+        const yIn = yFlow(inVal);
+        stemsSvg += '<line x1="' + x.toFixed(1) + '" y1="' + zeroY.toFixed(1) + '" x2="' + x.toFixed(1) + '" y2="' + yIn.toFixed(1) + '" stroke="#15803D" stroke-width="' + stemW + '" stroke-opacity="0.82"/>';
+        if (n <= 35) {
+          stemsSvg += '<rect x="' + (x - 2.3).toFixed(1) + '" y="' + (yIn - 2.3).toFixed(1) + '" width="4.6" height="4.6" fill="#15803D"/>';
+        }
+      }
+      if (outVal > 0) {
+        const yOut = yFlow(-outVal);
+        stemsSvg += '<line x1="' + x.toFixed(1) + '" y1="' + zeroY.toFixed(1) + '" x2="' + x.toFixed(1) + '" y2="' + yOut.toFixed(1) + '" stroke="#DC2626" stroke-width="' + stemW + '" stroke-opacity="0.85"/>';
+        if (n <= 35) {
+          stemsSvg += '<rect x="' + (x - 2.3).toFixed(1) + '" y="' + (yOut - 2.3).toFixed(1) + '" width="4.6" height="4.6" fill="#DC2626"/>';
+        }
+      }
+      cumPts.push([x, yCum(r.cumulative_net_usd)]);
+    });
+
+    const cumPoly = cumPts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+    const lastCum = cumPts[n - 1];
+    const overlaySvg =
+      '<polyline points="' + cumPoly + '" fill="none" stroke="#1E40AF" stroke-width="2"/>' +
+      '<rect x="' + (lastCum[0] - 3).toFixed(1) + '" y="' + (lastCum[1] - 3).toFixed(1) + '" width="6" height="6" fill="#1E40AF"/>';
+
+    const xIdx = pickLabelIndices(n, 7);
+    let xSvg = '';
+    xIdx.forEach(function (i) {
+      const x = xPos(i);
+      xSvg += '<line x1="' + x.toFixed(1) + '" y1="' + (padT + plotH) + '" x2="' + x.toFixed(1) + '" y2="' + (padT + plotH + 4) + '" stroke="#000000" stroke-width="1"/>';
+      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + fmtDateAxis(rows[i].d, false) + '</text>';
+    });
+
+    const bandW = n > 1 ? (plotW - 16) / (n - 1) : plotW;
+    let hitsSvg = '';
+    rows.forEach(function (r, i) {
+      const x = xPos(i);
+      const rx = Math.max(padL, x - bandW / 2);
+      const rw = Math.min(w - padR, x + bandW / 2) - rx;
+      const net = Number(r.net_usd || 0);
+      const tipRows = [
+        [isDe ? 'Zufluss (ETH → IOTA)' : 'Inbound Mint (ETH → IOTA)', '+' + fmtUsdExact(r.in_usd) + ' (' + fmtInt(r.in_tx) + ' TX)', '#15803D'],
+        [isDe ? 'Abfluss (IOTA → ETH)' : 'Outbound Burn (IOTA → ETH)', '-' + fmtUsdExact(r.out_usd) + ' (' + fmtInt(r.out_tx) + ' TX)', '#DC2626'],
+        [isDe ? 'Tages-Nettofluss' : 'Daily Net Flow', fmtSignedUsd(net), net >= 0 ? '#15803D' : '#DC2626'],
+        [isDe ? 'Kumulierter Nettobestand' : 'Cumulative Net Flow', fmtUsdExact(r.cumulative_net_usd), '#1E40AF']
+      ];
+      hitsSvg +=
+        '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(formatDateWithWeekday(r.d, lang)) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
+          '<rect x="' + rx.toFixed(2) + '" y="' + padT + '" width="' + Math.max(1.8, rw).toFixed(2) + '" height="' + plotH + '" fill="transparent"/>' +
+          '<line class="chart-cursor-line" x1="' + padL + '" y1="' + cumPts[i][1].toFixed(1) + '" x2="' + x.toFixed(1) + '" y2="' + cumPts[i][1].toFixed(1) + '" stroke="#D4D4D4" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '<line class="chart-cursor-line" x1="' + x.toFixed(1) + '" y1="' + padT + '" x2="' + x.toFixed(1) + '" y2="' + (padT + plotH) + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '<rect class="chart-cursor-line" x="' + (cumPts[i][0] - 3.2).toFixed(1) + '" y="' + (cumPts[i][1] - 3.2).toFixed(1) + '" width="6.4" height="6.4" fill="#1E40AF" stroke="#FFFFFF" stroke-width="1"/>' +
+        '</g>';
+    });
+
+    const svgHtml =
+      '<svg class="chart-svg bridge-netflow-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="' + escAttr(isDe ? 'USDT0 LayerZero Bridge Nettofluss' : 'USDT0 LayerZero Bridge Netflow Chart') + '">' +
+        gridSvg +
+        stemsSvg +
+        overlaySvg +
+        xSvg +
+        hitsSvg +
+      '</svg>';
+
+    if (container) container.innerHTML = svgHtml;
+    return svgHtml;
+  }
+
+  /* ------------------------------------------------------------------------
+     8D. Historical Validator Nakamoto Coefficient & Top-5 Share Trend (Tab 5)
+         Primary Left Axis:  Nakamoto (Stake) step-line in Cobalt #1E40AF
+         Secondary Right:    Top-5 Stake Share % dashed Slate #64748B
+         Distinct dotted step-out marker for live epoch (Kiln -> Luganodes shift)
+         Supports BOTH (containerEl, decentralHistory, opts) and (decentralHistory, opts).
+     ------------------------------------------------------------------------ */
+  function renderNakamotoTrendChart(arg1, arg2, arg3) {
+    let container = null;
+    let source = null;
+    let opts = {};
+    if (isDomContainer(arg1)) {
+      container = arg1;
+      source = arg2;
+      opts = arg3 || {};
+    } else if (arg1 === null && arg2 && typeof arg2 === 'object') {
+      source = arg2;
+      opts = arg3 || {};
+    } else {
+      source = arg1;
+      opts = arg2 || {};
+    }
+
+    const lang = (opts && opts.lang) || 'en';
+    const isDe = lang === 'de';
+    const w = 1080;
+    const h = 278;
+    const padL = 56;
+    const padR = 64;
+    const padT = 34;
+    const padB = 36;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+    const baseY = padT + plotH;
+
+    const hist = (source && source.validator_decentralization_history)
+      ? source.validator_decentralization_history
+      : (source || {});
+    const epochs = (hist.epochs || []).filter(function (e) { return e && !e.is_live_epoch; })
+      .slice()
+      .sort(function (a, b) { return Number(a.epoch) - Number(b.epoch); });
+    const live = hist.live_epoch_summary && hist.live_epoch_summary.epoch != null ? hist.live_epoch_summary : null;
+
+    if (!epochs.length) {
+      const emptySvg = '<svg class="chart-svg nakamoto-trend-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Validator Decentralization Trend"></svg>';
+      if (container) container.innerHTML = emptySvg;
+      return emptySvg;
+    }
+
+    const nHist = epochs.length;
+    const minEp = Number(epochs[0].epoch);
+    const maxHistEp = Number(epochs[nHist - 1].epoch);
+    const liveGap = live ? 42 : 0;
+    const histPlotW = plotW - liveGap;
+
+    const allPtsData = live ? epochs.concat([live]) : epochs.slice();
+    const maxNakRaw = Math.max.apply(null, allPtsData.map(function (e) { return Number(e.nakamoto_stake || 0); }));
+    const yMaxNak = Math.max(10, Math.ceil((maxNakRaw + 1) / 2) * 2);
+    const maxTop5Raw = Math.max.apply(null, allPtsData.map(function (e) { return Number(e.top5_stake_share_pct || 0); }));
+    const yMaxTop5 = Math.max(60, Math.ceil(maxTop5Raw / 15) * 15);
+
+    function xHist(ep) {
+      if (maxHistEp <= minEp) return padL + histPlotW / 2;
+      return padL + ((Number(ep) - minEp) / (maxHistEp - minEp)) * histPlotW;
+    }
+    function yNak(v) { return padT + (1 - Math.max(0, Number(v || 0)) / yMaxNak) * plotH; }
+    function yTop5(v) { return padT + (1 - Math.max(0, Number(v || 0)) / yMaxTop5) * plotH; }
+
+    const xLive = padL + plotW;
+
+    // Subtle live epoch backdrop strip on right edge
+    let bgSvg = '';
+    if (live) {
+      const sepX = padL + histPlotW + 10;
+      bgSvg += '<rect x="' + sepX.toFixed(1) + '" y="' + padT + '" width="' + (w - padR - sepX + 4).toFixed(1) + '" height="' + plotH + '" fill="#FFFBEB" fill-opacity="0.65"/>';
+      bgSvg += '<line x1="' + sepX.toFixed(1) + '" y1="' + padT + '" x2="' + sepX.toFixed(1) + '" y2="' + baseY + '" stroke="#E2E2E2" stroke-width="1" stroke-dasharray="3 3"/>';
+    }
+
+    // Gridlines + dual axes
+    let gridSvg = '';
+    const steps = 4;
+    for (let t = 0; t <= steps; t++) {
+      const vn = (yMaxNak / steps) * t;
+      const vp = (yMaxTop5 / steps) * t;
+      const y = yNak(vn);
+      const isZ = t === 0;
+      gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (isZ ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
+      gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="' + (isZ ? '#000000' : '#1E40AF') + '">' + (Number.isInteger(vn) ? vn : vn.toFixed(1)) + '</text>';
+      gridSvg += '<text x="' + (w - padR + 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="10" fill="' + (isZ ? '#000000' : '#64748B') + '">' + Math.round(vp) + '%</text>';
+    }
+
+    gridSvg += '<text x="' + padL + '" y="17" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#1E40AF">' + escText(isDe ? '━ NAKAMOTO-KOEFFIZIENT (STAKE-BASIS · LINKS)' : '━ NAKAMOTO COEFFICIENT (STAKE BASIS · LEFT)') + '</text>';
+    gridSvg += '<text x="' + (w - padR) + '" y="17" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#64748B">' + escText(isDe ? '┄ TOP-5 STAKE-ANTEIL % (RECHTS)' : '┄ TOP-5 STAKE SHARE % (RIGHT)') + '</text>';
+
+    // Historical step-line (Nakamoto) & dashed line (Top-5 Share %)
+    const histCoords = epochs.map(function (e) {
+      return {
+        x: xHist(e.epoch),
+        yn: yNak(e.nakamoto_stake),
+        yt: yTop5(e.top5_stake_share_pct),
+        e: e
+      };
+    });
+
+    let stepPath = 'M ' + histCoords[0].x.toFixed(1) + ' ' + histCoords[0].yn.toFixed(1);
+    for (let i = 1; i < histCoords.length; i++) {
+      stepPath += ' H ' + histCoords[i].x.toFixed(1) + ' V ' + histCoords[i].yn.toFixed(1);
+    }
+    const stepArea = stepPath + ' L ' + histCoords[nHist - 1].x.toFixed(1) + ' ' + baseY.toFixed(1) + ' L ' + histCoords[0].x.toFixed(1) + ' ' + baseY.toFixed(1) + ' Z';
+    const top5Poly = histCoords.map(function (c) { return c.x.toFixed(1) + ',' + c.yt.toFixed(1); }).join(' ');
+
+    let seriesSvg =
+      '<path d="' + stepArea + '" fill="#1E40AF" fill-opacity="0.075"/>' +
+      '<polyline points="' + top5Poly + '" fill="none" stroke="#64748B" stroke-width="1.5" stroke-dasharray="5 3"/>' +
+      '<path d="' + stepPath + '" fill="none" stroke="#1E40AF" stroke-width="2.1"/>';
+
+    // Distinct live Epoch 596 dotted step-out + Kiln -> Luganodes shift callout
+    let liveCoord = null;
+    if (live) {
+      const lastH = histCoords[nHist - 1];
+      const liveYn = yNak(live.nakamoto_stake);
+      const liveYt = yTop5(live.top5_stake_share_pct);
+      liveCoord = { x: xLive, yn: liveYn, yt: liveYt, e: live };
+
+      seriesSvg += '<line x1="' + xLive.toFixed(1) + '" y1="' + padT + '" x2="' + xLive.toFixed(1) + '" y2="' + baseY + '" stroke="#B45309" stroke-width="1" stroke-dasharray="2 2"/>';
+      seriesSvg += '<path d="M ' + lastH.x.toFixed(1) + ' ' + lastH.yn.toFixed(1) + ' H ' + xLive.toFixed(1) + ' V ' + liveYn.toFixed(1) + '" fill="none" stroke="#1E40AF" stroke-width="2" stroke-dasharray="3 3"/>';
+      seriesSvg += '<line x1="' + lastH.x.toFixed(1) + '" y1="' + lastH.yt.toFixed(1) + '" x2="' + xLive.toFixed(1) + '" y2="' + liveYt.toFixed(1) + '" stroke="#64748B" stroke-width="1.5" stroke-dasharray="2 3"/>';
+      seriesSvg += '<rect x="' + (xLive - 3.6).toFixed(1) + '" y="' + (liveYn - 3.6).toFixed(1) + '" width="7.2" height="7.2" fill="#FFFFFF" stroke="#1E40AF" stroke-width="1.8"/>';
+      seriesSvg += '<rect x="' + (xLive - 3.0).toFixed(1) + '" y="' + (liveYt - 3.0).toFixed(1) + '" width="6" height="6" fill="#FFFFFF" stroke="#64748B" stroke-width="1.5"/>';
+
+      const liveNote = isDe
+        ? ('LIVE E' + live.epoch + ': NAK ' + live.nakamoto_stake + ' (VP ' + (live.nakamoto_vp != null ? live.nakamoto_vp : '—') + ') · TOP-5 ' + Number(live.top5_stake_share_pct || 0).toFixed(1) + '%')
+        : ('LIVE E' + live.epoch + ': NAK ' + live.nakamoto_stake + ' (VP ' + (live.nakamoto_vp != null ? live.nakamoto_vp : '—') + ') · TOP-5 ' + Number(live.top5_stake_share_pct || 0).toFixed(1) + '%');
+      const topValNote = live.top_validator_name
+        ? (' (' + live.top_validator_name + ' ' + Number(live.top_validator_stake_share_pct || 0).toFixed(1) + '%)')
+        : '';
+      seriesSvg += '<rect x="' + (w - padR - 332) + '" y="' + (padT + 5) + '" width="326" height="19" fill="#FFFFFF" stroke="#B45309" stroke-width="1"/>';
+      seriesSvg += '<text x="' + (w - padR - 12) + '" y="' + (padT + 17.5) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9" font-weight="600" fill="#B45309">' + escText(liveNote + topValNote) + '</text>';
+    }
+
+    // X-Axis Labels across Epoch 1..595 + Live tag
+    let xSvg = '';
+    const targetEpochFracs = [0, 0.25, 0.5, 0.75, 1];
+    let lastTickX = -999;
+    targetEpochFracs.forEach(function (frac) {
+      const targetEp = minEp + frac * (maxHistEp - minEp);
+      let best = histCoords[0];
+      let bestDiff = Infinity;
+      histCoords.forEach(function (c) {
+        const d = Math.abs(Number(c.e.epoch) - targetEp);
+        if (d < bestDiff) { bestDiff = d; best = c; }
+      });
+      if (best.x - lastTickX < 72) return;
+      lastTickX = best.x;
+      const nearLive = Boolean(live && (xLive - best.x) < 88);
+      const tickAnchor = nearLive ? 'end' : 'middle';
+      const labelX = nearLive ? Math.min(best.x + 2, xLive - 24) : best.x;
+      xSvg += '<line x1="' + best.x.toFixed(1) + '" y1="' + baseY + '" x2="' + best.x.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="#000000" stroke-width="1"/>';
+      xSvg += '<text x="' + labelX.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="' + tickAnchor + '" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#737373">E' + best.e.epoch + ' (' + fmtDateAxis(best.e.date_utc, true) + ')</text>';
+    });
+    if (live) {
+      xSvg += '<line x1="' + xLive.toFixed(1) + '" y1="' + baseY + '" x2="' + xLive.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="#B45309" stroke-width="1.2"/>';
+      xSvg += '<text x="' + xLive.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#B45309">E' + live.epoch + '</text>';
+    }
+
+    // Midpoint-bounded hover hit columns across all epochs + live epoch
+    const allCoords = liveCoord ? histCoords.concat([liveCoord]) : histCoords;
+    let hitsSvg = '';
+    allCoords.forEach(function (c, i) {
+      const prevX = i > 0 ? allCoords[i - 1].x : padL;
+      const nextX = i < allCoords.length - 1 ? allCoords[i + 1].x : (w - padR);
+      const leftEdge = i === 0 ? padL : (prevX + c.x) / 2;
+      const rightEdge = i === allCoords.length - 1 ? (w - padR) : (c.x + nextX) / 2;
+      const rx = Math.max(padL, leftEdge);
+      const rw = Math.max(4, rightEdge - rx);
+      const e = c.e;
+      const isLive = Boolean(e.is_live_epoch);
+      const tipTitle = 'Epoch ' + e.epoch + (isLive ? ' (LIVE)' : '') + ' · ' + formatDateWithWeekday(e.date_utc, lang);
+      const tipRows = [
+        [isDe ? 'Nakamoto (Stake-Basis)' : 'Nakamoto (Stake Basis)', String(e.nakamoto_stake), '#1E40AF']
+      ];
+      if (e.nakamoto_vp != null) {
+        tipRows.push([isDe ? 'Nakamoto (Voting Power)' : 'Nakamoto (Voting Power)', String(e.nakamoto_vp), '#1E40AF']);
+      }
+      tipRows.push([isDe ? 'Top-5 Stake-Anteil' : 'Top-5 Stake Share', Number(e.top5_stake_share_pct || 0).toFixed(2) + '%', '#64748B']);
+      tipRows.push(['HHI Index', Number(e.hhi || 0).toFixed(1), '#4A4A4A']);
+      tipRows.push([isDe ? 'Aktive Validatoren' : 'Active Validators', fmtInt(e.active_validators), '#000000']);
+      tipRows.push([isDe ? 'Gesamt-Stake' : 'Total Staked', fmtIotaExact(e.total_stake_iota || 0, 0), '#15803D']);
+      if (e.top_validator_name) {
+        tipRows.push([isDe ? 'Größter Validator' : 'Top Validator', e.top_validator_name + ' (' + Number(e.top_validator_stake_share_pct || 0).toFixed(2) + '%)', '#B45309']);
+      }
+      const tipNote = isLive
+        ? (isDe ? 'Aktuelle Live-Epoche (inkl. Staking-Rotation auf Top-Validatoren).' : 'Live in-progress epoch (reflects latest validator stake rotation).')
+        : (isDe ? 'Abgeschlossene historische Epoche.' : 'Completed historical epoch.');
+
+      hitsSvg +=
+        '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(tipTitle) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '" data-tip-note="' + escAttr(tipNote) + '">' +
+          '<rect x="' + rx.toFixed(2) + '" y="' + padT + '" width="' + rw.toFixed(2) + '" height="' + plotH + '" fill="transparent"/>' +
+          '<line class="chart-cursor-line" x1="' + padL + '" y1="' + c.yn.toFixed(1) + '" x2="' + c.x.toFixed(1) + '" y2="' + c.yn.toFixed(1) + '" stroke="#D4D4D4" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '<line class="chart-cursor-line" x1="' + c.x.toFixed(1) + '" y1="' + padT + '" x2="' + c.x.toFixed(1) + '" y2="' + baseY + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '<rect class="chart-cursor-line" x="' + (c.x - 3.4).toFixed(1) + '" y="' + (c.yn - 3.4).toFixed(1) + '" width="6.8" height="6.8" fill="#1E40AF" stroke="#FFFFFF" stroke-width="1.2"/>' +
+          '<rect class="chart-cursor-line" x="' + (c.x - 2.8).toFixed(1) + '" y="' + (c.yt - 2.8).toFixed(1) + '" width="5.6" height="5.6" fill="#64748B" stroke="#FFFFFF" stroke-width="1"/>' +
+        '</g>';
+    });
+
+    const svgHtml =
+      '<svg class="chart-svg nakamoto-trend-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="' + escAttr(isDe ? 'Historischer Nakamoto-Koeffizient und Top-5 Stake-Anteil' : 'Historical Validator Nakamoto Coefficient and Top-5 Stake Share') + '">' +
+        bgSvg +
+        gridSvg +
+        seriesSvg +
+        xSvg +
+        hitsSvg +
+      '</svg>';
+
+    if (container) container.innerHTML = svgHtml;
+    return svgHtml;
+  }
+
+  /* ------------------------------------------------------------------------
+     9A. VUSD Peg & Depeg Forensics Chart (#defi/vusd-peg)
+         quote: 'usd' (dashed $1.00 PEG + AUG 28 INCIDENT + pre-depeg/trough/latest)
+              | 'iota' (IOTA per 1 VUSD + AUG 28 INCIDENT)
+         Supports BOTH (containerEl, vusdPegHistory, opts) and (vusdPegHistory, opts).
+     ------------------------------------------------------------------------ */
+  function renderVusdPegHistoryChart(arg1, arg2, arg3) {
+    let container = null;
+    let source = null;
+    let opts = {};
+    if (isDomContainer(arg1)) {
+      container = arg1;
+      source = arg2;
+      opts = arg3 || {};
+    } else if (arg1 === null && arg2 && typeof arg2 === 'object') {
+      source = arg2;
+      opts = arg3 || {};
+    } else {
+      source = arg1;
+      opts = arg2 || {};
+    }
+
+    const lang = (opts && opts.lang) || 'en';
+    const isDe = lang === 'de';
+    const quote = (opts && opts.quote === 'iota') ? 'iota' : 'usd';
+    const w = 1080;
+    const h = 286;
+    const padL = 66;
+    const padR = quote === 'usd' ? 68 : 28;
+    const padT = 34;
+    const padB = 36;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+    const baseY = padT + plotH;
+
+    const partialDay = (source && source.sentio_historical && source.sentio_historical.partial_today_utc && source.sentio_historical.partial_today_utc.date_utc) || '';
+    const hist = (source && source.defi_deep_dive && source.defi_deep_dive.vusd_peg_history)
+      ? source.defi_deep_dive.vusd_peg_history
+      : (source || {});
+    const rows = (hist.daily_series || []).filter(function (r) {
+      return r && r.d && (!partialDay || r.d !== partialDay);
+    });
+
+    if (!rows.length) {
+      const emptySvg = '<svg class="chart-svg vusd-peg-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="VUSD Peg History Chart"></svg>';
+      if (container) container.innerHTML = emptySvg;
+      return emptySvg;
+    }
+
+    const n = rows.length;
+    const incidentDate = hist.incident_date_utc || '2026-08-28';
+    const vals = rows.map(function (r) {
+      return quote === 'iota' ? Number(r.vusd_in_iota || 0) : Number(r.vusd_in_usd || 0);
+    });
+    const maxRaw = Math.max.apply(null, vals);
+    const yMax = quote === 'usd'
+      ? Math.max(1.25, Math.ceil((maxRaw * 1.05) * 4) / 4)
+      : niceCeilingDiv4(Math.max(maxRaw * 1.12, 10));
+
+    function xPos(i) { return n === 1 ? padL + plotW / 2 : padL + (i / (n - 1)) * plotW; }
+    function yPos(v) { return padT + (1 - Math.max(0, Math.min(yMax, Number(v || 0))) / yMax) * plotH; }
+
+    let gridSvg = '';
+    if (quote === 'usd') {
+      const yTicks = [0, 0.25, 0.5, 0.75, 1.0];
+      if (yMax > 1.05) yTicks.push(yMax);
+      yTicks.forEach(function (v) {
+        const y = yPos(v);
+        const isZero = v === 0;
+        const isPeg = Math.abs(v - 1.0) < 1e-6;
+        gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (isZero ? '#000000' : isPeg ? '#15803D' : '#EFEFEF') + '" stroke-width="' + (isPeg ? '1.3' : '1') + '"' + (isPeg ? ' stroke-dasharray="5 3"' : '') + '/>';
+        gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="' + (isPeg ? '600' : '400') + '" fill="' + (isPeg ? '#15803D' : isZero ? '#000000' : '#737373') + '">$' + v.toFixed(2) + '</text>';
+      });
+      gridSvg += '<text x="' + (padL + 6) + '" y="' + (yPos(1.0) - 5).toFixed(1) + '" font-family="IBM Plex Mono, monospace" font-size="9" font-weight="600" fill="#15803D">$1.00 PEG</text>';
+      gridSvg += '<text x="' + padL + '" y="17" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#1E40AF">' + escText(isDe ? 'VUSD / USD (IOTA/VUSD POOL × BINANCE IOTAUSDT CLOSE)' : 'VUSD / USD (IOTA/VUSD POOL × BINANCE IOTAUSDT CLOSE)') + '</text>';
+    } else {
+      for (let t = 0; t <= 4; t++) {
+        const v = (yMax / 4) * t;
+        const y = yPos(v);
+        gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
+        gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="' + (t === 0 ? '#000000' : '#737373') + '">' + v.toFixed(v >= 10 ? 0 : 1) + '</text>';
+      }
+      gridSvg += '<text x="' + padL + '" y="17" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#1E40AF">' + escText(isDe ? 'VUSD IN IOTA (IOTA PRO 1 VUSD · POOL-KURS)' : 'VUSD IN IOTA (IOTA PER 1 VUSD · POOL RATE)') + '</text>';
+    }
+
+    let incIdx = -1;
+    let troughIdx = -1;
+    let troughRawVal = Infinity;
+    const pts = [];
+    rows.forEach(function (r, i) {
+      const x = xPos(i);
+      const v = vals[i];
+      pts.push([x, yPos(v)]);
+      if (incIdx === -1 && r.d >= incidentDate) incIdx = i;
+      if (quote === 'usd' && r.d >= incidentDate && v < troughRawVal) {
+        troughRawVal = v;
+        troughIdx = i;
+      }
+    });
+
+    let seriesSvg = '';
+    if (quote === 'usd' && incIdx > 0) {
+      const prePts = pts.slice(0, incIdx);
+      const postPts = pts.slice(Math.max(0, incIdx - 1));
+      const prePoly = prePts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+      const postPoly = postPts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+      const postArea = postPts[0][0].toFixed(1) + ',' + baseY.toFixed(1) + ' ' + postPoly + ' ' + postPts[postPts.length - 1][0].toFixed(1) + ',' + baseY.toFixed(1);
+      seriesSvg += '<polygon points="' + postArea + '" fill="#B45309" fill-opacity="0.08"/>';
+      seriesSvg += '<polyline points="' + prePoly + '" fill="none" stroke="#1E40AF" stroke-width="1.65"/>';
+      seriesSvg += '<polyline points="' + postPoly + '" fill="none" stroke="#B45309" stroke-width="1.9"/>';
+    } else {
+      const poly = pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+      const area = pts[0][0].toFixed(1) + ',' + baseY.toFixed(1) + ' ' + poly + ' ' + pts[n - 1][0].toFixed(1) + ',' + baseY.toFixed(1);
+      seriesSvg += '<polygon points="' + area + '" fill="#1E40AF" fill-opacity="0.075"/>';
+      seriesSvg += '<polyline points="' + poly + '" fill="none" stroke="#1E40AF" stroke-width="1.85"/>';
+    }
+
+    // Prominent AUG 28 INCIDENT vertical dashed Crimson hairline
+    if (incIdx >= 0) {
+      const ix = pts[incIdx][0];
+      seriesSvg += '<line x1="' + ix.toFixed(1) + '" y1="' + padT + '" x2="' + ix.toFixed(1) + '" y2="' + baseY + '" stroke="#DC2626" stroke-width="1.3" stroke-dasharray="4 3"/>';
+      const incLbl = isDe ? '28. AUG VORFALL' : 'AUG 28 INCIDENT';
+      const incAnchor = ix > w - 180 ? 'end' : 'start';
+      const incLx = incAnchor === 'end' ? ix - 6 : ix + 6;
+      seriesSvg += '<text x="' + incLx.toFixed(1) + '" y="' + (padT + 12) + '" text-anchor="' + incAnchor + '" font-family="IBM Plex Mono, monospace" font-size="9" font-weight="600" fill="#DC2626">' + escText(incLbl) + '</text>';
+    }
+
+    // Callouts (pre-depeg avg, trough, latest)
+    const lastPt = pts[n - 1];
+    const lastColor = quote === 'usd' ? '#B45309' : '#1E40AF';
+    seriesSvg += '<rect x="' + (lastPt[0] - 3).toFixed(1) + '" y="' + (lastPt[1] - 3).toFixed(1) + '" width="6" height="6" fill="' + lastColor + '"/>';
+    if (quote === 'usd') {
+      const preAvg = hist.pre_depeg_avg_usd != null ? Number(hist.pre_depeg_avg_usd) : 0.9912;
+      const latestUsd = hist.latest_usd != null ? Number(hist.latest_usd) : vals[n - 1];
+      const troughDisp = hist.trough_usd != null ? Number(hist.trough_usd) : troughRawVal;
+      seriesSvg += '<text x="' + (w - padR) + '" y="17" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#525252">' + escText((isDe ? 'VOR DEPEG Ø $' : 'PRE-DEPEG AVG $') + preAvg.toFixed(2) + ' · ' + (isDe ? 'TIEF $' : 'TROUGH $') + troughDisp.toFixed(3) + ' · ' + (isDe ? 'AKTUELL $' : 'LATEST $') + latestUsd.toFixed(2)) + '</text>';
+      if (troughIdx >= 0) {
+        const tp = pts[troughIdx];
+        seriesSvg += '<rect x="' + (tp[0] - 2.6).toFixed(1) + '" y="' + (tp[1] - 2.6).toFixed(1) + '" width="5.2" height="5.2" fill="#DC2626"/>';
+        seriesSvg += '<text x="' + Math.min(w - padR - 4, tp[0] + 6).toFixed(1) + '" y="' + Math.min(baseY - 4, tp[1] + 3).toFixed(1) + '" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="#DC2626">' + escText((isDe ? 'TAGESTIEF $' : 'RAW LOW $') + troughRawVal.toFixed(3)) + '</text>';
+      }
+      const badgeX = lastPt[0] + 7;
+      const badgeY = Math.max(padT + 2, Math.min(baseY - 18, lastPt[1] - 9));
+      seriesSvg += '<rect x="' + badgeX.toFixed(1) + '" y="' + badgeY.toFixed(1) + '" width="48" height="18" fill="#FFFFFF" stroke="#B45309" stroke-width="1"/>';
+      seriesSvg += '<text x="' + (badgeX + 24).toFixed(1) + '" y="' + (badgeY + 12.5).toFixed(1) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#B45309">$' + latestUsd.toFixed(2) + '</text>';
+    } else {
+      const latestIota = hist.latest_iota != null ? Number(hist.latest_iota) : vals[n - 1];
+      seriesSvg += '<text x="' + (w - padR) + '" y="17" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#1E40AF">' + escText((isDe ? 'AKTUELL: ' : 'LATEST: ') + latestIota.toFixed(2) + ' IOTA / VUSD') + '</text>';
+    }
+
+    // X-Axis Labels (non-overlapping)
+    const xIdx = pickLabelIndices(n, 7);
+    let xSvg = '';
+    let lastTickX = -999;
+    xIdx.forEach(function (i) {
+      const x = xPos(i);
+      if (x - lastTickX < 74) return;
+      lastTickX = x;
+      xSvg += '<line x1="' + x.toFixed(1) + '" y1="' + baseY + '" x2="' + x.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="#000000" stroke-width="1"/>';
+      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + fmtDateAxis(rows[i].d, true) + '</text>';
+    });
+
+    const bandW = n > 1 ? plotW / (n - 1) : plotW;
+    let hitsSvg = '';
+    rows.forEach(function (r, i) {
+      const x = xPos(i);
+      const rx = Math.max(padL, x - bandW / 2);
+      const rw = Math.min(w - padR, x + bandW / 2) - rx;
+      const pt = pts[i];
+      const vUsd = Number(r.vusd_in_usd || 0);
+      const vIota = Number(r.vusd_in_iota || 0);
+      const tipRows = [
+        ['VUSD / USD', '$' + vUsd.toFixed(4), vUsd < 0.9 ? '#B45309' : '#15803D'],
+        ['VUSD / IOTA', vIota.toFixed(4) + ' IOTA', '#1E40AF'],
+        ['IOTA / USD (Close)', '$' + Number(r.iota_usd || 0).toFixed(4), '#737373'],
+        [isDe ? 'Pool-Swaps (Tag)' : 'Daily Pool Swaps', fmtInt(r.swaps || 0), '#000000'],
+        [isDe ? 'Tages-Volumen' : 'Daily Volume', fmtUsdExact(r.volume_usd || 0), '#0F766E']
+      ];
+      hitsSvg +=
+        '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(formatDateWithWeekday(r.d, lang)) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
+          '<rect x="' + rx.toFixed(2) + '" y="' + padT + '" width="' + Math.max(1.2, rw).toFixed(2) + '" height="' + plotH + '" fill="transparent"/>' +
+          '<line class="chart-cursor-line" x1="' + padL + '" y1="' + pt[1].toFixed(1) + '" x2="' + x.toFixed(1) + '" y2="' + pt[1].toFixed(1) + '" stroke="#D4D4D4" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '<line class="chart-cursor-line" x1="' + x.toFixed(1) + '" y1="' + padT + '" x2="' + x.toFixed(1) + '" y2="' + baseY + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '<rect class="chart-cursor-line" x="' + (pt[0] - 3.2).toFixed(1) + '" y="' + (pt[1] - 3.2).toFixed(1) + '" width="6.4" height="6.4" fill="' + lastColor + '" stroke="#FFFFFF" stroke-width="1"/>' +
+        '</g>';
+    });
+
+    const svgHtml =
+      '<svg class="chart-svg vusd-peg-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="' + escAttr(isDe ? 'VUSD Peg Verlauf' : 'VUSD Historical Peg Chart') + '">' +
+        gridSvg +
+        seriesSvg +
+        xSvg +
+        hitsSvg +
+      '</svg>';
+
+    if (container) container.innerHTML = svgHtml;
+    return svgHtml;
+  }
+
+  /* ------------------------------------------------------------------------
+     9B. All-Time DEX Volume & Cumulative Curve (#defi/pools-finance & #real-markets)
+         source: 'pools' (77w Cobalt) | 'real_markets' (85d Teal + v7 cutover)
+               | 'combined' (77w stacked Cobalt + Teal) + right-axis Emerald cum line.
+         Supports BOTH (containerEl, data, opts) and (data, opts).
+     ------------------------------------------------------------------------ */
+  function renderAllTimeDexVolumeChart(arg1, arg2, arg3) {
+    let container = null;
+    let data = null;
+    let opts = {};
+    if (isDomContainer(arg1)) {
+      container = arg1;
+      data = arg2;
+      opts = arg3 || {};
+    } else if (arg1 === null && arg2 && typeof arg2 === 'object') {
+      data = arg2;
+      opts = arg3 || {};
+    } else {
+      data = arg1;
+      opts = arg2 || {};
+    }
+
+    const lang = (opts && opts.lang) || 'en';
+    const isDe = lang === 'de';
+    const srcMode = (opts && opts.source) || 'pools';
+    const w = 1080;
+    const h = 282;
+    const padL = 68;
+    const padR = 72;
+    const padT = 32;
+    const padB = 36;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+    const baseY = padT + plotH;
+
+    const dObj = data || {};
+    const partialDay = (dObj.sentio_historical && dObj.sentio_historical.partial_today_utc && dObj.sentio_historical.partial_today_utc.date_utc) || '';
+    const poolsObj = (dObj.defi_deep_dive && dObj.defi_deep_dive.pools_finance) || dObj.pools_finance || (dObj.all_time_volume_series ? dObj : {});
+    const rmObj = (dObj.sentio_historical && dObj.sentio_historical.real_markets_forensics) || dObj.real_markets_forensics || (dObj.all_time_daily_series ? dObj : {});
+
+    let plotRows = [];
+    let isDaily = false;
+    if (srcMode === 'real_markets') {
+      isDaily = true;
+      let runCum = 0;
+      (rmObj.all_time_daily_series || []).filter(function (r) {
+        return r && r.d && (!partialDay || r.d !== partialDay);
+      }).forEach(function (r) {
+        const vol = Number(r.notional_usd || 0);
+        runCum += vol;
+        plotRows.push({
+          date: r.d,
+          vol: vol,
+          poolsVol: 0,
+          rmVol: vol,
+          cum: runCum,
+          fills: Number(r.fills || 0),
+          fee: Number(r.fee_usd || 0),
+          bps: Number(r.fee_bps || 0),
+          accts: Number(r.active_accounts || 0),
+          isV7: Boolean(r.is_v7_cutover)
+        });
+      });
+    } else if (srcMode === 'combined') {
+      const byWeek = {};
+      (poolsObj.all_time_volume_series || []).forEach(function (r) {
+        if (!r || !r.week_utc) return;
+        byWeek[r.week_utc] = { date: r.week_utc, poolsVol: Number(r.volume_usd || 0), rmVol: 0, swaps: Number(r.swaps || 0), fills: 0 };
+      });
+      (rmObj.all_time_weekly_series || []).forEach(function (r) {
+        if (!r || !r.week_utc) return;
+        if (!byWeek[r.week_utc]) {
+          byWeek[r.week_utc] = { date: r.week_utc, poolsVol: 0, rmVol: 0, swaps: 0, fills: 0 };
+        }
+        byWeek[r.week_utc].rmVol += Number(r.notional_usd || 0);
+        byWeek[r.week_utc].fills += Number(r.fills || 0);
+      });
+      let runCum = 0;
+      Object.keys(byWeek).sort().forEach(function (wk) {
+        const rec = byWeek[wk];
+        const vol = rec.poolsVol + rec.rmVol;
+        runCum += vol;
+        plotRows.push({
+          date: wk,
+          vol: vol,
+          poolsVol: rec.poolsVol,
+          rmVol: rec.rmVol,
+          cum: runCum,
+          swaps: rec.swaps,
+          fills: rec.fills
+        });
+      });
+    } else {
+      let runCum = 0;
+      (poolsObj.all_time_volume_series || []).forEach(function (r) {
+        if (!r || !r.week_utc) return;
+        const vol = Number(r.volume_usd || 0);
+        runCum += vol;
+        plotRows.push({
+          date: r.week_utc,
+          vol: vol,
+          poolsVol: vol,
+          rmVol: 0,
+          cum: runCum,
+          swaps: Number(r.swaps || 0),
+          swappers: Number(r.swappers || 0)
+        });
+      });
+    }
+
+    if (!plotRows.length) {
+      const emptySvg = '<svg class="chart-svg dex-volume-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="All-Time DEX Volume"></svg>';
+      if (container) container.innerHTML = emptySvg;
+      return emptySvg;
+    }
+
+    const n = plotRows.length;
+    let peakIdx = 0;
+    let peakVol = 0;
+    let v7Idx = -1;
+    plotRows.forEach(function (r, i) {
+      if (r.vol > peakVol) { peakVol = r.vol; peakIdx = i; }
+      if (r.isV7) v7Idx = i;
+    });
+    const maxCum = plotRows[n - 1].cum || 1;
+    const yMaxVol = niceCeilingDiv4(Math.max(peakVol * 1.14, 10000));
+    const yMaxCum = niceCeilingDiv4(Math.max(maxCum * 1.08, 10000));
+
+    function xPos(i) { return n === 1 ? padL + plotW / 2 : padL + ((i + 0.5) / n) * plotW; }
+    function yVol(v) { return padT + (1 - Math.max(0, Number(v || 0)) / yMaxVol) * plotH; }
+    function yCum(v) { return padT + (1 - Math.max(0, Number(v || 0)) / yMaxCum) * plotH; }
+
+    let gridSvg = '';
+    for (let t = 0; t <= 4; t++) {
+      const vv = (yMaxVol / 4) * t;
+      const vc = (yMaxCum / 4) * t;
+      const y = yVol(vv);
+      const isZ = t === 0;
+      gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (isZ ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
+      gridSvg += '<text x="' + (padL - 9) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="' + (isZ ? '#000000' : srcMode === 'real_markets' ? '#0F766E' : '#1E40AF') + '">' + fmtUsdAxis(vv) + '</text>';
+      gridSvg += '<text x="' + (w - padR + 9) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="10" fill="' + (isZ ? '#000000' : '#15803D') + '">' + fmtUsdAxis(vc) + '</text>';
+    }
+
+    const leftTitle = srcMode === 'real_markets'
+      ? (isDe ? '■ TAGES-VOLUMEN REAL MARKETS (USD · LINKS)' : '■ DAILY REAL MARKETS NOTIONAL (USD · LEFT)')
+      : srcMode === 'combined'
+        ? (isDe ? '■ POOLS (KOBALT) + REAL MARKETS (TEAL) · WOCHE' : '■ POOLS (COBALT) + REAL MARKETS (TEAL) · WEEKLY')
+        : (isDe ? '■ WOCHEN-VOLUMEN POOLS FINANCE (USD · LINKS)' : '■ WEEKLY POOLS FINANCE VOLUME (USD · LEFT)');
+    const rightTitle = isDe ? '━ KUMULIERTES VOLUMEN (USD · RECHTS)' : '━ CUMULATIVE VOLUME (USD · RIGHT)';
+    gridSvg += '<text x="' + padL + '" y="17" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="' + (srcMode === 'real_markets' ? '#0F766E' : '#1E40AF') + '">' + escText(leftTitle) + '</text>';
+    gridSvg += '<text x="' + (w - padR) + '" y="17" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#15803D">' + escText(rightTitle) + '</text>';
+
+    const slotW = plotW / n;
+    const barW = Math.max(3, Math.min(18, slotW * 0.68));
+    let barsSvg = '';
+    const cumPts = [];
+    plotRows.forEach(function (r, i) {
+      const cx = xPos(i);
+      if (srcMode === 'combined') {
+        const yP = yVol(r.poolsVol);
+        const yTot = yVol(r.vol);
+        if (r.poolsVol > 0) {
+          barsSvg += '<rect x="' + (cx - barW / 2).toFixed(1) + '" y="' + yP.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + Math.max(1.2, baseY - yP).toFixed(1) + '" fill="#1E40AF" fill-opacity="0.72"/>';
+        }
+        if (r.rmVol > 0) {
+          barsSvg += '<rect x="' + (cx - barW / 2).toFixed(1) + '" y="' + yTot.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + Math.max(1.2, yP - yTot).toFixed(1) + '" fill="#0F766E" fill-opacity="0.78"/>';
+        }
+      } else {
+        const col = srcMode === 'real_markets' ? '#0F766E' : '#1E40AF';
+        const yt = yVol(r.vol);
+        if (r.vol > 0) {
+          barsSvg += '<rect x="' + (cx - barW / 2).toFixed(1) + '" y="' + yt.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + Math.max(1.2, baseY - yt).toFixed(1) + '" fill="' + col + '" fill-opacity="0.65"/>';
+        }
+      }
+      cumPts.push([cx, yCum(r.cum)]);
+    });
+
+    const cumPoly = cumPts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+    const lastCum = cumPts[n - 1];
+    let overlaySvg =
+      '<polyline points="' + cumPoly + '" fill="none" stroke="#15803D" stroke-width="2.1"/>' +
+      '<rect x="' + (lastCum[0] - 3).toFixed(1) + '" y="' + (lastCum[1] - 3).toFixed(1) + '" width="6" height="6" fill="#15803D"/>';
+
+    // Highlight Dec 17 v7 cutover on real_markets OR peak week on pools
+    if (srcMode === 'real_markets' && v7Idx >= 0) {
+      const vx = xPos(v7Idx);
+      overlaySvg += '<line x1="' + vx.toFixed(1) + '" y1="' + padT + '" x2="' + vx.toFixed(1) + '" y2="' + baseY + '" stroke="#B45309" stroke-width="1.3" stroke-dasharray="4 3"/>';
+      overlaySvg += '<text x="' + (vx - 6).toFixed(1) + '" y="' + (padT + 13) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9" font-weight="600" fill="#B45309">' + escText(isDe ? '17. DEZ v7 UMSTELLUNG →' : 'DEC 17 v7 CUTOVER →') + '</text>';
+    } else if (peakVol > 0) {
+      const px = xPos(peakIdx);
+      const py = yVol(peakVol);
+      const pAnc = px > w - 210 ? 'end' : px < padL + 140 ? 'start' : 'middle';
+      overlaySvg += '<text x="' + px.toFixed(1) + '" y="' + Math.max(padT + 11, py - 6).toFixed(1) + '" text-anchor="' + pAnc + '" font-family="IBM Plex Mono, monospace" font-size="9" font-weight="600" fill="#000000">PEAK ' + fmtUsdPeak(peakVol) + ' (' + escText(plotRows[peakIdx].date) + ')</text>';
+    }
+
+    const xIdx = pickLabelIndices(n, 7);
+    let xSvg = '';
+    let lastTickX = -999;
+    xIdx.forEach(function (i) {
+      const x = xPos(i);
+      if (x - lastTickX < 74) return;
+      lastTickX = x;
+      xSvg += '<line x1="' + x.toFixed(1) + '" y1="' + baseY + '" x2="' + x.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="#000000" stroke-width="1"/>';
+      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + fmtDateAxis(plotRows[i].date, !isDaily) + '</text>';
+    });
+
+    let hitsSvg = '';
+    plotRows.forEach(function (r, i) {
+      const cx = xPos(i);
+      const rx = Math.max(padL, cx - slotW / 2);
+      const rw = Math.min(w - padR, cx + slotW / 2) - rx;
+      const tipTitle = isDaily
+        ? (formatDateWithWeekday(r.date, lang) + (r.isV7 ? ' · v7 CUTOVER' : ''))
+        : ((isDe ? 'Woche ab ' : 'Week of ') + r.date + ' · UTC');
+      let tipRows;
+      if (srcMode === 'real_markets') {
+        tipRows = [
+          [isDe ? 'Tages-Notional' : 'Daily Notional Volume', fmtUsdExact(r.vol), '#0F766E'],
+          [isDe ? 'Kumuliertes Volumen' : 'Cumulative Notional', fmtUsdExact(r.cum), '#15803D'],
+          [isDe ? 'Fills / Aktive Konten' : 'Fills / Active Accounts', fmtInt(r.fills) + ' / ' + fmtInt(r.accts), '#000000'],
+          [isDe ? 'Gebühren (USD / bps)' : 'Trade Fees (USD / bps)', '$' + r.fee.toFixed(2) + ' (' + r.bps.toFixed(2) + ' bps)', '#B45309']
+        ];
+      } else if (srcMode === 'combined') {
+        tipRows = [
+          ['Pools Finance (Woche)', fmtUsdExact(r.poolsVol), '#1E40AF'],
+          ['REAL Markets (Woche)', fmtUsdExact(r.rmVol), '#0F766E'],
+          [isDe ? 'Kombiniert (Woche)' : 'Combined Weekly', fmtUsdExact(r.vol), '#000000'],
+          [isDe ? 'Kumuliert Gesamt' : 'Combined Cumulative', fmtUsdExact(r.cum), '#15803D']
+        ];
+      } else {
+        tipRows = [
+          [isDe ? 'Wochen-Volumen' : 'Weekly Swap Volume', fmtUsdExact(r.vol), '#1E40AF'],
+          [isDe ? 'Kumuliertes Volumen' : 'Cumulative Volume', fmtUsdExact(r.cum), '#15803D'],
+          [isDe ? 'Swaps / Swapper' : 'Swaps / Unique Swappers', fmtInt(r.swaps) + ' / ' + fmtInt(r.swappers), '#4A4A4A']
+        ];
+      }
+      hitsSvg +=
+        '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(tipTitle) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
+          '<rect x="' + rx.toFixed(2) + '" y="' + padT + '" width="' + Math.max(1.5, rw).toFixed(2) + '" height="' + plotH + '" fill="transparent"/>' +
+          '<line class="chart-cursor-line" x1="' + padL + '" y1="' + cumPts[i][1].toFixed(1) + '" x2="' + cx.toFixed(1) + '" y2="' + cumPts[i][1].toFixed(1) + '" stroke="#D4D4D4" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '<line class="chart-cursor-line" x1="' + cx.toFixed(1) + '" y1="' + padT + '" x2="' + cx.toFixed(1) + '" y2="' + baseY + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '<rect class="chart-cursor-line" x="' + (cumPts[i][0] - 3.2).toFixed(1) + '" y="' + (cumPts[i][1] - 3.2).toFixed(1) + '" width="6.4" height="6.4" fill="#15803D" stroke="#FFFFFF" stroke-width="1"/>' +
+        '</g>';
+    });
+
+    const svgHtml =
+      '<svg class="chart-svg dex-volume-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="' + escAttr(isDe ? 'All-Time DEX Handelsvolumen' : 'All-Time DEX Volume Chart') + '">' +
+        gridSvg +
+        barsSvg +
+        overlaySvg +
+        xSvg +
+        hitsSvg +
+      '</svg>';
+
+    if (container) container.innerHTML = svgHtml;
+    return svgHtml;
+  }
+
+  /* ------------------------------------------------------------------------
+     9C. REAL Markets Horizontal Coin Ranking Chart (#real-markets)
+         metric: 'volume' (notional_usd) | 'fills' | 'fees' (fee_usd)
+         Ranks all 13 primary perpetual markets, highlights NVDA-USDT Day-1.
+         Supports BOTH (containerEl, marketsBreakdown, opts) and (marketsBreakdown, opts).
+     ------------------------------------------------------------------------ */
+  function renderRealMarketsCoinChart(arg1, arg2, arg3) {
+    let container = null;
+    let source = null;
+    let opts = {};
+    if (isDomContainer(arg1)) {
+      container = arg1;
+      source = arg2;
+      opts = arg3 || {};
+    } else if (arg1 === null && arg2 != null) {
+      source = arg2;
+      opts = arg3 || {};
+    } else {
+      source = arg1;
+      opts = arg2 || {};
+    }
+
+    const lang = (opts && opts.lang) || 'en';
+    const isDe = lang === 'de';
+    const metric = (opts && (opts.metric === 'fills' || opts.metric === 'fees')) ? opts.metric : 'volume';
+
+    let allMarkets = Array.isArray(source)
+      ? source
+      : (source && source.sentio_historical && source.sentio_historical.real_markets_forensics && source.sentio_historical.real_markets_forensics.markets_breakdown) ||
+        (source && source.markets_breakdown) || [];
+
+    const primary = allMarkets.filter(function (m) { return m && m.instance !== 'secondary_staging'; });
+    const staging = allMarkets.filter(function (m) { return m && m.instance === 'secondary_staging'; });
+
+    function getVal(m) {
+      if (metric === 'fills') return Number(m.fills || 0);
+      if (metric === 'fees') return Number(m.fee_usd || 0);
+      return Number(m.notional_usd || 0);
+    }
+
+    const sorted = primary.slice().sort(function (a, b) { return getVal(b) - getVal(a); });
+    const n = sorted.length;
+    const w = 1080;
+    const rowH = 26;
+    const padL = 118;
+    const padR = 148;
+    const padT = 30;
+    const padB = staging.length ? 30 : 18;
+    const h = padT + Math.max(1, n) * rowH + padB;
+    const barMaxW = w - padL - padR;
+
+    if (!n) {
+      const emptySvg = '<svg class="chart-svg rm-coins-svg" viewBox="0 0 ' + w + ' 160" role="img" aria-label="REAL Markets Coin Breakdown"></svg>';
+      if (container) container.innerHTML = emptySvg;
+      return emptySvg;
+    }
+
+    const maxVal = Math.max.apply(null, sorted.map(getVal).concat([1]));
+    const totVal = sorted.reduce(function (acc, m) { return acc + getVal(m); }, 0) || 1;
+
+    const metricHead = metric === 'fills'
+      ? (isDe ? 'FILLS NACH MARKT (13 PRIMÄRMÄRKTE)' : 'ALL-TIME FILLS BY MARKET (13 PRIMARY PERPS)')
+      : metric === 'fees'
+        ? (isDe ? 'HANDELSGEBÜHREN IN USD (13 PRIMÄRMÄRKTE)' : 'ALL-TIME TRADE FEES IN USD (13 PRIMARY PERPS)')
+        : (isDe ? 'NOTIONAL-VOLUMEN IN USD (13 PRIMÄRMÄRKTE)' : 'ALL-TIME NOTIONAL VOLUME IN USD (13 PRIMARY PERPS)');
+
+    let svg =
+      '<text x="' + padL + '" y="16" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" letter-spacing="0.04em" fill="#000000">' + escText(metricHead) + '</text>' +
+      '<text x="' + (w - 16) + '" y="16" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#737373">' + escText(isDe ? 'WERT · ANTEIL' : 'VALUE · SHARE') + '</text>' +
+      '<line x1="' + padL + '" y1="' + (padT - 5) + '" x2="' + (w - 16) + '" y2="' + (padT - 5) + '" stroke="#000000" stroke-width="1"/>';
+
+    sorted.forEach(function (m, i) {
+      const y = padT + i * rowH;
+      const val = getVal(m);
+      const pct = (val / totVal) * 100;
+      const bw = val > 0 ? Math.max(3, (val / maxVal) * barMaxW) : 0;
+      const isNvda = String(m.symbol || '').toUpperCase().indexOf('NVDA') !== -1;
+      const barColor = isNvda ? '#15803D' : (metric === 'fees' ? '#B45309' : metric === 'fills' ? '#1E40AF' : '#0F766E');
+
+      const valLabel = metric === 'fills'
+        ? fmtCompactAxis(val)
+        : metric === 'fees'
+          ? ('$' + (val >= 1000 ? fmtInt(val) : val.toFixed(2)))
+          : fmtUsdPeak(val);
+      const shareStr = pct < 0.1 ? '<0.1%' : pct.toFixed(1) + '%';
+
+      const tipRows = [
+        [isDe ? 'Notional-Volumen' : 'Notional Volume', fmtUsdExact(m.notional_usd || 0) + ' (' + Number(m.vol_share_pct || 0).toFixed(2) + '%)', '#0F766E'],
+        [isDe ? 'Fills / Trade-TXs' : 'Fills / Trade TXs', fmtInt(m.fills || 0) + ' / ' + fmtInt(m.trade_txs || 0), '#1E40AF'],
+        [isDe ? 'Gebühren / Eff. bps' : 'Fees / Eff. Fee bps', '$' + Number(m.fee_usd || 0).toFixed(2) + ' (' + Number(m.eff_fee_bps || 0).toFixed(2) + ' bps)', '#B45309'],
+        [isDe ? 'Ø Trade-Größe' : 'Avg Trade Size', fmtUsdExact(m.avg_trade_usd || 0), '#000000'],
+        [isDe ? 'Aktive Konten / Liqs' : 'Unique Accounts / Liqs', fmtInt(m.unique_accounts || 0) + ' / ' + fmtInt(m.liq_fills || 0), '#4A4A4A']
+      ];
+      const tipNote = isNvda
+        ? (isDe ? 'Neu gestartet (RWA-Aktien-Perp): $285,8k Tag-1-Volumen.' : 'Newly launched RWA equity perp: $285.8k Day-1 volume.')
+        : ((m.first_seen_utc ? String(m.first_seen_utc).slice(0, 10) : '') + ' → ' + (m.last_seen_utc ? String(m.last_seen_utc).slice(0, 10) : ''));
+
+      svg +=
+        '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(m.symbol + ' · REAL Markets Primary') + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '" data-tip-note="' + escAttr(tipNote) + '">' +
+          '<rect x="0" y="' + y + '" width="' + w + '" height="' + rowH + '" fill="transparent"/>' +
+          '<line x1="' + padL + '" y1="' + (y + rowH) + '" x2="' + (w - 16) + '" y2="' + (y + rowH) + '" stroke="#F2F2F2" stroke-width="1"/>' +
+          '<text x="' + (padL - 10) + '" y="' + (y + 16.5) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="' + (isNvda || i < 3 ? '600' : '400') + '" fill="' + (isNvda ? '#15803D' : '#000000') + '">' + escText(m.symbol) + '</text>' +
+          '<rect x="' + padL + '" y="' + (y + 5) + '" width="' + barMaxW + '" height="15" fill="#FAFAFA"/>' +
+          '<rect x="' + padL + '" y="' + (y + 5) + '" width="' + bw.toFixed(1) + '" height="15" fill="' + barColor + '" fill-opacity="' + (isNvda ? '0.9' : '0.78') + '"/>' +
+          (isNvda ? '<text x="' + (padL + bw + 8).toFixed(1) + '" y="' + (y + 16) + '" font-family="IBM Plex Mono, monospace" font-size="8.5" font-weight="600" fill="#15803D">' + escText(isDe ? 'NEU · TAG-1 RWA $285,8K' : 'NEW · DAY-1 RWA $285.8K') + '</text>' : '') +
+          '<text x="' + (w - 16) + '" y="' + (y + 16.5) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="500" fill="#000000">' + escText(valLabel) + ' <tspan fill="#737373" font-weight="400">(' + shareStr + ')</tspan></text>' +
+        '</g>';
+    });
+
+    if (staging.length) {
+      const stg = staging[0];
+      const stgTxt = isDe
+        ? ('Hinweis: Secondary Staging (' + stg.symbol + ', ' + fmtInt(stg.fills || 0) + ' Test-Fills, $0 Gebühren) getrennt ausgewiesen.')
+        : ('Note: Secondary staging instance (' + stg.symbol + ', ' + fmtInt(stg.fills || 0) + ' staging fills, $0 fees) excluded from primary ranking.');
+      svg += '<text x="' + padL + '" y="' + (h - 9) + '" font-family="Courier Prime, monospace" font-size="9.5" fill="#737373">' + escText(stgTxt) + '</text>';
+    }
+
+    const svgHtml =
+      '<svg class="chart-svg rm-coins-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="' + escAttr(isDe ? 'REAL Markets Markt-Ranking' : 'REAL Markets Coin Ranking Chart') + '">' +
+        svg +
+      '</svg>';
+
+    if (container) container.innerHTML = svgHtml;
+    return svgHtml;
+  }
+
+  /* ------------------------------------------------------------------------
+     9D. LST Exchange Rate Appreciation & Cumulative Net Staked IOTA Flow (#defi/lst-staking)
+         mode: 'rate' (stIOTA / vIOTA / IDUNN / BALDUR exchange rates vs 1.0000)
+             | 'tvl'  (cumulative net staked IOTA flow highlighting Swirl Nov-Dec exit)
+         Supports BOTH (containerEl, lstAnalytics, opts) and (lstAnalytics, opts).
+     ------------------------------------------------------------------------ */
+  function renderLstExchangeRateChart(arg1, arg2, arg3) {
+    let container = null;
+    let source = null;
+    let opts = {};
+    if (isDomContainer(arg1)) {
+      container = arg1;
+      source = arg2;
+      opts = arg3 || {};
+    } else if (arg1 === null && arg2 && typeof arg2 === 'object') {
+      source = arg2;
+      opts = arg3 || {};
+    } else {
+      source = arg1;
+      opts = arg2 || {};
+    }
+
+    const lang = (opts && opts.lang) || 'en';
+    const isDe = lang === 'de';
+    const mode = (opts && opts.mode === 'tvl') ? 'tvl' : 'rate';
+    const w = 1080;
+    const h = 282;
+    const padL = 68;
+    const padR = 132;
+    const padT = 32;
+    const padB = 36;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+    const baseY = padT + plotH;
+
+    const partialDay = (source && source.sentio_historical && source.sentio_historical.partial_today_utc && source.sentio_historical.partial_today_utc.date_utc) || '';
+    const lst = (source && source.defi_deep_dive && source.defi_deep_dive.lst_staking_analytics)
+      ? source.defi_deep_dive.lst_staking_analytics
+      : (source || {});
+    const dr = lst.daily_exchange_rates || {};
+
+    const seriesDefs = [
+      { key: 'swirl', label: 'stIOTA (Swirl)', short: 'stIOTA', color: '#B45309' },
+      { key: 'tokenlabs', label: 'vIOTA (TokenLabs)', short: 'vIOTA', color: '#1E40AF' },
+      { key: 'idunn', label: 'IDUNN (Idunn)', short: 'IDUNN', color: '#15803D' },
+      { key: 'baldur', label: 'BALDUR (Idunn)', short: 'BALDUR', color: '#0F766E' }
+    ];
+
+    const dateSet = new Set();
+    const byKeyDate = {};
+    seriesDefs.forEach(function (sd) {
+      byKeyDate[sd.key] = {};
+      let runCum = 0;
+      (dr[sd.key] || []).filter(function (r) {
+        return r && r.d && (!partialDay || r.d !== partialDay);
+      }).forEach(function (r) {
+        dateSet.add(r.d);
+        if (r.net_iota != null) runCum += Number(r.net_iota || 0);
+        byKeyDate[sd.key][r.d] = {
+          rate: Number(r.rate || 1),
+          staked_iota: r.staked_iota != null ? Number(r.staked_iota) : null,
+          unstaked_iota: r.unstaked_iota != null ? Number(r.unstaked_iota) : null,
+          net_iota: r.net_iota != null ? Number(r.net_iota) : null,
+          cum_net_iota: r.net_iota != null ? runCum : null
+        };
+      });
+    });
+
+    const dates = Array.from(dateSet).sort();
+    const n = dates.length;
+    if (!n) {
+      const emptySvg = '<svg class="chart-svg lst-rate-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="LST Exchange Rate Chart"></svg>';
+      if (container) container.innerHTML = emptySvg;
+      return emptySvg;
+    }
+
+    function xPos(i) { return n === 1 ? padL + plotW / 2 : padL + (i / (n - 1)) * plotW; }
+
+    /* ----- MODE 1: EXCHANGE RATE APPRECIATION ----- */
+    if (mode === 'rate') {
+      let maxRate = 1.05;
+      seriesDefs.forEach(function (sd) {
+        Object.keys(byKeyDate[sd.key]).forEach(function (d) {
+          const r = byKeyDate[sd.key][d].rate;
+          if (r > maxRate) maxRate = r;
+        });
+      });
+      const yMin = 0.99;
+      const yMax = Math.max(1.22, Math.ceil((maxRate + 0.01) * 20) / 20);
+      function yPos(v) { return padT + (1 - (Number(v) - yMin) / (yMax - yMin)) * plotH; }
+
+      let gridSvg = '';
+      for (let t = 0; t <= 4; t++) {
+        const v = yMin + ((yMax - yMin) / 4) * t;
+        const y = yPos(v);
+        gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
+        gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + v.toFixed(3) + '</text>';
+      }
+      const yPar = yPos(1.0);
+      gridSvg += '<line x1="' + padL + '" y1="' + yPar.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + yPar.toFixed(1) + '" stroke="#737373" stroke-width="1" stroke-dasharray="4 3"/>';
+      gridSvg += '<text x="' + (padL + 6) + '" y="' + (yPar - 4).toFixed(1) + '" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="#737373">1.0000 IOTA PAR</text>';
+      gridSvg += '<text x="' + padL + '" y="17" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#000000">' + escText(isDe ? 'LST WECHSELKURS-WACHSTUM (IOTA PRO 1 LST)' : 'LST EXCHANGE RATE APPRECIATION (IOTA PER 1 LST)') + '</text>';
+
+      let seriesSvg = '';
+      const rawBadges = [];
+      seriesDefs.forEach(function (sd) {
+        const pts = [];
+        let lastVal = null;
+        dates.forEach(function (d, i) {
+          const rec = byKeyDate[sd.key][d];
+          if (rec) {
+            pts.push([xPos(i), yPos(rec.rate)]);
+            lastVal = rec.rate;
+          }
+        });
+        if (!pts.length) return;
+        const poly = pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+        if (pts.length > 1) {
+          seriesSvg += '<polyline points="' + poly + '" fill="none" stroke="' + sd.color + '" stroke-width="2"/>';
+        }
+        const lp = pts[pts.length - 1];
+        seriesSvg += '<rect x="' + (lp[0] - 3).toFixed(1) + '" y="' + (lp[1] - 3).toFixed(1) + '" width="6" height="6" fill="' + sd.color + '"/>';
+        rawBadges.push({
+          naturalY: lp[1],
+          endX: lp[0],
+          label: sd.short + ' ' + lastVal.toFixed(4),
+          color: sd.color
+        });
+      });
+
+      // Right-edge anti-collision badges
+      rawBadges.sort(function (a, b) { return a.naturalY - b.naturalY; });
+      const minGap = 21;
+      rawBadges.forEach(function (b) { b.y = Math.max(padT + 10, Math.min(baseY - 10, b.naturalY)); });
+      for (let bi = 1; bi < rawBadges.length; bi++) {
+        if (rawBadges[bi].y < rawBadges[bi - 1].y + minGap) rawBadges[bi].y = rawBadges[bi - 1].y + minGap;
+      }
+      if (rawBadges.length && rawBadges[rawBadges.length - 1].y > baseY - 10) {
+        rawBadges[rawBadges.length - 1].y = baseY - 10;
+        for (let bi = rawBadges.length - 2; bi >= 0; bi--) {
+          if (rawBadges[bi].y > rawBadges[bi + 1].y - minGap) rawBadges[bi].y = Math.max(padT + 10, rawBadges[bi + 1].y - minGap);
+        }
+      }
+      const badgeX = w - padR + 10;
+      const badgeW = padR - 16;
+      rawBadges.forEach(function (b) {
+        seriesSvg += '<line x1="' + (b.endX + 3).toFixed(1) + '" y1="' + b.naturalY.toFixed(1) + '" x2="' + (badgeX - 2).toFixed(1) + '" y2="' + b.y.toFixed(1) + '" stroke="' + b.color + '" stroke-width="1" stroke-opacity="0.6"/>';
+        seriesSvg += '<rect x="' + badgeX + '" y="' + (b.y - 9).toFixed(1) + '" width="' + badgeW + '" height="18" fill="#FFFFFF" stroke="' + b.color + '" stroke-width="1"/>';
+        seriesSvg += '<text x="' + (badgeX + 6) + '" y="' + (b.y + 3.2).toFixed(1) + '" font-family="IBM Plex Mono, monospace" font-size="9.2" font-weight="600" fill="' + b.color + '">' + escText(b.label) + '</text>';
+      });
+
+      const xIdx = pickLabelIndices(n, 7);
+      let xSvg = '';
+      let lastTickX = -999;
+      xIdx.forEach(function (i) {
+        const x = xPos(i);
+        if (x - lastTickX < 74) return;
+        lastTickX = x;
+        xSvg += '<line x1="' + x.toFixed(1) + '" y1="' + baseY + '" x2="' + x.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="#000000" stroke-width="1"/>';
+        xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + fmtDateAxis(dates[i], true) + '</text>';
+      });
+
+      const bandW = n > 1 ? plotW / (n - 1) : plotW;
+      let hitsSvg = '';
+      dates.forEach(function (d, i) {
+        const x = xPos(i);
+        const rx = Math.max(padL, x - bandW / 2);
+        const rw = Math.min(w - padR, x + bandW / 2) - rx;
+        const tipRows = [];
+        let primaryY = yPar;
+        seriesDefs.forEach(function (sd) {
+          const rec = byKeyDate[sd.key][d];
+          if (!rec) return;
+          if (sd.key === 'swirl') primaryY = yPos(rec.rate);
+          tipRows.push([sd.label, rec.rate.toFixed(6) + ' IOTA', sd.color]);
+          if (rec.net_iota != null && (rec.staked_iota || rec.unstaked_iota)) {
+            tipRows.push(['  ' + sd.short + (isDe ? ' Netto-Fluss' : ' Net Flow'), fmtSignedIota(rec.net_iota, 0), rec.net_iota >= 0 ? '#15803D' : '#DC2626']);
+          }
+        });
+        hitsSvg +=
+          '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(formatDateWithWeekday(d, lang)) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
+            '<rect x="' + rx.toFixed(2) + '" y="' + padT + '" width="' + Math.max(1.2, rw).toFixed(2) + '" height="' + plotH + '" fill="transparent"/>' +
+            '<line class="chart-cursor-line" x1="' + padL + '" y1="' + primaryY.toFixed(1) + '" x2="' + x.toFixed(1) + '" y2="' + primaryY.toFixed(1) + '" stroke="#D4D4D4" stroke-width="1" stroke-dasharray="2 2"/>' +
+            '<line class="chart-cursor-line" x1="' + x.toFixed(1) + '" y1="' + padT + '" x2="' + x.toFixed(1) + '" y2="' + baseY + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '</g>';
+      });
+
+      const svgHtml =
+        '<svg class="chart-svg lst-rate-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="' + escAttr(isDe ? 'LST Wechselkurs-Verlauf' : 'LST Exchange Rate Appreciation') + '">' +
+          gridSvg +
+          seriesSvg +
+          xSvg +
+          hitsSvg +
+        '</svg>';
+      if (container) container.innerHTML = svgHtml;
+      return svgHtml;
+    }
+
+    /* ----- MODE 2: CUMULATIVE NET STAKED IOTA FLOW (Swirl Sunset vs TokenLabs) ----- */
+    const flowDefs = seriesDefs.slice(0, 2); // swirl & tokenlabs carry daily net_iota
+    let minCum = 0;
+    let maxCum = 1000000;
+    flowDefs.forEach(function (sd) {
+      Object.keys(byKeyDate[sd.key]).forEach(function (d) {
+        const c = byKeyDate[sd.key][d].cum_net_iota;
+        if (c != null) {
+          if (c < minCum) minCum = c;
+          if (c > maxCum) maxCum = c;
+        }
+      });
+    });
+    const yPosMax = niceCeilingDiv4(Math.max(maxCum * 1.1, 1000000));
+    const yNegMin = minCum < 0 ? -niceCeiling(Math.abs(minCum) * 1.4) : 0;
+    const span = (yPosMax - yNegMin) || 1;
+    function yFlow(v) { return padT + (1 - (Number(v || 0) - yNegMin) / span) * plotH; }
+
+    let gridSvg = '';
+    const zeroY = yFlow(0);
+    [yPosMax, yPosMax * 0.5, 0].concat(yNegMin < 0 ? [yNegMin] : []).forEach(function (v) {
+      const y = yFlow(v);
+      const isZ = v === 0;
+      gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (isZ ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
+      gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="' + (isZ ? '#000000' : '#737373') + '">' + fmtSignedAxis(v) + '</text>';
+    });
+    gridSvg += '<text x="' + padL + '" y="17" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#000000">' + escText(isDe ? 'KUMULIERTER NETTO-STAKE-FLUSS (IOTA · SWIRL ABFLUSS VS. TOKENLABS)' : 'CUMULATIVE NET STAKED FLOW (IOTA · SWIRL EXIT VS. TOKENLABS)') + '</text>';
+
+    let seriesSvg = '';
+    const novIdx = dates.findIndex(function (d) { return d >= '2026-11-01'; });
+    if (novIdx >= 0) {
+      const nx = xPos(novIdx);
+      seriesSvg += '<line x1="' + nx.toFixed(1) + '" y1="' + padT + '" x2="' + nx.toFixed(1) + '" y2="' + baseY + '" stroke="#DC2626" stroke-width="1.2" stroke-dasharray="4 3"/>';
+      seriesSvg += '<text x="' + (nx - 6).toFixed(1) + '" y="' + (padT + 13) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9" font-weight="600" fill="#DC2626">' + escText(isDe ? 'NOV–DEZ SWIRL -97,9M IOTA →' : 'NOV–DEC SWIRL -97.9M IOTA →') + '</text>';
+    }
+
+    const flowBadges = [];
+    flowDefs.forEach(function (sd) {
+      const pts = [];
+      let lastCum = 0;
+      dates.forEach(function (d, i) {
+        const rec = byKeyDate[sd.key][d];
+        if (rec && rec.cum_net_iota != null) {
+          pts.push([xPos(i), yFlow(rec.cum_net_iota)]);
+          lastCum = rec.cum_net_iota;
+        }
+      });
+      if (!pts.length) return;
+      const poly = pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+      seriesSvg += '<polyline points="' + poly + '" fill="none" stroke="' + sd.color + '" stroke-width="2.1"/>';
+      const lp = pts[pts.length - 1];
+      seriesSvg += '<rect x="' + (lp[0] - 3).toFixed(1) + '" y="' + (lp[1] - 3).toFixed(1) + '" width="6" height="6" fill="' + sd.color + '"/>';
+      flowBadges.push({ naturalY: lp[1], endX: lp[0], label: sd.short + ' ' + fmtSignedAxis(lastCum), color: sd.color });
+    });
+
+    flowBadges.sort(function (a, b) { return a.naturalY - b.naturalY; });
+    flowBadges.forEach(function (b, idx) {
+      b.y = Math.max(padT + 10, Math.min(baseY - 10, b.naturalY));
+      if (idx > 0 && b.y < flowBadges[idx - 1].y + 22) b.y = Math.min(baseY - 10, flowBadges[idx - 1].y + 22);
+    });
+    const badgeX = w - padR + 10;
+    const badgeW = padR - 16;
+    flowBadges.forEach(function (b) {
+      seriesSvg += '<line x1="' + (b.endX + 3).toFixed(1) + '" y1="' + b.naturalY.toFixed(1) + '" x2="' + (badgeX - 2).toFixed(1) + '" y2="' + b.y.toFixed(1) + '" stroke="' + b.color + '" stroke-width="1"/>';
+      seriesSvg += '<rect x="' + badgeX + '" y="' + (b.y - 9).toFixed(1) + '" width="' + badgeW + '" height="18" fill="#FFFFFF" stroke="' + b.color + '" stroke-width="1"/>';
+      seriesSvg += '<text x="' + (badgeX + 6) + '" y="' + (b.y + 3.2).toFixed(1) + '" font-family="IBM Plex Mono, monospace" font-size="9.2" font-weight="600" fill="' + b.color + '">' + escText(b.label) + '</text>';
+    });
+
+    const xIdx = pickLabelIndices(n, 7);
+    let xSvg = '';
+    let lastTickX = -999;
+    xIdx.forEach(function (i) {
+      const x = xPos(i);
+      if (x - lastTickX < 74) return;
+      lastTickX = x;
+      xSvg += '<line x1="' + x.toFixed(1) + '" y1="' + baseY + '" x2="' + x.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="#000000" stroke-width="1"/>';
+      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + fmtDateAxis(dates[i], true) + '</text>';
+    });
+
+    const bandW = n > 1 ? plotW / (n - 1) : plotW;
+    let hitsSvg = '';
+    dates.forEach(function (d, i) {
+      const x = xPos(i);
+      const rx = Math.max(padL, x - bandW / 2);
+      const rw = Math.min(w - padR, x + bandW / 2) - rx;
+      const tipRows = [];
+      let curY = zeroY;
+      flowDefs.forEach(function (sd) {
+        const rec = byKeyDate[sd.key][d];
+        if (!rec || rec.cum_net_iota == null) return;
+        if (sd.key === 'swirl') curY = yFlow(rec.cum_net_iota);
+        tipRows.push([sd.short + (isDe ? ' Kum. Netto' : ' Cum. Net Flow'), fmtSignedIota(rec.cum_net_iota, 0), sd.color]);
+        tipRows.push(['  ' + sd.short + (isDe ? ' Tages-Netto' : ' Daily Net'), fmtSignedIota(rec.net_iota, 0), rec.net_iota >= 0 ? '#15803D' : '#DC2626']);
+      });
+      const tipNote = isDe
+        ? 'Kumulierter Netto-Kapitalfluss (Einzahlungen minus Auszahlungen inkl. aufgelaufener Staking-Rewards).'
+        : 'Cumulative net principal flow (staked minus unstaked including accrued staking rewards).';
+      hitsSvg +=
+        '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(formatDateWithWeekday(d, lang)) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '" data-tip-note="' + escAttr(tipNote) + '">' +
+          '<rect x="' + rx.toFixed(2) + '" y="' + padT + '" width="' + Math.max(1.2, rw).toFixed(2) + '" height="' + plotH + '" fill="transparent"/>' +
+          '<line class="chart-cursor-line" x1="' + padL + '" y1="' + curY.toFixed(1) + '" x2="' + x.toFixed(1) + '" y2="' + curY.toFixed(1) + '" stroke="#D4D4D4" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '<line class="chart-cursor-line" x1="' + x.toFixed(1) + '" y1="' + padT + '" x2="' + x.toFixed(1) + '" y2="' + baseY + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
+        '</g>';
+    });
+
+    const svgHtml =
+      '<svg class="chart-svg lst-rate-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="' + escAttr(isDe ? 'Kumulierter LST Staking-Fluss' : 'Cumulative LST Net Staked IOTA Flow') + '">' +
+        gridSvg +
+        seriesSvg +
+        xSvg +
+        hitsSvg +
+      '</svg>';
+    if (container) container.innerHTML = svgHtml;
+    return svgHtml;
+  }
+
+  /* ------------------------------------------------------------------------
+     9E. IOTA Names (.iota) Renewal Cliff & Length Distribution (#ecosystem/iota-names)
+         view: 'quarterly' (highlights 2027-Q1 2,694 / 87.3% cliff in Crimson)
+             | 'length'    (5-tier char length breakdown with annual IOTA pricing)
+         Supports BOTH (containerEl, namesData, opts) and (namesData, opts).
+     ------------------------------------------------------------------------ */
+  function renderIotaNamesExpirationChart(arg1, arg2, arg3) {
+    let container = null;
+    let source = null;
+    let opts = {};
+    if (isDomContainer(arg1)) {
+      container = arg1;
+      source = arg2;
+      opts = arg3 || {};
+    } else if (arg1 === null && arg2 && typeof arg2 === 'object') {
+      source = arg2;
+      opts = arg3 || {};
+    } else {
+      source = arg1;
+      opts = arg2 || {};
+    }
+
+    const lang = (opts && opts.lang) || 'en';
+    const isDe = lang === 'de';
+    const view = (opts && opts.view === 'length') ? 'length' : 'quarterly';
+    const w = 1080;
+    const h = 276;
+
+    const nm = (source && source.ecosystem_iota_names) ? source.ecosystem_iota_names : (source || {});
+
+    /* ----- VIEW 1: QUARTERLY RENEWAL CLIFF HISTOGRAM ----- */
+    if (view === 'quarterly') {
+      const padL = 62;
+      const padR = 26;
+      const padT = 32;
+      const padB = 36;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+      const baseY = padT + plotH;
+
+      const hist = Array.isArray(nm.expiration_histogram) ? nm.expiration_histogram : [];
+      if (!hist.length) {
+        const emptySvg = '<svg class="chart-svg iota-names-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="IOTA Names Expiration Histogram"></svg>';
+        if (container) container.innerHTML = emptySvg;
+        return emptySvg;
+      }
+
+      const n = hist.length;
+      let maxVal = 0;
+      let cliffIdx = -1;
+      hist.forEach(function (r, i) {
+        const c = Number(r.all_records || 0);
+        if (c > maxVal) { maxVal = c; cliffIdx = i; }
+      });
+      const yMax = niceCeilingDiv4(Math.max(maxVal * 1.14, 100));
+
+      function xPos(i) { return n === 1 ? padL + plotW / 2 : padL + ((i + 0.5) / n) * plotW; }
+      function yPos(v) { return padT + (1 - Math.max(0, Number(v || 0)) / yMax) * plotH; }
+
+      let gridSvg = '';
+      for (let t = 0; t <= 4; t++) {
+        const v = (yMax / 4) * t;
+        const y = yPos(v);
+        gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
+        gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + fmtInt(v) + '</text>';
+      }
+      gridSvg += '<text x="' + padL + '" y="17" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#DC2626">' + escText(isDe ? '■ 2027-Q1 VERLÄNGERUNGS-KLIPPE (KRITISCH)' : '■ 2027-Q1 RENEWAL CLIFF (CRITICAL)') + '</text>';
+      gridSvg += '<text x="' + (w - padR) + '" y="17" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#1E40AF">' + escText(isDe ? '■ SPÄTERE QUARTALE' : '■ LATER EXPIRATION QUARTERS') + '</text>';
+
+      const slotW = plotW / n;
+      const barW = Math.max(12, Math.min(36, slotW * 0.66));
+      let barsSvg = '';
+      hist.forEach(function (r, i) {
+        const cx = xPos(i);
+        const val = Number(r.all_records || 0);
+        const isCliff = r.quarter === '2027-Q1' || i === cliffIdx;
+        const col = isCliff ? '#DC2626' : '#1E40AF';
+        if (val > 0) {
+          const yt = yPos(val);
+          const bh = Math.max(3, baseY - yt);
+          const topY = baseY - bh;
+          barsSvg += '<rect x="' + (cx - barW / 2).toFixed(1) + '" y="' + topY.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + bh.toFixed(1) + '" fill="' + col + '" fill-opacity="' + (isCliff ? '0.88' : '0.72') + '"/>';
+        }
+      });
+
+      if (cliffIdx >= 0) {
+        const cr = hist[cliffIdx];
+        const cx = xPos(cliffIdx);
+        const cy = yPos(cr.all_records);
+        const calloutTxt = cr.quarter + ': ' + fmtInt(cr.all_records) + ' (' + Number(cr.share_of_expiring_pct || 0).toFixed(1) + '%)';
+        barsSvg += '<text x="' + (cx + barW / 2 + 8).toFixed(1) + '" y="' + Math.max(padT + 14, cy + 12).toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600" fill="#DC2626">◀ ' + escText(calloutTxt) + '</text>';
+      }
+
+      // Non-overlapping X-axis labels (always show cliff quarter + evenly spaced quarters)
+      let xSvg = '';
+      let lastTickX = -999;
+      hist.forEach(function (r, i) {
+        const cx = xPos(i);
+        const isCliff = r.quarter === '2027-Q1';
+        const isLast = i === n - 1;
+        if (!isCliff && !isLast && (cx - lastTickX) < 76) return;
+        if (isLast && (cx - lastTickX) < 58) return;
+        lastTickX = cx;
+        xSvg += '<line x1="' + cx.toFixed(1) + '" y1="' + baseY + '" x2="' + cx.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="' + (isCliff ? '#DC2626' : '#000000') + '" stroke-width="1"/>';
+        xSvg += '<text x="' + cx.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="' + (isCliff ? '600' : '400') + '" fill="' + (isCliff ? '#DC2626' : '#737373') + '">' + escText(r.quarter) + '</text>';
+      });
+
+      let hitsSvg = '';
+      hist.forEach(function (r, i) {
+        const cx = xPos(i);
+        const rx = Math.max(padL, cx - slotW / 2);
+        const rw = Math.min(w - padR, cx + slotW / 2) - rx;
+        const subCnt = Math.max(0, Number(r.all_records || 0) - Number(r.top_level || 0));
+        const isCliff = r.quarter === '2027-Q1';
+        const tipRows = [
+          [isDe ? 'Ablaufende Einträge (Gesamt)' : 'Expiring Records (All)', fmtInt(r.all_records || 0), isCliff ? '#DC2626' : '#1E40AF'],
+          [isDe ? 'Top-Level .iota Namen' : 'Top-Level .iota Names', fmtInt(r.top_level || 0), '#000000'],
+          [isDe ? 'Subnamen' : 'Subnames', fmtInt(subCnt), '#4A4A4A'],
+          [isDe ? 'Anteil an ablaufenden Namen' : 'Share of All Expiring', Number(r.share_of_expiring_pct || 0).toFixed(2) + '%', isCliff ? '#DC2626' : '#737373']
+        ];
+        hitsSvg +=
+          '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(r.quarter + ' · ' + (isDe ? '.iota ABLAUF-QUARTAL' : '.iota EXPIRATION QUARTER')) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
+            '<rect x="' + rx.toFixed(2) + '" y="' + padT + '" width="' + Math.max(2, rw).toFixed(2) + '" height="' + plotH + '" fill="transparent"/>' +
+            '<line class="chart-cursor-line" x1="' + cx.toFixed(1) + '" y1="' + padT + '" x2="' + cx.toFixed(1) + '" y2="' + baseY + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '</g>';
+      });
+
+      const svgHtml =
+        '<svg class="chart-svg iota-names-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="' + escAttr(isDe ? '.iota Ablauf-Verteilung nach Quartal' : '.iota Expiration Quarterly Histogram') + '">' +
+          gridSvg +
+          barsSvg +
+          xSvg +
+          hitsSvg +
+        '</svg>';
+      if (container) container.innerHTML = svgHtml;
+      return svgHtml;
+    }
+
+    /* ----- VIEW 2: NAME LENGTH DISTRIBUTION + ANNUAL IOTA PRICING ----- */
+    const dist = Array.isArray(nm.length_distribution) ? nm.length_distribution : [];
+    const padL = 136;
+    const padR = 200;
+    const padT = 34;
+    const rowH = 42;
+    const lh = padT + Math.max(1, dist.length) * rowH + 18;
+    const barMaxW = w - padL - padR;
+
+    if (!dist.length) {
+      const emptySvg = '<svg class="chart-svg iota-names-svg" viewBox="0 0 ' + w + ' 200" role="img" aria-label="IOTA Names Length Distribution"></svg>';
+      if (container) container.innerHTML = emptySvg;
+      return emptySvg;
+    }
+
+    const maxCnt = Math.max.apply(null, dist.map(function (d) { return Number(d.count || 0); }).concat([1]));
+    let svg =
+      '<text x="' + padL + '" y="18" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#000000">' + escText(isDe ? 'TOP-LEVEL .IOTA NAMENSLÄNGE & JAHRESPREIS (IOTA)' : 'TOP-LEVEL .IOTA NAME LENGTH & ANNUAL PRICING (IOTA)') + '</text>' +
+      '<text x="' + (w - 16) + '" y="18" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#737373">' + escText(isDe ? 'ANZAHL · ANTEIL · PREIS' : 'COUNT · SHARE · ANNUAL FEE') + '</text>' +
+      '<line x1="' + padL + '" y1="' + (padT - 6) + '" x2="' + (w - 16) + '" y2="' + (padT - 6) + '" stroke="#000000" stroke-width="1"/>';
+
+    dist.forEach(function (d, i) {
+      const y = padT + i * rowH;
+      const cnt = Number(d.count || 0);
+      const bw = cnt > 0 ? Math.max(4, (cnt / maxCnt) * barMaxW) : 0;
+      const priceIota = Number(d.annual_price_iota || 50);
+      const col = d.tier === '3' ? '#B45309' : d.tier === '4' ? '#1E40AF' : '#0F766E';
+      const lbl = isDe ? String(d.label || d.tier).replace('chars', 'Zeichen') : String(d.label || d.tier);
+      const samples = Array.isArray(d.samples) ? d.samples.slice(0, 4).join(', ') : '';
+
+      const tipRows = [
+        [isDe ? 'Registrierte Top-Level Namen' : 'Registered Top-Level Names', fmtInt(cnt) + ' (' + Number(d.share_pct || 0).toFixed(2) + '%)', col],
+        [isDe ? 'Offizieller Jahrespreis' : 'Annual Registration Fee', fmtIotaExact(priceIota, 0) + (isDe ? ' / Jahr' : ' / yr'), '#000000']
+      ];
+      if (samples) tipRows.push([isDe ? 'Beispiele' : 'Sample Names', samples, '#4A4A4A']);
+
+      svg +=
+        '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(lbl + ' · .iota') + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
+          '<rect x="0" y="' + y + '" width="' + w + '" height="' + rowH + '" fill="transparent"/>' +
+          '<line x1="' + padL + '" y1="' + (y + rowH) + '" x2="' + (w - 16) + '" y2="' + (y + rowH) + '" stroke="#EFEFEF" stroke-width="1"/>' +
+          '<text x="' + (padL - 12) + '" y="' + (y + 24) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="#000000">' + escText(lbl) + '</text>' +
+          '<rect x="' + padL + '" y="' + (y + 10) + '" width="' + barMaxW + '" height="20" fill="#FAFAFA"/>' +
+          '<rect x="' + padL + '" y="' + (y + 10) + '" width="' + bw.toFixed(1) + '" height="20" fill="' + col + '" fill-opacity="0.82"/>' +
+          '<text x="' + (w - 16) + '" y="' + (y + 24) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="500" fill="#000000">' +
+            fmtInt(cnt) + ' <tspan fill="#737373" font-weight="400">(' + Number(d.share_pct || 0).toFixed(1) + '%)</tspan> · <tspan fill="' + col + '" font-weight="600">' + fmtInt(priceIota) + ' IOTA/yr</tspan>' +
+          '</text>' +
+        '</g>';
+    });
+
+    const svgHtml =
+      '<svg class="chart-svg iota-names-svg" viewBox="0 0 ' + w + ' ' + lh + '" role="img" aria-label="' + escAttr(isDe ? '.iota Namenslänge und Preise' : '.iota Name Length Distribution') + '">' +
+        svg +
+      '</svg>';
+    if (container) container.innerHTML = svgHtml;
+    return svgHtml;
+  }
+
+  /* ------------------------------------------------------------------------
+     9F. Weekly Gas Fee Percentiles Chart (#network/wallets-builders)
+         scope: 'organic' | 'all_ptb', gasType: 'comp' | 'net',
+         unit: 'iota' | 'usd', windowWeeks: 13 | 27.
+         Plots P50 (Emerald), P75 (Cobalt, when present), P95 (Amber), P99 (dashed Crimson).
+         Supports BOTH (containerEl, gasPercentiles, opts) and (gasPercentiles, opts).
+     ------------------------------------------------------------------------ */
+  function renderGasPercentilesChart(arg1, arg2, arg3) {
+    let container = null;
+    let source = null;
+    let opts = {};
+    if (isDomContainer(arg1)) {
+      container = arg1;
+      source = arg2;
+      opts = arg3 || {};
+    } else if (arg1 === null && arg2 && typeof arg2 === 'object') {
+      source = arg2;
+      opts = arg3 || {};
+    } else {
+      source = arg1;
+      opts = arg2 || {};
+    }
+
+    const lang = (opts && opts.lang) || 'en';
+    const isDe = lang === 'de';
+    const scope = (opts && opts.scope === 'all_ptb') ? 'all_ptb' : 'organic';
+    const gasType = (opts && opts.gasType === 'net') ? 'net' : 'comp';
+    const unit = (opts && opts.unit === 'usd') ? 'usd' : 'iota';
+    const winWeeks = Number((opts && opts.windowWeeks) || 27);
+
+    const w = 1080;
+    const h = 278;
+    const padL = 78;
+    const padR = 114;
+    const padT = 34;
+    const padB = 36;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+    const baseY = padT + plotH;
+
+    const gp = (source && source.network_adoption && source.network_adoption.gas_percentiles)
+      ? source.network_adoption.gas_percentiles
+      : (source || {});
+    const spotUsd = Number(
+      gp.iota_spot_usd ||
+      (source && source.market_and_derivatives && source.market_and_derivatives.spot_reference_price_usd) ||
+      0.0242
+    );
+    const mult = unit === 'usd' ? spotUsd : 1;
+
+    let rows = Array.isArray(gp.weekly_series) ? gp.weekly_series.slice() : [];
+    if (winWeeks > 0 && rows.length > winWeeks) {
+      rows = rows.slice(-winWeeks);
+    }
+
+    if (!rows.length) {
+      const emptySvg = '<svg class="chart-svg gas-percentiles-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Gas Fee Percentiles"></svg>';
+      if (container) container.innerHTML = emptySvg;
+      return emptySvg;
+    }
+
+    const prefix = (scope === 'all_ptb' ? 'all' : 'org') + '_' + gasType;
+    const hasP75 = rows.some(function (r) { return r[prefix + '_p75'] != null; });
+
+    const pDefs = [
+      { key: prefix + '_p50', label: 'P50', color: '#15803D', width: '2.1', dash: '' },
+      { key: prefix + '_p75', label: 'P75', color: '#1E40AF', width: '1.7', dash: '' },
+      { key: prefix + '_p95', label: 'P95', color: '#B45309', width: '1.85', dash: '' },
+      { key: prefix + '_p99', label: 'P99', color: '#DC2626', width: '1.7', dash: '4 3' }
+    ].filter(function (pd) { return pd.label !== 'P75' || hasP75; });
+
+    const n = rows.length;
+    let maxVal = 0;
+    rows.forEach(function (r) {
+      pDefs.forEach(function (pd) {
+        const v = Number(r[pd.key] || 0) * mult;
+        if (v > maxVal) maxVal = v;
+      });
+    });
+    const yMax = niceCeilingDiv4(Math.max(maxVal * 1.14, unit === 'usd' ? 0.00004 : 0.002));
+
+    function xPos(i) { return n === 1 ? padL + plotW / 2 : padL + (i / (n - 1)) * plotW; }
+    function yPos(v) { return padT + (1 - Math.max(0, Number(v || 0)) / yMax) * plotH; }
+
+    function fmtGasVal(v) {
+      if (unit === 'usd') {
+        if (v === 0) return '$0';
+        return '$' + (v < 0.001 ? v.toFixed(6) : v.toFixed(4));
+      }
+      if (v === 0) return '0';
+      return v < 0.01 ? v.toFixed(4) : v.toFixed(3);
+    }
+
+    function fmtGasValTip(v) {
+      if (unit === 'usd') return '$' + Number(v || 0).toFixed(6);
+      return Number(v || 0).toFixed(6).replace(/0+$/, '').replace(/\.$/, '') + ' IOTA';
+    }
+
+    let gridSvg = '';
+    for (let t = 0; t <= 4; t++) {
+      const v = (yMax / 4) * t;
+      const y = yPos(v);
+      gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
+      gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="' + (t === 0 ? '#000000' : '#737373') + '">' + fmtGasVal(v) + '</text>';
+    }
+
+    const scopeTxt = scope === 'all_ptb'
+      ? (isDe ? 'ALLE PTBS' : 'ALL FEE-PAYING PTBS')
+      : (isDe ? 'NON-HFT ORGANISCH' : 'NON-HFT ORGANIC');
+    const typeTxt = gasType === 'net'
+      ? (isDe ? 'NETTO-GAS (INKL. SPEICHER-KAUTION)' : 'NET GAS (INCL. STORAGE DEPOSIT)')
+      : (isDe ? 'RECHEN-GAS (COMP)' : 'COMPUTATION GAS');
+    gridSvg += '<text x="' + padL + '" y="17" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#000000">' + escText(scopeTxt + ' · ' + typeTxt + ' (' + (unit === 'usd' ? 'USD' : 'IOTA') + ')') + '</text>';
+    gridSvg += '<text x="' + (w - padR) + '" y="17" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9" fill="#737373">' + escText('P50 · ' + (hasP75 ? 'P75 · ' : '') + 'P95 · P99') + '</text>';
+
+    let seriesSvg = '';
+    const badges = [];
+    const ptsByKey = {};
+    pDefs.forEach(function (pd) {
+      const pts = rows.map(function (r, i) {
+        const val = Number(r[pd.key] || 0) * mult;
+        return [xPos(i), yPos(val), val];
+      });
+      ptsByKey[pd.key] = pts;
+      const poly = pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+      seriesSvg += '<polyline points="' + poly + '" fill="none" stroke="' + pd.color + '" stroke-width="' + pd.width + '"' + (pd.dash ? ' stroke-dasharray="' + pd.dash + '"' : '') + '/>';
+      const lp = pts[n - 1];
+      seriesSvg += '<rect x="' + (lp[0] - 2.6).toFixed(1) + '" y="' + (lp[1] - 2.6).toFixed(1) + '" width="5.2" height="5.2" fill="' + pd.color + '"/>';
+      badges.push({ naturalY: lp[1], label: pd.label + ' ' + fmtGasVal(lp[2]), color: pd.color });
+    });
+
+    // Collision-resolved right-edge percentile badges
+    badges.sort(function (a, b) { return a.naturalY - b.naturalY; });
+    const minGap = 20;
+    badges.forEach(function (b) { b.y = Math.max(padT + 10, Math.min(baseY - 10, b.naturalY)); });
+    for (let bi = 1; bi < badges.length; bi++) {
+      if (badges[bi].y < badges[bi - 1].y + minGap) badges[bi].y = badges[bi - 1].y + minGap;
+    }
+    if (badges.length && badges[badges.length - 1].y > baseY - 10) {
+      badges[badges.length - 1].y = baseY - 10;
+      for (let bi = badges.length - 2; bi >= 0; bi--) {
+        if (badges[bi].y > badges[bi + 1].y - minGap) badges[bi].y = Math.max(padT + 10, badges[bi + 1].y - minGap);
+      }
+    }
+    const badgeX = w - padR + 8;
+    const badgeW = padR - 14;
+    const endX = xPos(n - 1);
+    badges.forEach(function (b) {
+      seriesSvg += '<line x1="' + (endX + 3).toFixed(1) + '" y1="' + b.naturalY.toFixed(1) + '" x2="' + (badgeX - 2).toFixed(1) + '" y2="' + b.y.toFixed(1) + '" stroke="' + b.color + '" stroke-width="1" stroke-opacity="0.6"/>';
+      seriesSvg += '<rect x="' + badgeX + '" y="' + (b.y - 8.5).toFixed(1) + '" width="' + badgeW + '" height="17" fill="#FFFFFF" stroke="' + b.color + '" stroke-width="1"/>';
+      seriesSvg += '<text x="' + (badgeX + 5) + '" y="' + (b.y + 3).toFixed(1) + '" font-family="IBM Plex Mono, monospace" font-size="8.8" font-weight="600" fill="' + b.color + '">' + escText(b.label) + '</text>';
+    });
+
+    const xIdx = pickLabelIndices(n, 7);
+    let xSvg = '';
+    let lastTickX = -999;
+    xIdx.forEach(function (i) {
+      const x = xPos(i);
+      if (x - lastTickX < 74) return;
+      lastTickX = x;
+      xSvg += '<line x1="' + x.toFixed(1) + '" y1="' + baseY + '" x2="' + x.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="#000000" stroke-width="1"/>';
+      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + fmtDateAxis(rows[i].week_utc, false) + '</text>';
+    });
+
+    const bandW = n > 1 ? plotW / (n - 1) : plotW;
+    let hitsSvg = '';
+    rows.forEach(function (r, i) {
+      const x = xPos(i);
+      const rx = Math.max(padL, x - bandW / 2);
+      const rw = Math.min(w - padR, x + bandW / 2) - rx;
+      const tipRows = pDefs.slice().reverse().map(function (pd) {
+        return [pd.label, fmtGasValTip(Number(r[pd.key] || 0) * mult), pd.color];
+      });
+      tipRows.push(['---', '', '']);
+      tipRows.push([
+        scope === 'all_ptb' ? (isDe ? 'Wochen-PTBs' : 'Weekly PTBs') : (isDe ? 'Wochen-TX (Organisch)' : 'Weekly Organic TX'),
+        fmtInt(scope === 'all_ptb' ? r.ptb_tx : r.organic_tx),
+        '#4A4A4A'
+      ]);
+      const p50Pt = ptsByKey[prefix + '_p50'][i];
+      hitsSvg +=
+        '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr((isDe ? 'Woche ab ' : 'Week of ') + r.week_utc + ' · UTC') + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
+          '<rect x="' + rx.toFixed(2) + '" y="' + padT + '" width="' + Math.max(2, rw).toFixed(2) + '" height="' + plotH + '" fill="transparent"/>' +
+          '<line class="chart-cursor-line" x1="' + padL + '" y1="' + p50Pt[1].toFixed(1) + '" x2="' + x.toFixed(1) + '" y2="' + p50Pt[1].toFixed(1) + '" stroke="#D4D4D4" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '<line class="chart-cursor-line" x1="' + x.toFixed(1) + '" y1="' + padT + '" x2="' + x.toFixed(1) + '" y2="' + baseY + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '<rect class="chart-cursor-line" x="' + (p50Pt[0] - 3.2).toFixed(1) + '" y="' + (p50Pt[1] - 3.2).toFixed(1) + '" width="6.4" height="6.4" fill="#15803D" stroke="#FFFFFF" stroke-width="1"/>' +
+        '</g>';
+    });
+
+    const svgHtml =
+      '<svg class="chart-svg gas-percentiles-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="' + escAttr(isDe ? 'Wöchentliche Gas-Gebühren-Perzentile' : 'Weekly Gas Fee Percentiles Chart') + '">' +
+        gridSvg +
+        seriesSvg +
+        xSvg +
+        hitsSvg +
+      '</svg>';
+    if (container) container.innerHTML = svgHtml;
+    return svgHtml;
+  }
+
+  global.IOTA_CHARTS = {
+    formatDateWithWeekday: formatDateWithWeekday,
+    formatDateWithWeekdayShort: formatDateWithWeekdayShort,
+    renderKpiSparkline: renderKpiSparkline,
+    renderKpiNetflowSparkline: renderKpiNetflowSparkline,
+    renderInlineSparkline: renderInlineSparkline,
+    renderSignalVsNoiseChart: renderSignalVsNoiseChart,
+    renderRealWorldDonutChart: renderRealWorldDonutChart,
+    renderEntityDailyChart: renderEntityDailyChart,
+    renderExchangeNetflowChart: renderExchangeNetflowChart,
+    renderMirrorFlowBar: renderMirrorFlowBar,
+    renderWhaleFlowChart: renderWhaleFlowChart,
+    renderWalletTrajectoryChart: renderWalletTrajectoryChart,
+    renderRealMarketsForensicsChart: renderRealMarketsForensicsChart,
+    renderRealYieldExplainerChart: renderRealYieldExplainerChart,
+    renderEpochBurnChart: renderEpochBurnChart,
+    renderStorageFundChart: renderStorageFundChart,
+    renderValidatorHistoryChart: renderValidatorHistoryChart,
+    renderCombinedTvlChart: renderCombinedTvlChart,
+    renderRealMarketsVaultChart: renderRealMarketsVaultChart,
+    renderHistoricalTvlChart: renderHistoricalTvlChart,
+    renderRealWorldProjectionChart: renderRealWorldProjectionChart,
+    renderUptimeBarcode: renderUptimeBarcode,
+    renderEcosystemStackDiagram: renderEcosystemStackDiagram,
+    renderAdoptionMomentumChart: renderAdoptionMomentumChart,
+    renderBridgeNetflowChart: renderBridgeNetflowChart,
+    renderNakamotoTrendChart: renderNakamotoTrendChart,
+    renderVusdPegHistoryChart: renderVusdPegHistoryChart,
+    renderAllTimeDexVolumeChart: renderAllTimeDexVolumeChart,
+    renderRealMarketsCoinChart: renderRealMarketsCoinChart,
+    renderLstExchangeRateChart: renderLstExchangeRateChart,
+    renderIotaNamesExpirationChart: renderIotaNamesExpirationChart,
+    renderGasPercentilesChart: renderGasPercentilesChart
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

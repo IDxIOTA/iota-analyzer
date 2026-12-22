@@ -1,0 +1,231 @@
+name: Refresh Mainnet Snapshot
+
+on:
+  schedule:
+    # Run every 2 hours at :15 UTC (12 runs/day = 360-372 runs/month):
+    # - Cloudflare Pages Free Tier: <= 372 / 500 builds/month (<= 74.4% cap, ~128 builds headroom)
+    # - Sentio SQL Free Tier: ~360 x 200k SU = ~72M / 200M SU/month (~36% cap)
+    # - GitHub Actions: Unlimited on public repo (for private free repo 2,000 min/mo, switch to '15 */3 * * *')
+    - cron: '15 */2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-snapshot
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    name: Fetch, Verify & Commit Live Snapshot
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: 'pipeline/requirements.txt'
+
+      - name: Install pipeline dependencies
+        run: pip install --no-cache-dir -r pipeline/requirements.txt
+
+      - name: Fetch live IOTA mainnet snapshot
+        env:
+          SENTIO_API_KEY: ${{ secrets.SENTIO_API_KEY }}
+          SENTIO_PROJECT_SLUG: ${{ vars.SENTIO_PROJECT_SLUG }}
+        run: python pipeline/fetch_snapshot.py
+
+      - name: Verify snapshot integrity, Sentio health, key entities, size budget & IOTA unit invariant
+        env:
+          HAS_SENTIO_KEY: ${{ secrets.SENTIO_API_KEY != '' }}
+        run: |
+          python - <<'PY'
+          import gzip
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          # Enforce strict IOTA-only unit invariant across all generated artifacts
+          FORBIDDEN_UNIT_RE = re.compile(r"(?i)\b(?:[nkmgt]i" + r"ota|s" + r"mr)\b")
+          MIN_BYTES = 100_000          # 100 KB sanity floor (prevent committing empty/truncated snapshot)
+          MAX_BYTES = 10_000_000       # 10 MB safety ceiling (Cloudflare Pages hard cap is 25 MiB)
+
+          root_json_path = Path("data/snapshot.json")
+          web_json_path = Path("web/data/snapshot.json")
+          web_js_path = Path("web/data/snapshot.js")
+
+          for required_path in (root_json_path, web_json_path, web_js_path):
+              assert required_path.exists(), f"Missing required snapshot output: {required_path}"
+
+          root_raw = root_json_path.read_text(encoding="utf-8")
+          web_raw = web_json_path.read_text(encoding="utf-8")
+          assert root_raw == web_raw, "data/snapshot.json and web/data/snapshot.json are out of sync"
+
+          for p, raw in ((root_json_path, root_raw), (web_json_path, web_raw)):
+              size_bytes = len(raw.encode("utf-8"))
+              assert MIN_BYTES <= size_bytes <= MAX_BYTES, (
+                  f"{p}: size {size_bytes:,} bytes outside allowed budget [{MIN_BYTES:,}..{MAX_BYTES:,}]"
+              )
+              hits = FORBIDDEN_UNIT_RE.findall(raw)
+              assert not hits, f"{p}: forbidden unit strings detected ({len(hits)} hits)"
+
+          data = json.loads(root_raw)
+          meta = data.get("meta") or {}
+          assert meta.get("unit_invariant") == "IOTA", (
+              f"Invalid or missing meta.unit_invariant: {meta.get('unit_invariant')!r}"
+          )
+
+          # Verify JS fallback bundle matches JSON and passes size + unit invariant checks
+          js_raw = web_js_path.read_text(encoding="utf-8")
+          js_bytes = len(js_raw.encode("utf-8"))
+          assert MIN_BYTES <= js_bytes <= MAX_BYTES + 1024, (
+              f"{web_js_path}: size {js_bytes:,} bytes outside allowed budget"
+          )
+          prefix = "window.__IOTA_SNAPSHOT__ = "
+          assert js_raw.startswith(prefix), f"{web_js_path}: unexpected JS wrapper prefix"
+          payload = js_raw[len(prefix):].rstrip()
+          assert payload.endswith(";"), f"{web_js_path}: missing trailing semicolon"
+          assert payload[:-1] == root_raw.rstrip(), f"{web_js_path}: JS payload differs from snapshot.json"
+          js_hits = FORBIDDEN_UNIT_RE.findall(js_raw)
+          assert not js_hits, f"{web_js_path}: forbidden unit strings detected ({len(js_hits)} hits)"
+
+          # Verify key real-world entities are present in entity_directory
+          entities = data.get("entity_directory") or {}
+          assert isinstance(entities, dict), "entity_directory missing or not an object"
+          for req_entity in ("jumbo-block", "iota-trade-finance", "twin-immutable-proof"):
+              assert req_entity in entities, (
+                  f"Required entity '{req_entity}' missing from entity_directory"
+              )
+
+          # Verify Sentio historical snapshot health when SENTIO_API_KEY is configured
+          # (prevents overwriting a good historical snapshot during transient Sentio outages)
+          has_sentio_key = os.environ.get("HAS_SENTIO_KEY", "").lower() == "true"
+          sentio = data.get("sentio_historical") or {}
+          sentio_status = sentio.get("status")
+          daily_rows = sentio.get("daily_activity_all") or []
+          sentio_su = ((sentio.get("source") or {}).get("total_runtime_cost_su")) or 0
+
+          if has_sentio_key:
+              assert sentio_status == "ok", (
+                  f"SENTIO_API_KEY is set, but sentio_historical.status={sentio_status!r}. "
+                  "Aborting commit to keep last known-good snapshot live."
+              )
+              assert len(daily_rows) >= 180, (
+                  f"Expected >= 180 complete UTC days in sentio_historical.daily_activity_all, got {len(daily_rows)}"
+              )
+          else:
+              print("WARNING: SENTIO_API_KEY secret is not configured; Sentio historical SQL check skipped.")
+
+          gzip_bytes = len(gzip.compress(root_raw.encode("utf-8")))
+          jb = entities["jumbo-block"]
+          tf = entities["iota-trade-finance"]
+          jb_tel = jb.get("anchor_telemetry") or {}
+          print(
+              f"Verified snapshot integrity: {len(root_raw.encode('utf-8')):,} bytes raw "
+              f"({gzip_bytes:,} bytes gzipped) | unit_invariant=IOTA (0 forbidden hits)"
+          )
+          print(
+              f"Verified entities: jumbo-block (status={jb.get('status')}, "
+              f"verified_plants={jb_tel.get('active_verified_plants', 'n/a')}), "
+              f"iota-trade-finance (status={tf.get('status')}), "
+              f"twin-immutable-proof (status={entities['twin-immutable-proof'].get('status')})"
+          )
+          if sentio_status == "ok":
+              proj_monthly_su = int(sentio_su) * 360
+              pct_free = (proj_monthly_su / 200_000_000.0) * 100.0
+              print(
+                  f"Verified Sentio SQL: status=ok | {len(daily_rows)} complete UTC days | "
+                  f"{sentio_su:,} SU this run (~{proj_monthly_su / 1e6:.1f}M SU/mo = {pct_free:.1f}% of 200M free tier)"
+              )
+          PY
+
+      - name: Check for meaningful snapshot data changes
+        id: diffcheck
+        run: |
+          python - <<'PY'
+          import copy
+          import json
+          import os
+          import subprocess
+          from pathlib import Path
+
+          def strip_volatile(obj):
+              cleaned = copy.deepcopy(obj)
+              meta = cleaned.get("meta")
+              if isinstance(meta, dict):
+                  meta.pop("generated_at_utc", None)
+                  src = meta.get("source_status")
+                  if isinstance(src, dict):
+                      for entry in src.values():
+                          if isinstance(entry, dict):
+                              entry.pop("latency_ms", None)
+              sh = cleaned.get("sentio_historical")
+              if isinstance(sh, dict):
+                  sh_src = sh.get("source")
+                  if isinstance(sh_src, dict):
+                      sh_src.pop("total_runtime_cost_su", None)
+                      qstats = sh_src.get("query_stats")
+                      if isinstance(qstats, dict):
+                          for q in qstats.values():
+                              if isinstance(q, dict):
+                                  q.pop("compute_cost_ms", None)
+                                  q.pop("runtime_cost_su", None)
+                                  q.pop("is_cached", None)
+              return cleaned
+
+          new_data = json.loads(Path("data/snapshot.json").read_text(encoding="utf-8"))
+          res = subprocess.run(
+              ["git", "show", "HEAD:data/snapshot.json"],
+              capture_output=True,
+              text=True,
+              encoding="utf-8",
+          )
+
+          changed = True
+          if res.returncode == 0 and res.stdout.strip():
+              try:
+                  old_data = json.loads(res.stdout)
+                  if strip_volatile(old_data) == strip_volatile(new_data):
+                      changed = False
+              except Exception:
+                  changed = True
+
+          gh_out = os.environ.get("GITHUB_OUTPUT")
+          if gh_out:
+              with open(gh_out, "a", encoding="utf-8") as fh:
+                  fh.write(f"meaningful_change={'true' if changed else 'false'}\n")
+          if changed:
+              print("Meaningful on-chain/market data change detected; proceeding to commit.")
+          else:
+              print("No meaningful data change (only timestamp/latency metadata differed). Skipping commit to preserve build quota.")
+          PY
+
+      - name: Commit and push updated snapshot
+        if: steps.diffcheck.outputs.meaningful_change == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          PATHS=("data/snapshot.json" "web/data/snapshot.json" "web/data/snapshot.js")
+          git add -- "${PATHS[@]}"
+
+          if git diff --cached --quiet -- "${PATHS[@]}"; then
+            echo "No staged snapshot differences to commit."
+            exit 0
+          fi
+
+          TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          BRANCH="${GITHUB_REF_NAME:-$(git rev-parse --abbrev-ref HEAD)}"
+          git commit -m "data: refresh mainnet snapshot (${TIMESTAMP})"
+          git pull --rebase origin "${BRANCH}"
+          git push origin "HEAD:${BRANCH}"

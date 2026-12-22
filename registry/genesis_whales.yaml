@@ -1,0 +1,126 @@
+# IOTA Analyzer — Verified Non-CEX Genesis Whales, Timelocks & Large Stakers Registry
+#
+# Forensic registry of top non-CEX IOTA Mainnet addresses spanning:
+#   - Foundation / Stardust Vesting Timelocks (`timelock_vesting`)
+#   - Large Delegated Stakers (`large_staker`)
+#   - Dormant Genesis Whales (`dormant_genesis_whale`)
+#
+# Invariants:
+#   - Every address below is a full 64-hex normalized IOTA Mainnet address verified live
+#     against api.mainnet.iota.cafe (`iotax_getBalance`, `iotax_getStakes`,
+#     `iotax_getTimelockedStakes`, `iotax_getOwnedObjects`) and Sentio ClickHouse.
+#   - Strictly non-CEX wallets; verified CEX custody and unattributed exchange clusters
+#     remain exclusively in `registry/cex_wallets.yaml`.
+#   - All balances and deltas derived from this registry are strictly in whole `IOTA`.
+
+schema_version: "1.1.0"
+network: "iota-mainnet"
+verified_at_utc: "2026-12-22T18:15:00Z"
+
+categories:
+  timelock_vesting:
+    label: "Foundation / Stardust Vesting Timelocks"
+    description: "Genesis Stardust vesting wallets holding active timelocked validator stakes and/or 0x2::timelock::TimeLock vesting containers."
+  foundation_ops:
+    label: "IOTA Foundation Operations & Treasury"
+    description: "Verified IOTA Foundation operational treasury and ecosystem funding wallets (distinct from CEX hot/cold custody)."
+  large_staker:
+    label: "Large Delegated Stakers"
+    description: "Top single-validator institutional or whale delegator accounts (distinct from liquid CEX hot/cold wallets)."
+  dormant_genesis_whale:
+    label: "Dormant Genesis Whales"
+    description: "High-balance Genesis accounts holding unstaked liquid IOTA with zero outbound movement since May 5, 2025 Genesis."
+
+wallets:
+  # ============================================================================
+  # FOUNDATION / STARDUST VESTING TIMELOCKS
+  # ============================================================================
+
+  - id: "timelock-vesting-1"
+    label: "Ecosystem / Foundation Vesting Vault #1"
+    category: "timelock_vesting"
+    address: "0x1f84eae76c229e398dc96661117f4e1e59d5cd507fb1efa2d382cf3dd0cedbbb"
+    verified_live: true
+    note: "Stardust vesting vault with 119.42M IOTA timelocked stake (unlocking through Sep 2027 across 17 validators) plus 64.81M IOTA unlocked stake across 25 validators."
+
+  - id: "timelock-vesting-2"
+    label: "Ecosystem / Foundation Vesting Vault #2"
+    category: "timelock_vesting"
+    address: "0xb8b0ee6dbbc2c663135c1d0e0969b0aaffedc849064704c75c0837b6f05f1a5b"
+    verified_live: true
+    note: "Twin Stardust vesting vault with 119.42M IOTA timelocked stake (unlocking through Sep 2027 across 11 validators) plus 131.14M IOTA unlocked stake across 23 validators."
+
+  - id: "timelock-vesting-3"
+    label: "Stardust Vesting Wallet #3 (Unclaimed Timelocks)"
+    category: "timelock_vesting"
+    address: "0x06e2b4a0cfb2fd4abbe3d3ad8dd4ac12875ab3b94bea828b65ae52dcc0a78218"
+    verified_live: true
+    note: "Genesis Stardust migration wallet holding 19.40M liquid IOTA plus 11 unstaked 0x2::timelock::TimeLock vesting objects (329k IOTA); untouched since May 2025 Genesis."
+
+  - id: "timelock-vesting-4"
+    label: "Stardust Vesting Wallet #4 (Unclaimed Timelocks)"
+    category: "timelock_vesting"
+    address: "0xff30d4441fb00fd2d6886e3df1f31a77ee2e17f34a38304942ae7feccf14ed68"
+    verified_live: true
+    note: "Genesis Stardust migration wallet holding 16.11M liquid IOTA plus 11 unstaked 0x2::timelock::TimeLock vesting objects (262k IOTA); untouched since May 2025 Genesis."
+
+  # ============================================================================
+  # IOTA FOUNDATION OPERATIONS & ECOSYSTEM TREASURY
+  # ============================================================================
+
+  - id: "foundation-ops-1"
+    label: "IOTA Foundation Operations / Ecosystem Treasury"
+    category: "foundation_ops"
+    address: "0x2c906c6d64cd675290d61e8b83e34db35f251a43c90da9d8e4add63a916b9be2"
+    verified_live: true
+    note: "Proven IOTA Foundation operational treasury (~25.10M liquid IOTA; excised from Cluster U1 on 2026-12-22). Eight on-chain proofs: funded official IF validator registration (validator.r.mainnet.iota.cafe), IF Move framework deployer 0x56afb2ed..., Vesting Vault #2 gas top-ups, IF onboarding sponsor 0x855ded9c..., Salus v2 sponsor 0x2cbd3628..., GiveRep pools, and Dec 16 gate contract; 0 external CEX sweep sponsorships."
+
+  # ============================================================================
+  # LARGE DELEGATED STAKERS
+  # ============================================================================
+
+  - id: "staker-kiln-top"
+    label: "Kiln Top Delegator"
+    category: "large_staker"
+    address: "0xb9010ce4f84bf7510cd2af07061643d54d384a9e839f92abf661365381b77900"
+    verified_live: true
+    note: "Largest tracked single-validator delegator: 262.00M IOTA staked exclusively with Kiln plus active liquid IOTA balance."
+
+  - id: "staker-binance-validator-top"
+    label: "Binance Validator Top Delegator"
+    category: "large_staker"
+    address: "0xdad128da865ab192a517446372458525453181c7dca69d56f5e163c07c0cb642"
+    verified_live: true
+    note: "60.00M IOTA delegated exclusively to the binance active validator pool (tracked separately from liquid CEX custody)."
+
+  - id: "staker-p2p-top"
+    label: "P2P Validator Top Delegator"
+    category: "large_staker"
+    address: "0x511e108739d140466885c08b2eb493d79982faebe063610336d4822bac4f6d26"
+    verified_live: true
+    note: "42.40M IOTA delegated to P2P Validator plus 22.15M liquid IOTA balance."
+
+  # ============================================================================
+  # DORMANT GENESIS WHALES
+  # ============================================================================
+
+  - id: "genesis-whale-1"
+    label: "Dormant Genesis Whale #1 (100M IOTA)"
+    category: "dormant_genesis_whale"
+    address: "0x8fdb3e3f572db83587ce7b8448b8da75f38298fe8a750849600daed29936e01e"
+    verified_live: true
+    note: "Exact 100.00M IOTA liquid Genesis allocation with zero outbound or inbound movements since May 5, 2025 Genesis."
+
+  - id: "genesis-whale-2"
+    label: "Dormant Genesis Whale #2 (81.9M IOTA)"
+    category: "dormant_genesis_whale"
+    address: "0x96e5664b870afebcef5534732a067b877cfd3a70e83384b3e61e9ab92a4d3bab"
+    verified_live: true
+    note: "81.89M IOTA liquid Genesis allocation with zero outbound or inbound movements since May 5, 2025 Genesis."
+
+  - id: "genesis-whale-3"
+    label: "Dormant Genesis Whale #3 (37.0M IOTA)"
+    category: "dormant_genesis_whale"
+    address: "0x36149c837c7d35bb731b15a5a58ebc53984fffe90ddbc9e71dff0fb629342bae"
+    verified_live: true
+    note: "37.01M IOTA liquid Genesis allocation with zero outbound or inbound movements since May 5, 2025 Genesis."

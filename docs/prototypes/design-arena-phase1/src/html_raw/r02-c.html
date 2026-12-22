@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>R02-C 5-Col Micro-Spark Ledger</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+
+:root {
+  --bg: #FFFFFF;
+  --surface: #FAFAFA;
+  --ink: #000000;
+  --ink-2: #4A4A4A;
+  --ink-3: #737373;
+  --line: #E2E2E2;
+  --line-strong: #000000;
+  --cobalt: #1E40AF;
+  --teal: #0F766E;
+  --emerald: #15803D;
+  --ochre: #B45309;
+  --red: #DC2626;
+  --sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+  --index: "Courier Prime", ui-monospace, monospace;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 1600px;
+  height: 900px;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+}
+
+.num, .mono {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.idx {
+  font-family: var(--index);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+}
+
+.live-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: var(--emerald);
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+.tag-badge {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.tag-verified {
+  color: var(--emerald);
+  border-color: #B7DEC2;
+  background: #F4FBF6;
+}
+
+.tag-bot {
+  color: var(--ochre);
+  border-color: #EBD1A7;
+  background: #FEF9F0;
+}
+
+.tag-watch {
+  color: var(--ink-3);
+  border-color: #D8D8D8;
+  background: #FAFAFA;
+}
+
+.tag-pending {
+  color: var(--ochre);
+  border-color: #E6C99E;
+  background: #FDFBF7;
+}
+
+
+    .page {
+      width: 1600px;
+      height: 900px;
+      padding: 56px 64px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: #FFFFFF;
+    }
+    .sec-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding-bottom: 18px;
+      border-bottom: 1px solid #000000;
+    }
+    .sec-title {
+      margin: 6px 0 0;
+      font-size: 30px;
+      font-weight: 300;
+      letter-spacing: -0.02em;
+    }
+
+    /* 5-Column Micro-Spark Ledger */
+    .ledger-5 {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      border-bottom: 1px solid #E2E2E2;
+    }
+    .l-col {
+      padding: 28px 22px 26px;
+      border-right: 1px solid #E2E2E2;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 320px;
+    }
+    .l-col:first-child { padding-left: 0; }
+    .l-col:last-child { border-right: none; padding-right: 0; }
+    .l-idx {
+      font-family: var(--index);
+      font-size: 11px;
+      color: var(--ink-3);
+      margin-bottom: 8px;
+    }
+    .l-label {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-2);
+      margin-bottom: 14px;
+    }
+    .l-val {
+      font-family: var(--mono);
+      font-size: 26px;
+      font-weight: 500;
+      letter-spacing: -0.025em;
+      color: #000000;
+      line-height: 1.15;
+    }
+    .l-unit {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--ink-3);
+      margin-top: 4px;
+    }
+    .l-spark-wrap {
+      margin: 22px 0 14px;
+    }
+    .l-spark-cap {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--ink-3);
+      margin-top: 4px;
+    }
+    .l-foot {
+      border-top: 1px solid #F0F0F0;
+      padding-top: 12px;
+      font-size: 12px;
+      color: var(--ink-2);
+      line-height: 1.5;
+    }
+
+    /* Bottom Net Issuance & Yield Equation Panel */
+    .eq-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 44px;
+      border-top: 1px solid #000000;
+      padding-top: 26px;
+    }
+    .panel-k {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+      margin-bottom: 16px;
+    }
+    .eq-box {
+      background: #FAFAFA;
+      border: 1px solid #E2E2E2;
+      padding: 22px 26px;
+    }
+    
+  </style>
+</head>
+<body>
+
+    <div class="page">
+      <header class="sec-head">
+        <div>
+          <div class="idx" style="font-size:13px;color:#737373;">[ 01 ] MONETARY REALITY · 5-COLUMN MICRO-SPARK LEDGER</div>
+          <h1 class="sec-title">Epoch 584 / 585 Issuance, Burn &amp; Real Yield Parity</h1>
+        </div>
+        <div class="mono" style="font-size:12px;color:#4A4A4A;">
+          <span class="live-dot"></span>IOTA MAINNET · 7-EPOCH SPARK WINDOW (E578–E584)
+        </div>
+      </header>
+
+      <section class="ledger-5">
+        <!-- Col 1 -->
+        <div class="l-col">
+          <div>
+            <div class="l-idx">[ 01.1 ]</div>
+            <div class="l-label">Real Staking Yield</div>
+            <div class="l-val" style="font-size:34px;color:#15803D;">+5.19%</div>
+            <div class="l-unit">10.72% APY − 5.53% INFL.</div>
+          </div>
+          <div class="l-spark-wrap">
+            <svg width="100%" height="44" viewBox="0 0 240 44" fill="none">
+              <line x1="0" y1="40" x2="240" y2="40" stroke="#EFEFEF" stroke-width="1"/>
+              <polyline points="4,24 42,22 80,23 118,20 156,21 194,19 234,18" stroke="#15803D" stroke-width="2"/>
+              <rect x="231" y="15" width="6" height="6" fill="#15803D"/>
+            </svg>
+            <div class="l-spark-cap"><span>E578: +5.11%</span><span>E584: +5.19%</span></div>
+          </div>
+          <div class="l-foot">Non-staker real dilution:<br><span class="mono" style="color:#DC2626;font-weight:500;">-5.53% annualized</span></div>
+        </div>
+
+        <!-- Col 2 -->
+        <div class="l-col">
+          <div>
+            <div class="l-idx">[ 01.2 ]</div>
+            <div class="l-label">Total Staked</div>
+            <div class="l-val">2,433,335,711</div>
+            <div class="l-unit">IOTA · 48.20% OF SUPPLY</div>
+          </div>
+          <div class="l-spark-wrap">
+            <svg width="100%" height="44" viewBox="0 0 240 44" fill="none">
+              <line x1="0" y1="40" x2="240" y2="40" stroke="#EFEFEF" stroke-width="1"/>
+              <polyline points="4,27 42,25 80,24 118,22 156,21 194,19 234,17" stroke="#1E40AF" stroke-width="2"/>
+              <rect x="231" y="14" width="6" height="6" fill="#1E40AF"/>
+            </svg>
+            <div class="l-spark-cap"><span>47.91%</span><span>48.20%</span></div>
+          </div>
+          <div class="l-foot">Total: <span class="mono">5,048,527,851 IOTA</span><br>Circ.: <span class="mono">4,788,749,220 IOTA</span></div>
+        </div>
+
+        <!-- Col 3 -->
+        <div class="l-col">
+          <div>
+            <div class="l-idx">[ 01.3 ]</div>
+            <div class="l-label">Epoch 584 Issuance</div>
+            <div class="l-val">+767,001</div>
+            <div class="l-unit">IOTA MINTED / 24H</div>
+          </div>
+          <div class="l-spark-wrap">
+            <svg width="100%" height="44" viewBox="0 0 240 44" fill="none">
+              <line x1="0" y1="40" x2="240" y2="40" stroke="#EFEFEF" stroke-width="1"/>
+              <polyline points="4,20 42,20 80,20 118,20 156,20 194,20 234,20" stroke="#000000" stroke-width="2"/>
+              <rect x="231" y="17" width="6" height="6" fill="#000000"/>
+            </svg>
+            <div class="l-spark-cap"><span>FIXED SCHEDULE</span><span>+767,001 IOTA</span></div>
+          </div>
+          <div class="l-foot">Annualized net inflation:<br><span class="mono" style="color:#000000;font-weight:500;">5.53% / year</span></div>
+        </div>
+
+        <!-- Col 4 -->
+        <div class="l-col">
+          <div>
+            <div class="l-idx">[ 01.4 ]</div>
+            <div class="l-label">Epoch 584 Gas Burned</div>
+            <div class="l-val" style="color:#B45309;">-2,268</div>
+            <div class="l-unit">IOTA BURNED · 0.30% RATIO</div>
+          </div>
+          <div class="l-spark-wrap">
+            <svg width="100%" height="44" viewBox="0 0 240 44" fill="none">
+              <line x1="0" y1="40" x2="240" y2="40" stroke="#EFEFEF" stroke-width="1"/>
+              <polyline points="4,29 42,26 80,31 118,16 156,25 194,24 234,22" stroke="#B45309" stroke-width="2"/>
+              <rect x="231" y="19" width="6" height="6" fill="#B45309"/>
+            </svg>
+            <div class="l-spark-cap"><span>0.26%</span><span>0.30% OF MINT</span></div>
+          </div>
+          <div class="l-foot">Net 24h Issuance:<br><span class="mono" style="color:#000000;font-weight:500;">+764,733 IOTA / 24h</span></div>
+        </div>
+
+        <!-- Col 5 -->
+        <div class="l-col">
+          <div>
+            <div class="l-idx">[ 01.5 ]</div>
+            <div class="l-label">Storage Fund</div>
+            <div class="l-val">42,540</div>
+            <div class="l-unit">IOTA LOCKED DEPOSITS</div>
+          </div>
+          <div class="l-spark-wrap">
+            <svg width="100%" height="44" viewBox="0 0 240 44" fill="none">
+              <line x1="0" y1="40" x2="240" y2="40" stroke="#EFEFEF" stroke-width="1"/>
+              <polyline points="4,30 42,28 80,26 118,23 156,21 194,18 234,15" stroke="#0F766E" stroke-width="2"/>
+              <rect x="231" y="12" width="6" height="6" fill="#0F766E"/>
+            </svg>
+            <div class="l-spark-cap"><span>E578</span><span>+42,540 IOTA</span></div>
+          </div>
+          <div class="l-foot">Protocol deposit rule:<br><span class="mono" style="color:#0F766E;font-weight:500;">100% refundable objects</span></div>
+        </div>
+      </section>
+
+      <section class="eq-grid">
+        <div class="eq-box">
+          <div class="panel-k">Epoch 584 Net Issuance Equation (24h Settlement)</div>
+          <svg width="100%" height="148" viewBox="0 0 740 148" fill="none">
+            <!-- Gross Issuance Bar -->
+            <text x="0" y="18" fill="#4A4A4A" font-family="IBM Plex Mono" font-size="11">GROSS EPOCH ISSUANCE</text>
+            <text x="740" y="18" text-anchor="end" fill="#000000" font-family="IBM Plex Mono" font-size="13" font-weight="600">+767,001 IOTA (100.00%)</text>
+            <line x1="0" y1="30" x2="740" y2="30" stroke="#000000" stroke-width="2"/>
+
+            <!-- Gas Burn Offset -->
+            <text x="0" y="68" fill="#B45309" font-family="IBM Plex Mono" font-size="11">LESS: PROTOCOL GAS BURNED (0.30%)</text>
+            <text x="740" y="68" text-anchor="end" fill="#B45309" font-family="IBM Plex Mono" font-size="13" font-weight="600">-2,268 IOTA (0.30%)</text>
+            <line x1="0" y1="80" x2="740" y2="80" stroke="#E8E8E8" stroke-width="1"/>
+            <line x1="732" y1="80" x2="740" y2="80" stroke="#B45309" stroke-width="3"/>
+
+            <!-- Net Issuance -->
+            <text x="0" y="120" fill="#1E40AF" font-family="IBM Plex Mono" font-size="11" font-weight="600">= NET EPOCH 584 ISSUANCE</text>
+            <text x="740" y="120" text-anchor="end" fill="#1E40AF" font-family="IBM Plex Mono" font-size="14" font-weight="600">+764,733 IOTA / 24h (99.70%)</text>
+            <line x1="0" y1="134" x2="732" y2="134" stroke="#1E40AF" stroke-width="2"/>
+            <line x1="732" y1="128" x2="732" y2="140" stroke="#1E40AF" stroke-width="1"/>
+          </svg>
+        </div>
+
+        <div class="eq-box">
+          <div class="panel-k">Staker vs. Non-Staker Real Return Ruler</div>
+          <svg width="100%" height="148" viewBox="0 0 560 148" fill="none">
+            <!-- Zero line at x=210 (scale: -6% -> x=30, 0% -> x=210, +12% -> x=550; ~28.3px per 1%) -->
+            <line x1="210" y1="8" x2="210" y2="122" stroke="#000000" stroke-width="1" stroke-dasharray="3 3"/>
+            <text x="210" y="140" text-anchor="middle" fill="#737373" font-family="IBM Plex Mono" font-size="10">0.00%</text>
+            <text x="53" y="140" text-anchor="middle" fill="#737373" font-family="IBM Plex Mono" font-size="10">-5.53%</text>
+            <text x="357" y="140" text-anchor="middle" fill="#737373" font-family="IBM Plex Mono" font-size="10">+5.19%</text>
+            <text x="514" y="140" text-anchor="middle" fill="#737373" font-family="IBM Plex Mono" font-size="10">+10.72%</text>
+
+            <!-- Row 1: Nominal APY -->
+            <text x="0" y="26" fill="#4A4A4A" font-family="IBM Plex Sans" font-size="12">Nominal Staking APY</text>
+            <line x1="210" y1="36" x2="514" y2="36" stroke="#4A4A4A" stroke-width="2"/>
+            <rect x="511" y="33" width="6" height="6" fill="#4A4A4A"/>
+
+            <!-- Row 2: Real Staking Yield -->
+            <text x="0" y="68" fill="#15803D" font-family="IBM Plex Sans" font-size="12" font-weight="500">Real Staking Yield (+5.19%)</text>
+            <line x1="210" y1="78" x2="357" y2="78" stroke="#15803D" stroke-width="2.5"/>
+            <rect x="354" y="75" width="6" height="6" fill="#15803D"/>
+
+            <!-- Row 3: Non-Staker Dilution -->
+            <text x="0" y="108" fill="#DC2626" font-family="IBM Plex Sans" font-size="12">Non-Staker Dilution (-5.53%)</text>
+            <line x1="53" y1="118" x2="210" y2="118" stroke="#DC2626" stroke-width="2"/>
+            <rect x="50" y="115" width="6" height="6" fill="#DC2626"/>
+          </svg>
+        </div>
+      </section>
+    </div>
+    
+</body>
+</html>

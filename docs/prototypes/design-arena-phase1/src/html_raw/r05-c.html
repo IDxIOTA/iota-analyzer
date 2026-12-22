@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>R05-C Unified Mirror-Flow Balance Table</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+
+:root {
+  --bg: #FFFFFF;
+  --surface: #FAFAFA;
+  --ink: #000000;
+  --ink-2: #4A4A4A;
+  --ink-3: #737373;
+  --line: #E2E2E2;
+  --line-strong: #000000;
+  --cobalt: #1E40AF;
+  --teal: #0F766E;
+  --emerald: #15803D;
+  --ochre: #B45309;
+  --red: #DC2626;
+  --sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+  --index: "Courier Prime", ui-monospace, monospace;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 1600px;
+  height: 900px;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+}
+
+.num, .mono {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.idx {
+  font-family: var(--index);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+}
+
+.live-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: var(--emerald);
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+.tag-badge {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.tag-verified {
+  color: var(--emerald);
+  border-color: #B7DEC2;
+  background: #F4FBF6;
+}
+
+.tag-bot {
+  color: var(--ochre);
+  border-color: #EBD1A7;
+  background: #FEF9F0;
+}
+
+.tag-watch {
+  color: var(--ink-3);
+  border-color: #D8D8D8;
+  background: #FAFAFA;
+}
+
+.tag-pending {
+  color: var(--ochre);
+  border-color: #E6C99E;
+  background: #FDFBF7;
+}
+
+
+    .page {
+      width: 1600px;
+      height: 900px;
+      padding: 44px 58px 38px;
+      display: flex;
+      flex-direction: column;
+      background: #FFFFFF;
+    }
+    .sec-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding-bottom: 16px;
+      border-bottom: 1px solid #000000;
+    }
+    .sec-title {
+      margin: 6px 0 0;
+      font-size: 29px;
+      font-weight: 300;
+      letter-spacing: -0.02em;
+    }
+    .summary-row {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr 1fr 1.15fr;
+      background: #FAFAFA;
+      border-bottom: 1px solid #E2E2E2;
+      padding: 16px 20px;
+      margin-bottom: 22px;
+    }
+    .sr-c { border-right: 1px solid #E2E2E2; padding: 0 20px; }
+    .sr-c:first-child { padding-left: 0; }
+    .sr-c:last-child { border-right: none; }
+    .sr-k { font-family: var(--mono); font-size: 10.5px; color: var(--ink-3); letter-spacing: 0.08em; }
+    .sr-v { font-family: var(--mono); font-size: 20px; font-weight: 600; margin-top: 4px; }
+
+    table.mirror {
+      width: 100%;
+      border-collapse: collapse;
+      flex: 1;
+    }
+    table.mirror th {
+      text-align: left;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      letter-spacing: 0.08em;
+      color: var(--ink-3);
+      text-transform: uppercase;
+      padding: 10px 10px 12px;
+      border-bottom: 1px solid #000000;
+    }
+    table.mirror th:first-child, table.mirror td:first-child { padding-left: 0; }
+    table.mirror th:last-child, table.mirror td:last-child { padding-right: 0; text-align: right; }
+    table.mirror td {
+      padding: 16px 10px;
+      border-bottom: 1px solid #E2E2E2;
+      vertical-align: middle;
+    }
+    table.mirror tr.pending td { color: #737373; background: #FCFCFC; }
+    .ex-name { font-size: 15px; font-weight: 500; color: #000000; }
+    .pending .ex-name { color: #525252; }
+    .ex-sub { font-family: var(--mono); font-size: 11px; color: var(--ink-3); margin-top: 3px; }
+    .res-track {
+      width: 220px;
+      height: 2px;
+      background: #E8E8E8;
+      margin-top: 7px;
+    }
+    .res-fill {
+      height: 2px;
+      background: var(--cobalt);
+    }
+    .coverage-footer {
+      margin-top: 20px;
+      border-top: 1px solid #000000;
+      border-bottom: 1px solid #E2E2E2;
+      background: #FAFAFA;
+      padding: 13px 18px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: #000000;
+      letter-spacing: 0.04em;
+      display: flex;
+      justify-content: space-between;
+    }
+    
+  </style>
+</head>
+<body>
+
+    <div class="page">
+      <header class="sec-head">
+        <div>
+          <div class="idx" style="font-size:13px;color:#737373;">[ 04 ] EXCHANGE INFLOWS, OUTFLOWS &amp; NETFLOW · UNIFIED MIRROR-FLOW TABLE</div>
+          <h1 class="sec-title">Liquid CEX Reserves &amp; Symmetric 24h Outflow / Inflow Balance</h1>
+        </div>
+        <div class="mono" style="font-size:12px;color:#4A4A4A;">STRICT NATIVE IOTA · EPOCH 584 / 585</div>
+      </header>
+
+      <section class="summary-row">
+        <div class="sr-c">
+          <div class="sr-k">VERIFIED CEX RESERVES (1.25% CIRC.)</div>
+          <div class="sr-v">59,929,803 IOTA</div>
+        </div>
+        <div class="sr-c">
+          <div class="sr-k">24H VERIFIED INFLOWS</div>
+          <div class="sr-v" style="color:#DC2626;">+5,960,000 IOTA</div>
+        </div>
+        <div class="sr-c">
+          <div class="sr-k">24H VERIFIED OUTFLOWS</div>
+          <div class="sr-v" style="color:#15803D;">-8,310,000 IOTA</div>
+        </div>
+        <div class="sr-c">
+          <div class="sr-k">24H NETFLOW (NET OUTFLOW)</div>
+          <div class="sr-v" style="color:#15803D;">-2,350,000 IOTA</div>
+        </div>
+      </section>
+
+      <table class="mirror">
+        <thead>
+          <tr>
+            <th style="width:270px;">Exchange / Attribution Scope</th>
+            <th style="width:260px;">Liquid Reserve &amp; Tracked Share</th>
+            <th style="width:430px;text-align:center;">24h Mirror-Flow Track (← Outflow | Inflow →)</th>
+            <th style="width:190px;text-align:right;">24h Netflow</th>
+            <th style="width:175px;text-align:right;">Coverage Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>
+              <div class="ex-name">KuCoin</div>
+              <div class="ex-sub">3 verified liquid wallets</div>
+            </td>
+            <td>
+              <div class="mono" style="font-size:14px;font-weight:500;">45,866,287 IOTA <span style="font-size:11px;color:#737373;">(76.5%)</span></div>
+              <div class="res-track"><div class="res-fill" style="width:76.5%;"></div></div>
+            </td>
+            <td style="text-align:center;">
+        <svg width="410" height="36" viewBox="0 0 410 36" fill="none">
+          <line x1="205" y1="2" x2="205" y2="34" stroke="#000000" stroke-width="1"/>
+          <line x1="12" y1="18" x2="398" y2="18" stroke="#EFEFEF" stroke-width="1"/>
+          <line x1="44.2" y1="18" x2="205" y2="18" stroke="#15803D" stroke-width="2.5"/>
+          <rect x="41.2" y="15" width="6" height="6" fill="#15803D"/>
+          <line x1="205" y1="18" x2="301.1" y2="18" stroke="#DC2626" stroke-width="2.5"/>
+          <rect x="298.1" y="15" width="6" height="6" fill="#DC2626"/>
+          <text x="195" y="10" text-anchor="end" fill="#15803D" font-family="IBM Plex Mono" font-size="10.5">-6,890,000 IOTA</text>
+          <text x="215" y="10" text-anchor="start" fill="#DC2626" font-family="IBM Plex Mono" font-size="10.5">+4,120,000 IOTA</text>
+        </svg>
+        </td>
+            <td style="text-align:right;color:#15803D;font-weight:600;font-size:14.5px;" class="mono">-2,770,000 IOTA</td>
+            <td><span class="tag-badge tag-verified">[ VERIFIED ]</span></td>
+          </tr>
+
+          <tr>
+            <td>
+              <div class="ex-name">Gate.io</div>
+              <div class="ex-sub">1 verified liquid wallet</div>
+            </td>
+            <td>
+              <div class="mono" style="font-size:14px;font-weight:500;">14,063,516 IOTA <span style="font-size:11px;color:#737373;">(23.5%)</span></div>
+              <div class="res-track"><div class="res-fill" style="width:23.5%;"></div></div>
+            </td>
+            <td style="text-align:center;">
+        <svg width="410" height="36" viewBox="0 0 410 36" fill="none">
+          <line x1="205" y1="2" x2="205" y2="34" stroke="#000000" stroke-width="1"/>
+          <line x1="12" y1="18" x2="398" y2="18" stroke="#EFEFEF" stroke-width="1"/>
+          <line x1="171.9" y1="18" x2="205" y2="18" stroke="#15803D" stroke-width="2.5"/>
+          <rect x="168.9" y="15" width="6" height="6" fill="#15803D"/>
+          <line x1="205" y1="18" x2="247.9" y2="18" stroke="#DC2626" stroke-width="2.5"/>
+          <rect x="244.9" y="15" width="6" height="6" fill="#DC2626"/>
+          <text x="195" y="10" text-anchor="end" fill="#15803D" font-family="IBM Plex Mono" font-size="10.5">-1,420,000 IOTA</text>
+          <text x="215" y="10" text-anchor="start" fill="#DC2626" font-family="IBM Plex Mono" font-size="10.5">+1,840,000 IOTA</text>
+        </svg>
+        </td>
+            <td style="text-align:right;color:#DC2626;font-weight:600;font-size:14.5px;" class="mono">+420,000 IOTA</td>
+            <td><span class="tag-badge tag-verified">[ VERIFIED ]</span></td>
+          </tr>
+
+          <tr class="pending">
+            <td>
+              <div class="ex-name">Binance</div>
+              <div class="ex-sub">Validator 131,484,050 IOTA excluded</div>
+            </td>
+            <td class="mono" style="font-size:12.5px;">Hot/Cold seed pending</td>
+            <td style="text-align:center;">
+    <svg width="410" height="24" viewBox="0 0 410 24" fill="none">
+      <line x1="205" y1="3" x2="205" y2="21" stroke="#CCCCCC" stroke-width="1"/>
+      <line x1="30" y1="12" x2="380" y2="12" stroke="#E2E2E2" stroke-width="1" stroke-dasharray="3 4"/>
+      <rect x="128" y="4" width="154" height="16" fill="#FCFCFC"/>
+      <text x="205" y="15" text-anchor="middle" fill="#8A8A8A" font-family="IBM Plex Mono" font-size="10">AWAITING SEED CLUSTER</text>
+    </svg>
+    </td>
+            <td style="text-align:right;" class="mono">—</td>
+            <td><span class="tag-badge tag-pending">[ SEED PENDING ]</span></td>
+          </tr>
+
+          <tr class="pending">
+            <td>
+              <div class="ex-name">OKX</div>
+              <div class="ex-sub">Exchange hot/cold discovery queue</div>
+            </td>
+            <td class="mono" style="font-size:12.5px;">Hot/Cold seed pending</td>
+            <td style="text-align:center;">
+    <svg width="410" height="24" viewBox="0 0 410 24" fill="none">
+      <line x1="205" y1="3" x2="205" y2="21" stroke="#CCCCCC" stroke-width="1"/>
+      <line x1="30" y1="12" x2="380" y2="12" stroke="#E2E2E2" stroke-width="1" stroke-dasharray="3 4"/>
+      <rect x="128" y="4" width="154" height="16" fill="#FCFCFC"/>
+      <text x="205" y="15" text-anchor="middle" fill="#8A8A8A" font-family="IBM Plex Mono" font-size="10">AWAITING SEED CLUSTER</text>
+    </svg>
+    </td>
+            <td style="text-align:right;" class="mono">—</td>
+            <td><span class="tag-badge tag-pending">[ SEED PENDING ]</span></td>
+          </tr>
+
+          <tr class="pending">
+            <td>
+              <div class="ex-name">Bitfinex</div>
+              <div class="ex-sub">Exchange hot/cold discovery queue</div>
+            </td>
+            <td class="mono" style="font-size:12.5px;">Hot/Cold seed pending</td>
+            <td style="text-align:center;">
+    <svg width="410" height="24" viewBox="0 0 410 24" fill="none">
+      <line x1="205" y1="3" x2="205" y2="21" stroke="#CCCCCC" stroke-width="1"/>
+      <line x1="30" y1="12" x2="380" y2="12" stroke="#E2E2E2" stroke-width="1" stroke-dasharray="3 4"/>
+      <rect x="128" y="4" width="154" height="16" fill="#FCFCFC"/>
+      <text x="205" y="15" text-anchor="middle" fill="#8A8A8A" font-family="IBM Plex Mono" font-size="10">AWAITING SEED CLUSTER</text>
+    </svg>
+    </td>
+            <td style="text-align:right;" class="mono">—</td>
+            <td><span class="tag-badge tag-pending">[ SEED PENDING ]</span></td>
+          </tr>
+
+          <tr class="pending">
+            <td>
+              <div class="ex-name">Upbit</div>
+              <div class="ex-sub">Exchange hot/cold discovery queue</div>
+            </td>
+            <td class="mono" style="font-size:12.5px;">Hot/Cold seed pending</td>
+            <td style="text-align:center;">
+    <svg width="410" height="24" viewBox="0 0 410 24" fill="none">
+      <line x1="205" y1="3" x2="205" y2="21" stroke="#CCCCCC" stroke-width="1"/>
+      <line x1="30" y1="12" x2="380" y2="12" stroke="#E2E2E2" stroke-width="1" stroke-dasharray="3 4"/>
+      <rect x="128" y="4" width="154" height="16" fill="#FCFCFC"/>
+      <text x="205" y="15" text-anchor="middle" fill="#8A8A8A" font-family="IBM Plex Mono" font-size="10">AWAITING SEED CLUSTER</text>
+    </svg>
+    </td>
+            <td style="text-align:right;" class="mono">—</td>
+            <td><span class="tag-badge tag-pending">[ SEED PENDING ]</span></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <footer class="coverage-footer">
+        <span>2 / 6 MAJOR EXCHANGES VERIFIED · 59,929,803 IOTA TRACKED · IN-HOUSE HOT↔COLD EXCLUDED · GAS-SPONSOR SWEEP DETECTION READY</span>
+        <span>EXCHANGE FLOW INTEGRITY</span>
+      </footer>
+    </div>
+    
+</body>
+</html>

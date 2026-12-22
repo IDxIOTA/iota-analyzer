@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IOTA Analyzer — Mainnet Fundamental Intelligence</title>
+  <meta name="description" content="Independent, zero-build IOTA Rebased Mainnet intelligence dashboard tracking real-world adoption, attribution coverage, staking real yield, exchange flows, whales, and 2027–2028 transaction outlooks — strictly in IOTA." />
+  <meta name="theme-color" content="#FFFFFF" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="IOTA Analyzer — Mainnet Fundamental Intelligence" />
+  <meta property="og:description" content="Transparent on-chain analytics for IOTA Mainnet: Real-World enterprise proof telemetry, fee-paying vs. consensus noise, staking real yield, CEX flows, and auditable 2027–2028 TX projections." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="IOTA Analyzer — Mainnet Fundamental Intelligence" />
+  <meta name="twitter:description" content="Independent on-chain analytics for IOTA Mainnet — real-world enterprise deployments, live coverage meters, staking yield, exchange custody, and 2027 TX outlook." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Rail 1: Quiet Top Telemetry Bar -->
+  <div class="rail-telemetry" role="region" aria-label="Network Telemetry">
+    <div class="container rail-telemetry-inner">
+      <div class="telemetry-stream" id="telemetry-stream">
+        <span class="tele-item"><strong>IOTA MAINNET</strong></span>
+        <span class="tele-dot" aria-hidden="true">·</span>
+        <span class="tele-item tele-live"><span class="live-square"></span><span data-i18n="rail.live">LIVE</span></span>
+        <span class="tele-dot" aria-hidden="true">·</span>
+        <span class="tele-item"><span data-i18n="rail.epoch">EPOCH</span> <strong id="tele-epoch">—</strong></span>
+        <span class="tele-dot" aria-hidden="true">·</span>
+        <button type="button" class="tele-item tele-link" id="telemetry-validators"><strong id="tele-validators">—</strong> <span data-i18n="rail.validators">VALIDATORS</span></button>
+        <span class="tele-dot" aria-hidden="true">·</span>
+        <span class="tele-item tele-help tip-trigger" id="telemetry-nakamoto" tabindex="0" role="button" aria-describedby="svg-tooltip"><span data-i18n="rail.nakamoto">NAKAMOTO</span> <strong id="tele-nakamoto">—</strong></span>
+        <span class="tele-dot" aria-hidden="true">·</span>
+        <span class="tele-item"><strong id="tele-price">—</strong></span>
+        <span class="tele-dot" aria-hidden="true">·</span>
+        <span class="tele-item"><span data-i18n="rail.snapshot">SNAPSHOT</span> <strong id="tele-timestamp">—</strong></span>
+      </div>
+      <div class="telemetry-controls">
+        <button type="button" class="rail-action-btn rail-search-btn" id="btn-quick-search" aria-label="Quick Jump Search" title="Quick Search (/)">
+          <span data-i18n="rail.search">Search</span>
+          <kbd class="kbd-key">/</kbd>
+        </button>
+        <div class="seg-toggle seg-toggle-sm" role="group" aria-label="Language toggle" id="lang-toggle">
+          <button type="button" class="seg-btn active" data-lang="en">EN</button>
+          <button type="button" class="seg-btn" data-lang="de">DE</button>
+        </div>
+        <button type="button" class="rail-action-btn" id="btn-export-json" data-i18n="rail.export">Export JSON</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rail 2: Airy Brand & Hairline Tab Navigation -->
+  <header class="rail-nav">
+    <div class="container rail-nav-inner">
+      <a href="#overview" class="brand" id="brand-home" aria-label="IOTA Analyzer Home">
+        <span>IOTA ANALYZER</span><span class="brand-cursor" aria-hidden="true"></span>
+      </a>
+      <nav class="nav-tabs" role="tablist" aria-label="Dashboard sections" id="main-tabs">
+        <button type="button" role="tab" class="nav-tab active" data-tab="overview" aria-selected="true" data-i18n="nav.overview">Overview</button>
+        <button type="button" role="tab" class="nav-tab" data-tab="realworld" aria-selected="false" data-i18n="nav.realworld">Real World</button>
+        <button type="button" role="tab" class="nav-tab" data-tab="exchanges" aria-selected="false" data-i18n="nav.exchanges">Exchanges</button>
+        <button type="button" role="tab" class="nav-tab" data-tab="whales" aria-selected="false" data-i18n="nav.whales">Whales</button>
+        <button type="button" role="tab" class="nav-tab" data-tab="monetary" aria-selected="false" data-i18n="nav.monetary">Monetary &amp; Staking</button>
+        <button type="button" role="tab" class="nav-tab" data-tab="defi" aria-selected="false" data-i18n="nav.defi">DeFi &amp; Market</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Editorial Canvas -->
+  <main class="stage">
+    <div class="container">
+      <!-- TAB 1: OVERVIEW -->
+      <section id="panel-overview" class="tab-panel active" role="tabpanel" aria-label="Overview"></section>
+
+      <!-- TAB 2: REAL WORLD -->
+      <section id="panel-realworld" class="tab-panel" role="tabpanel" aria-label="Real World" hidden></section>
+
+      <!-- TAB 3: EXCHANGES -->
+      <section id="panel-exchanges" class="tab-panel" role="tabpanel" aria-label="Exchanges" hidden></section>
+
+      <!-- TAB 4: WHALES -->
+      <section id="panel-whales" class="tab-panel" role="tabpanel" aria-label="Whales" hidden></section>
+
+      <!-- TAB 5: MONETARY & STAKING -->
+      <section id="panel-monetary" class="tab-panel" role="tabpanel" aria-label="Monetary & Staking" hidden></section>
+
+      <!-- TAB 6: DEFI & MARKET -->
+      <section id="panel-defi" class="tab-panel" role="tabpanel" aria-label="DeFi & Market" hidden></section>
+
+      <!-- DEDICATED SUBPAGE: REAL MARKETS FORENSICS (#real-markets) -->
+      <section id="panel-real-markets" class="tab-panel" role="tabpanel" aria-label="REAL Markets Forensics" hidden></section>
+
+      <!-- DEDICATED BOOKMARKABLE DEEP-DIVE SUBPAGES (#bridge/usdt0, #defi/*, #network/*, #ecosystem/*) -->
+      <section id="panel-deepdive" class="tab-panel" role="tabpanel" aria-label="Deep Dive Analytics" hidden></section>
+    </div>
+  </main>
+
+  <!-- Quiet Editorial Footer -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-left" id="footer-sources"></div>
+      <div class="footer-right" data-i18n="footer.invariant">ALL NATIVE AMOUNTS STRICTLY IN IOTA · ZERO-BUILD STATIC SNAPSHOT</div>
+    </div>
+  </footer>
+
+  <!-- Crisp Swiss SVG Hover Tooltip -->
+  <div id="svg-tooltip" class="svg-tooltip" role="tooltip" hidden></div>
+
+  <!-- Accessible Inline Plain-Language Explainer Popover -->
+  <div id="info-popover" class="info-popover" role="dialog" aria-modal="false" hidden></div>
+
+  <!-- Global Quick-Jump Search Modal (triggered via / or Rail Search button) -->
+  <div id="quick-search-modal" class="qsearch-backdrop" role="dialog" aria-modal="true" aria-label="Quick Jump Search" hidden>
+    <div class="qsearch-dialog">
+      <div class="qsearch-input-row">
+        <span class="qsearch-prompt mono" aria-hidden="true">/</span>
+        <input type="search" id="quick-search-input" class="qsearch-input" autocomplete="off" spellcheck="false" placeholder="Jump to project, whale, exchange, validator, or tab..." aria-label="Quick jump search" />
+        <button type="button" class="qsearch-close-btn" id="btn-close-quick-search" aria-label="Close search">ESC</button>
+      </div>
+      <div class="qsearch-results" id="quick-search-results" role="listbox"></div>
+      <div class="qsearch-foot">
+        <span data-i18n="search.hintNav">↑↓ Navigate · Enter Open · Esc Close</span>
+        <span data-i18n="search.hintScope">Projects · Whales · Exchanges · Validators · Tabs</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Local file:/// fallback snapshot + app modules (classic scripts avoid file:/// CORS issues) -->
+  <script src="./data/snapshot.js"></script>
+  <script src="./i18n.js"></script>
+  <script src="./projection.js"></script>
+  <script src="./charts.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

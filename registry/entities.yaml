@@ -1,0 +1,2046 @@
+# IOTA Analyzer — Verified Move Package & Real-World Entity Registry
+#
+# Single source of truth for Move package attribution, Signal-vs.-Noise tiering,
+# upgrade lineage resolution, and unindexed on-chain vault tracking on IOTA Mainnet.
+#
+# Invariants:
+#   - Every address and object ID below is a full 64-hex normalized IOTA mainnet ID
+#     live-verified against graphql.mainnet.iota.cafe / api.mainnet.iota.cafe.
+#   - All native token metrics derived from this registry are strictly normalized to IOTA.
+#   - Shared-rail and pre-mainnet real-world projects are explicitly tagged by status
+#     so attribution never over-claims unobservable tenant share.
+
+schema_version: "1.5.0"
+network: "iota-mainnet"
+verified_at_utc: "2026-12-22T22:15:00Z"
+
+entity_groups:
+  real_world_project:
+    label: "Real-World Projects & Pilots"
+    description: "Dedicated enterprise, trade-finance, supply-chain, credential, industrial DPP, and RealFi applications (live dedicated packages, verified shared-rail attributions, industrial pilots, or ecosystem watchlist)."
+  iota_framework:
+    label: "IOTA Foundation Frameworks"
+    description: "Shared IOTA Foundation Move infrastructure rails (Notarization, Identity, Audit Trails, WoT-ID, Hierarchies) consumed by multiple enterprise projects."
+  hft_fee_paying:
+    label: "HFT Perps & Oracles (Fee-Paying)"
+    description: "High-frequency fee-paying perpetuals orderbooks and sub-second price oracles driving the majority of on-chain gas burn."
+  defi_bridge_infra:
+    label: "DeFi, Bridges & Naming (Fee-Paying)"
+    description: "Decentralized exchanges, liquid staking, CDP stablecoins, cross-chain bridges, and .iota naming."
+  system:
+    label: "Core Protocol & System"
+    description: "Zero-fee consensus prologues and core 0x1/0x2/0x3 Move standard library, framework, and validator system packages."
+
+signal_tiers:
+  system:
+    tier: 1
+    economic_class: "protocol_noise"
+    label: "Protocol Noise (0-Fee System & Consensus)"
+    description: "Zero-fee consensus prologues (ConsensusCommitPrologue), randomness updates (RandomnessStateUpdate), epoch transitions, and core 0x1/0x2/0x3 framework maintenance."
+  hft_perps:
+    tier: 2
+    economic_class: "fee_paying_economic"
+    display_badge: "HFT · FEE-PAYING"
+    label: "HFT Perps & Oracles (Fee-Paying)"
+    description: "Legitimate fee-paying high-frequency perpetual orderbook settlement, funding loops, and sub-second oracle price updates — primary gas-burn driver."
+  organic_defi:
+    tier: 3
+    economic_class: "fee_paying_economic"
+    display_badge: "DEFI · BRIDGE · NATIVE"
+    label: "DeFi, Bridge & Native (Fee-Paying)"
+    description: "Fee-paying DEX swaps, liquid staking, CDP minting, LayerZero/Wormhole bridging, naming/utility transactions, and native staking/transfers."
+  organic_real_world:
+    tier: 4
+    economic_class: "fee_paying_economic"
+    display_badge: "REAL-WORLD · ENTERPRISE"
+    label: "Real-World & Enterprise (Fee-Paying)"
+    description: "Fee-paying digital trade documents, verifiable credentials, notarization, supply-chain proofs, and real-world asset batches (plotted on dedicated secondary scale)."
+
+entities:
+  # ============================================================================
+  # IOTA FOUNDATION FRAMEWORKS (SHARED ENTERPRISE RAILS)
+  # ============================================================================
+
+  - id: "iota-notarization"
+    name: "IOTA Notarization"
+    entity_group: "iota_framework"
+    category: "shared_rail"
+    signal_tier: "organic_real_world"
+    status: "verified_live"
+    tracking_mode: "by_package_lineage"
+    short_description: "Immutable timestamping & document-hash anchoring rail used by TWIN Era 2, IOTA Trade Finance, IncucaiID Argentina, and TuringCerts v2."
+    long_description: "Official IOTA Foundation Move framework providing both locked (immutable) and dynamic (updatable) on-chain notarization objects with optional timelocks. Serves as the primary shared data-anchoring rail for high-throughput enterprise integrations including TWIN Era 2 cross-border trade proofs, the IOTA Trade Finance Platform pilot, IncucaiID healthcare document signing, and TuringCerts SD-JWT credentials."
+    use_case: "Shared Enterprise Timestamping, Document Anchoring & Immutable Proof Rail"
+    attribution_method: "Full package-lineage tracking across core Move package 0x909ce9dc... in iota.move_calls. On Overview macro buckets, transactions matching verified shared-rail project sponsors/senders (TWIN Era 2, IOTA Trade Finance, IncucaiID, TuringCerts v2) are attributed to Real-World Projects to prevent double-counting, while unattributed rail traffic remains in IOTA Frameworks."
+    deployers:
+      - "0x56afb2eded3fb2cdb73f63f31d0d979c1527804144eb682c142eb93d43786c8f"
+    packages:
+      - address: "0x909ce9dcd9a5e97b7b8884fac8e018fad9dece348bf73837379b8694ff684cf3"
+        version: 1
+        role: "core"
+        modules:
+          - "dynamic_notarization"
+          - "locked_notarization"
+          - "method"
+          - "notarization"
+          - "timelock"
+    links:
+      - label: "IOTA Notarization Docs"
+        url: "https://docs.iota.org/developer/iota-notarization/"
+      - label: "IOTA Notarization GitHub"
+        url: "https://github.com/iotaledger/notarization"
+    sample_tx_digests:
+      - label: "TWIN Era 2 First Notarization"
+        digest: "6fnaNxiuYz2Z469j9wF3Zq9LCr3E7dUBJhaLUbpfTQ4H"
+        date_utc: "2026-07-23"
+      - label: "IncucaiID C20 Pre-Transplant PDF Anchor"
+        digest: "2weQYquBDUY3mzw6Xhfjozw6cbCDhHqikE1JcYqJASNr"
+        date_utc: "2026-04-23"
+    key_objects: []
+    notes: "Official IOTA Foundation notarization rail. Shared infrastructure consumed by enterprise integrations including TWIN Era 2, IncucaiID (Argentina healthcare), and TuringCerts v2."
+
+  - id: "iota-identity"
+    name: "IOTA Identity"
+    entity_group: "iota_framework"
+    category: "shared_rail"
+    signal_tier: "organic_real_world"
+    status: "verified_live"
+    tracking_mode: "by_package_lineage"
+    short_description: "W3C Decentralized Identifier (DID) and verifiable credential registry shared across enterprise identity deployments."
+    long_description: "Official IOTA Foundation W3C Decentralized Identifier (DID) and Verifiable Credential Move framework deployed across v1 and upgraded v2 packages. Powers on-chain DID documents, LinkedDomains verification, and controller rotations for enterprise deployments including TWIN, IOTA Trade Finance Platform, IncucaiID, Orobo, Siemens / ifak TrustPass, TuringCerts v2, ObjectID, and GLEIF vLEI."
+    use_case: "W3C Decentralized Identifiers (DIDs), LinkedDomains & Verifiable Credentials"
+    attribution_method: "Full package-lineage tracking across v1 (0x84cf5d12...) and v2 (0x36d0d56a...) packages in iota.move_calls. Verified tenant calls from TWIN, IOTA Trade Finance, IncucaiID, Siemens / ifak TrustPass, and TuringCerts are cleanly separated on Overview macro buckets so zero double-counting occurs."
+    deployers:
+      - "0x56afb2eded3fb2cdb73f63f31d0d979c1527804144eb682c142eb93d43786c8f"
+    packages:
+      - address: "0x84cf5d12de2f9731a89bb519bc0c982a941b319a33abefdd5ed2054ad931de08"
+        version: 1
+        role: "core_original"
+      - address: "0x36d0d56aea27a59f620ba32b6dd47a5e68d810714468bd270fda5ad37a478767"
+        version: 2
+        role: "core_latest"
+    links:
+      - label: "IOTA Identity Docs"
+        url: "https://docs.iota.org/developer/iota-identity/"
+      - label: "IOTA Identity GitHub"
+        url: "https://github.com/iotaledger/identity"
+    sample_tx_digests:
+      - label: "INCUCAI LinkedDomains Institutional DID"
+        digest: "FVV9Y1j5hjzxZMo2iX8L7EdG7BhsTxA9QNQrGPqJrRFW"
+        date_utc: "2026-04-20"
+      - label: "TWIN On-Chain DID Registration"
+        digest: "3VSoMt5zNjXkyWRuNciqsAZyCqnidMUfCiWUZGoa2uXE"
+        date_utc: "2026-08-13"
+    key_objects: []
+    notes: "Official IOTA Foundation W3C DID and verifiable identity rail. Shared infrastructure used by enterprise identity deployments including TWIN, IncucaiID, Orobo, Siemens / ifak, TuringCerts, ObjectID, and GLEIF vLEI."
+
+  - id: "iota-audit-trails"
+    name: "IOTA Audit Trails"
+    entity_group: "iota_framework"
+    category: "shared_rail"
+    signal_tier: "organic_real_world"
+    status: "verified_live"
+    tracking_mode: "by_package_lineage"
+    short_description: "Immutable append-only lifecycle & compliance audit trails on IOTA Move — used by industrial checkbook pilots such as Siemens / ifak TrustPass."
+    long_description: "Official IOTA Foundation Move framework for creating tamper-evident, append-only lifecycle logs and compliance histories tied to physical industrial assets or regulated workflows. Deployed by the IOTA Foundation deployer across v1 and v2 upgrades and used live on mainnet by industrial Asset Administration Shell (AAS) pilots including Siemens / ifak TrustPass."
+    use_case: "Append-Only Industrial Lifecycle & Regulatory Compliance Audit Logs"
+    attribution_method: "Full package-lineage tracking across v1 (0x960d8a37...) and v2 (0x5439fccf...) deployed by the official IOTA Foundation deployer 0x56afb2ed.... On Overview macro buckets, Siemens / ifak TrustPass controller transactions are attributed to Real-World Projects while unattributed calls remain in IOTA Frameworks."
+    deployers:
+      - "0x56afb2eded3fb2cdb73f63f31d0d979c1527804144eb682c142eb93d43786c8f"
+    packages:
+      - address: "0x960d8a375af7bd09d19f08a9648940caf7e76289de90aa258b9e8e30a84f1b8a"
+        version: 1
+        role: "core_v1"
+      - address: "0x5439fccfc27e98ddd3f1163f2d1f22ed8384fe109177514093f020a5c0280b1a"
+        version: 2
+        role: "core_latest"
+    links:
+      - label: "IOTA Blog — IOTA Audit Trails"
+        url: "https://blog.iota.org/iota-audit-trails/"
+    sample_tx_digests:
+      - label: "SIRIUS 3RW55 Manufacturing Audit Entry"
+        digest: "2RngdfLKFgf7gTBMEYNZjhr9YVUsu11K1W9ne1MGgtCL"
+        date_utc: "2026-11-24"
+    key_objects:
+      - label: "SIRIUS 3RW55 Demo Checkbook AuditTrail"
+        object_id: "0xe412bea6410f1a0e69401db38564e30090717b4404ee12e7b798b00b550490a7"
+    notes: "Official IOTA Foundation immutable audit-trail framework (v1 + v2). Live industrial pilot tenant: Siemens / ifak TrustPass (SIRIUS 3RW55)."
+
+  - id: "wot-id"
+    name: "Web of Trust ID (WoT-ID)"
+    entity_group: "iota_framework"
+    category: "shared_rail"
+    signal_tier: "organic_real_world"
+    status: "verified_live"
+    tracking_mode: "by_package_lineage"
+    short_description: "Decentralized Web of Trust identity and attestation graph framework deployed across a 21-version Move lineage."
+    long_description: "Peer-to-peer Web of Trust identity and attestation graph infrastructure built on IOTA Move, enabling decentralized issuer endorsement networks without a single root authority. Tracked across its complete 21-version Move upgrade chain (including v21 Passkeys, File Vault, and Time Release) plus its standalone deployment and offline-messages satellites."
+    use_case: "Decentralized Peer-to-Peer Trust Graph & Attestation Infrastructure"
+    attribution_method: "Complete package lineage tracking (21 Move upgrade versions plus standalone wot deployment and offline-messages satellites) in iota.move_calls."
+    deployers:
+      - "0x45745c3d1ef637cb8c920e2bbc8b05ae2f8dbeb28fd6fb601aea92a31f35408f"
+      - "0x9ec2868547a129b4cf8a44eec40ffaa51355230eb2ce87ef0d780a6c3195330b"
+    packages:
+      - address: "0x7638a51d1954d304f2ded3c5c8790ca83f655e646b95e63e4ebae532c419d83d"
+        version: 1
+        role: "full_lineage_v1"
+      - address: "0xf8ddc1060e855f09e30e62e74b4355048b2c50c582b68cceaf6f84366cfe8eee"
+        version: 2
+        role: "full_lineage_v2"
+      - address: "0xa389f9b55c811064e53bf1ee84900cafdcbbe05a3cf37bc7086a399ca5f2a8cb"
+        version: 3
+        role: "full_lineage_v3"
+      - address: "0x14b1e852011ad605e54527543f5f1553492feb4a48c1bceeab8a42234b365302"
+        version: 4
+        role: "full_lineage_v4"
+      - address: "0x4a71c6298750d95715887cfb3687e7fb4f8049e7c50d80a5acbbff894d2adab4"
+        version: 5
+        role: "full_lineage_v5"
+      - address: "0xdfea0e92c714b003a2d6fb8701d090e1d090f6d827a5eba4c3825a44d51ba025"
+        version: 6
+        role: "full_lineage_v6"
+      - address: "0x40e24bdddd34bdac9ebcfe2d60da0585dbd3b2fa261b716264b5a43597bfe299"
+        version: 7
+        role: "full_lineage_v7"
+      - address: "0xa1a2dfb300e071e0f0d8276cc1c40da0c154f9b0e6bd95b380faa1d31c03f7d9"
+        version: 8
+        role: "full_lineage_v8"
+      - address: "0xeb325323b5e516d34ee0799cf851c2bbed749e32654ffb6d50d5c063de85fc36"
+        version: 9
+        role: "full_lineage_v9"
+      - address: "0x929b4bd60f2b0aee291492a8e5b72cd89c1543f9474a92be6e23ce00f73cfd69"
+        version: 10
+        role: "full_lineage_v10"
+      - address: "0x09d38cefb1d730639a270a77aa6cfb03b716d65996be8e4eb017c3112c5292a7"
+        version: 11
+        role: "full_lineage_v11"
+      - address: "0xc135fd24ee3e2eaf73cf0c7cba0a2b8ff2d9010010d65430866beded4ed61c7c"
+        version: 12
+        role: "full_lineage_v12"
+      - address: "0xb86ece1410cb36d220a589eaa0b2811f8f96bcea8471a66bee4c7aee270a02f5"
+        version: 13
+        role: "full_lineage_v13"
+      - address: "0x2c5c535270cb8ed905daf515f9eedc09a9802b2cf137cc1087a94038cc4823be"
+        version: 14
+        role: "full_lineage_v14"
+      - address: "0x8904d288a435c46f075a125b4f9badeb9c4a463ecc19f23904cfb26bdd0fd114"
+        version: 15
+        role: "full_lineage_v15"
+      - address: "0x7fac024e1da20f3a2e0aee6c57e659c7ffbf77d108cc83212b0eb7a84ec86af5"
+        version: 16
+        role: "full_lineage_v16"
+      - address: "0xa4ff3f3d7fb8e48cb80fefd476fd07e8f54d2bf0ee12a1becaf9bbca1de9ab05"
+        version: 17
+        role: "full_lineage_v17"
+      - address: "0x83e82df2d71da09219aa56f073d77463099aa50db82c2bca92e4e85dedb81bbf"
+        version: 18
+        role: "full_lineage_v18"
+      - address: "0x6da651e5d1aa5bed94f9d4c3945108e8afe0e3cd0d849429fed2b98cec3df27b"
+        version: 19
+        role: "full_lineage_v19"
+      - address: "0x21cfd7f8fe28c3d637b6f95fbf0e640ea7d108590a53c87a836d237186ec87f5"
+        version: 1
+        role: "wot_standalone"
+      - address: "0xa57cb70533571c868edc2c44bb5259a3a1e04867782b20eb9fa3e5564fcf3d1c"
+        version: 20
+        role: "full_lineage_v20"
+      - address: "0x1135b8f47d9fd622ad5905365cfbcf3eb17408b0b43f32feabdc1b9b27cdef5d"
+        version: 21
+        role: "full_lineage_latest"
+      - address: "0x7e0e6ec613c494f22718bfe774e5ddad19119ddda9edce34fc6940a6093f1bdf"
+        version: 1
+        role: "offline_messages_v1"
+        modules:
+          - "offline_messages"
+      - address: "0x3286665f7e994354d5a8c73dbc82ac04398de34c7bf68945f85a5927e4758e7d"
+        version: 2
+        role: "offline_messages_latest"
+        modules:
+          - "offline_messages"
+    links:
+      - label: "IOTA Identity Ecosystem"
+        url: "https://docs.iota.org/developer/iota-identity/"
+    sample_tx_digests: []
+    key_objects: []
+    notes: "Decentralized Web of Trust identity package family; 21-version Move upgrade lineage (v21 published 2026-12-18 by current deployer 0x9ec28685... adding Passkeys, File Vault, and Time Release) plus standalone wot deployment and offline-messages satellites. Deployer handover proven by forensic census 2026-12-14: legacy deployer 0x45745c3d... published v1-v11 (plus offline_messages v1, its final publish 2026-07-25); current deployer 0x9ec28685... upgrades since 2026-07-22 (v12-v21) and operates offline_messages latest."
+
+  - id: "iota-hierarchies"
+    name: "IOTA Hierarchies"
+    entity_group: "iota_framework"
+    category: "shared_rail"
+    signal_tier: "organic_real_world"
+    status: "verified_live"
+    tracking_mode: "by_package_lineage"
+    short_description: "On-chain accreditation and organizational trust-hierarchy framework for delegating verified roles (e.g., IncucaiID, vLEI, and TWIN)."
+    long_description: "Official IOTA Foundation Move framework for establishing cryptographically verifiable organizational trust chains, root authorities, and delegated accreditation rights. Live mainnet federations include Argentina's 25-entity INCUCAI provincial healthcare hierarchy alongside vLEI and TWIN governance roles."
+    use_case: "Organizational Trust Federations, Root Accreditations & Delegated Authority"
+    attribution_method: "Direct package tracking of 0x0f75165f... in iota.move_calls. Transactions sent or sponsored by verified IncucaiID controllers are attributed to IncucaiID on Overview macro buckets."
+    packages:
+      - address: "0x0f75165f01198edbc758df00d61440a46300efb639f3a5c33a7c797a8a66d371"
+        version: 1
+        role: "core"
+    links:
+      - label: "IOTA Hierarchies Docs"
+        url: "https://docs.iota.org/developer/iota-hierarchies/"
+      - label: "IOTA Hierarchies GitHub"
+        url: "https://github.com/iotaledger/hierarchies"
+    sample_tx_digests: []
+    key_objects:
+      - label: "INCUCAI 25-Entity Provincial Federation"
+        object_id: "0xb61f55933ac3d4f18ebebd1262dc4bfc428bf0630fb36589b1029f46f057d084"
+    notes: "On-chain accreditation and trust-hierarchy rail supporting organizational delegation chains (e.g., IncucaiID 25-entity provincial federation, vLEI, and TWIN federation roles)."
+
+  # ============================================================================
+  # REAL-WORLD PROJECTS — VERIFIED LIVE ON-CHAIN (DEDICATED & SHARED-RAIL)
+  # ============================================================================
+
+  - id: "turingcerts"
+    name: "TuringCerts / Turing Space"
+    entity_group: "real_world_project"
+    category: "real_world"
+    signal_tier: "organic_real_world"
+    status: "verified_live"
+    tracking_mode: "hybrid_package_and_shared_rail"
+    short_description: "Tamper-proof W3C verifiable credential, SD-JWT, and institutional/renewable-energy certificate issuance platform."
+    long_description: "TuringCerts (by Turing Space) issues cryptographically verifiable academic, institutional, financial (e.g., Taiwan Fubon), and renewable-energy certificates on IOTA Mainnet. Combines high-volume dedicated Move certificate creation (turingcerts::create plus legacy vc_data/vc_envelope contracts) with v2 SD-JWT issuance anchored via gas-sponsored IOTA Notarization and IOTA Identity rails."
+    use_case: "Institutional Verifiable Credentials, SD-JWT & Renewable-Energy Certificates"
+    attribution_method: "Hybrid attribution combining 3 dedicated Move packages published by deployer 0xb0c359fa... (including active production package 0x55db183a... executing turingcerts::create) PLUS verified v2 shared-rail sponsors (0x74b83123..., 0x6d5366a9...) calling IOTA Notarization & IOTA Identity."
+    deployers:
+      - "0xb0c359fa8075619cae1dc363786773c6291311cf98511f9127cb6d8f713314de"
+    depends_on:
+      - "iota-notarization"
+      - "iota-identity"
+    packages:
+      - address: "0x55db183afb18e43dda1e07ccb9ddbc66cda33f53a9640727e2e84d516d92fb82"
+        version: 1
+        role: "turingcerts_create_prod"
+        modules:
+          - "turingcerts"
+      - address: "0x706c79eb02bb3bbe44fde2dca5772868ae17c70ff25640c6caf8245052a704ce"
+        version: 1
+        role: "core_original"
+      - address: "0x3a21f41a351825992a02fcdba31d0ef6f3cbb7394c175bc7d949fe1f3fec19ea"
+        version: 1
+        role: "core_redeployed"
+        modules:
+          - "vc_data"
+          - "vc_envelope"
+    shared_rail_sponsors:
+      - "0x74b8312393d50952c9a90bad5c9098c7c5da20f0832a22ed1ce8265524ab3df4"
+      - "0x6d5366a92ce0dcefc4aed9f5e7a76d391daaa3e508df6427639e0d87a32d4710"
+    shared_rail_senders: []
+    shared_rail_packages:
+      - "0x909ce9dcd9a5e97b7b8884fac8e018fad9dece348bf73837379b8694ff684cf3"
+      - "0x84cf5d12de2f9731a89bb519bc0c982a941b319a33abefdd5ed2054ad931de08"
+      - "0x36d0d56aea27a59f620ba32b6dd47a5e68d810714468bd270fda5ad37a478767"
+    links:
+      - label: "TuringCerts Website"
+        url: "https://www.turingcerts.com/"
+      - label: "IOTA Showcase — Turing Space"
+        url: "https://www.iota.org/learn/showcases/turing-space"
+    sample_tx_digests:
+      - label: "turingcerts::create Package Publish"
+        digest: "j1BfgMsp5ynjZcvdQkc3DNBa6P7YCoir8TM9KRyvwox"
+        date_utc: "2025-05-09"
+    key_objects: []
+    notes: "W3C verifiable credentials, SD-JWT (Taiwan Fubon & TuringCerts v2), and institutional certificate issuance platform. Tracks dedicated turingcerts::create & vc_data/vc_envelope packages plus verified shared-rail sponsors on IOTA Notarization & Identity."
+
+  - id: "twin-immutable-proof"
+    name: "TWIN — Trade Worldwide Information Network"
+    entity_group: "real_world_project"
+    category: "real_world"
+    signal_tier: "organic_real_world"
+    status: "verified_live"
+    tracking_mode: "hybrid_package_and_shared_rail"
+    short_description: "Global open-source digital trade network recording immutable cross-border trade proofs across Era 1 verifiable storage and Era 2 IOTA Notarization & Identity rails."
+    long_description: "The Trade Worldwide Information Network (TWIN), backed by the TWIN Foundation, IOTA Foundation, World Economic Forum, and TradeMark Africa, digitizes cross-border supply-chain documents and customs proofs. Operated dedicated Era 1 verifiable_storage Move packages through 2026-07-20 before migrating seamlessly on 2026-07-23 to Era 2 production anchoring on shared IOTA Notarization and IOTA Identity rails."
+    use_case: "Cross-Border Trade Documentation, Customs Interoperability & Verifiable Storage"
+    attribution_method: "Two-era hybrid attribution: Era 1 tracks all 13 verified dedicated verifiable_storage Move packages (initial genesis deployment, 9-version upgrade chain, and 3 standalone Era 1 packages); Era 2 (2026-07-23 to present) tracks verified TWIN gas sponsor (0x5b450675...) and production senders (0xe8b927e5..., 0x738b6329...) calling IOTA Notarization & IOTA Identity. The isolated IOTA Trade Finance Platform pilot cluster (sponsor 0xb598c040..., sender 0xbfbe74bc...) is tracked separately under iota-trade-finance with zero overlap."
+    deployers:
+      - "0x164625aaa09a1504cd37ba25ab98525cf2e15792f06a12dd378a044a0d719abe"
+    depends_on:
+      - "iota-notarization"
+      - "iota-identity"
+    packages:
+      - address: "0x90cb202216d3000f75b1ec990740ee5969ee8e03adf54c0a0fe3df6ac8f60155"
+        version: 1
+        role: "genesis_deployment"
+        modules:
+          - "verifiable_storage"
+      - address: "0xf9510519dfc1cf035a0ee8a2f9bdb770d9eba3f49fb519cf406214d27372cc13"
+        version: 1
+        role: "upgraded_lineage_v1"
+        modules:
+          - "verifiable_storage"
+      - address: "0x5a308b6bbb600f9fc9ae507ecf06e40a62758699a87cf73224e0508b7041ed44"
+        version: 2
+        role: "upgraded_lineage_v2"
+      - address: "0xb9f1d3ccefa2fd29ec979d63db31dc81beecab60857a338c2c0e1d2bbdf44df0"
+        version: 3
+        role: "upgraded_lineage_v3"
+      - address: "0xefffb30fb0af9c2b31fcb64d24693f68354e1ec045b2814554f2c620bb93d231"
+        version: 4
+        role: "upgraded_lineage_v4"
+      - address: "0xf2643f5709989732b70031ce18d90bf41924c5e27dde598b942248cc2a233828"
+        version: 5
+        role: "upgraded_lineage_v5"
+      - address: "0x6d31827564bde3bdca1f381a4b3f324afe18d0b617014378ff00e0739d08c591"
+        version: 6
+        role: "upgraded_lineage_v6"
+      - address: "0x94f7be41afc84629166e313c9bc58901f8d9bcc19c97a5225380725d6a331cf8"
+        version: 7
+        role: "upgraded_lineage_v7"
+      - address: "0x4c8bcef897f8787bfea71cd01825339b40e2386eb6dcfad47549b9d9c3777a61"
+        version: 8
+        role: "upgraded_lineage_v8"
+      - address: "0x656f3f34082f1250ddd1cf4beb1437f97abb8689f723e6752527c9f98a56f51b"
+        version: 9
+        role: "upgraded_lineage_latest"
+        modules:
+          - "verifiable_storage"
+      - address: "0x9c3dd66dcd05d86ac1b9485fdcc912dd3ef63447c86ad7af94709b77ba552909"
+        version: 1
+        role: "era1_verifiable_storage_alt_1"
+        modules:
+          - "verifiable_storage"
+      - address: "0x206ca00e62a08bd48f9a10cc3e1dabfd5f6b18fea7e9d4a36d758b4c1bf10094"
+        version: 1
+        role: "era1_verifiable_storage_alt_2"
+        modules:
+          - "verifiable_storage"
+      - address: "0xca3c5fb7400cf40a2beeed5686568170af68fa2e1feee391aadfac4c980c857a"
+        version: 1
+        role: "era1_verifiable_storage_alt_3"
+        modules:
+          - "verifiable_storage"
+    shared_rail_sponsors:
+      - "0x5b45067591bd332447ec0ff190594060bf461c5619cf3ed933bd13b91d2b6bf3"
+    shared_rail_senders:
+      - "0xe8b927e5c54e1dc821369fd1ae8860c1a5f2ae58241404b0b89aed68affa4614"
+      - "0x738b63295e02c6b1f597d0fe12c1812c8a2f85f1e457544230efeb7ce96c1dee"
+      - "0x164625aaa09a1504cd37ba25ab98525cf2e15792f06a12dd378a044a0d719abe"
+    shared_rail_packages:
+      - "0x909ce9dcd9a5e97b7b8884fac8e018fad9dece348bf73837379b8694ff684cf3"
+      - "0x84cf5d12de2f9731a89bb519bc0c982a941b319a33abefdd5ed2054ad931de08"
+      - "0x36d0d56aea27a59f620ba32b6dd47a5e68d810714468bd270fda5ad37a478767"
+    links:
+      - label: "TWIN Official Website"
+        url: "https://www.twin.org/"
+      - label: "TWIN Developer Portal"
+        url: "https://twindev.org/"
+      - label: "TWIN Foundation GitHub"
+        url: "https://github.com/twinfoundation"
+      - label: "IOTA Showcase — TWIN"
+        url: "https://www.iota.org/learn/showcases/twin"
+      - label: "IOTA Blog — TWIN Foundation Launched"
+        url: "https://blog.iota.org/twin-foundation-launched/"
+    sample_tx_digests:
+      - label: "Last Era 1 Verifiable Storage Proof"
+        digest: "4xmsiVhc3ZgWeeE6GgHZKHEUQt6fXxoUWMdmrfHg24CV"
+        date_utc: "2026-07-20"
+      - label: "First Era 2 Shared-Rail Notarization"
+        digest: "6fnaNxiuYz2Z469j9wF3Zq9LCr3E7dUBJhaLUbpfTQ4H"
+        date_utc: "2026-07-23"
+      - label: "Live Era 2 Trade Notarization"
+        digest: "9a3XA6MpLTiCMaK2W6RQ3JAZiGkJhFRoWwVsNntodBXY"
+        date_utc: "2026-12-11"
+      - label: "TWIN On-Chain DID Registration"
+        digest: "3VSoMt5zNjXkyWRuNciqsAZyCqnidMUfCiWUZGoa2uXE"
+        date_utc: "2026-08-13"
+    key_objects: []
+    notes: "Trade Worldwide Information Network (TWIN). Tracks both Era 1 dedicated verifiable_storage packages (13 total, through 2026-07-20) and Era 2 shared-rail IOTA Notarization & Identity production anchoring (2026-07-23 to present). Split cleanly from iota-trade-finance on 2026-12-22 with zero overlap."
+
+  - id: "iota-trade-finance"
+    name: "IOTA Trade Finance Platform (Pilot)"
+    entity_group: "real_world_project"
+    category: "real_world"
+    signal_tier: "organic_real_world"
+    status: "verified_live_pilot"
+    tracking_mode: "by_shared_rail_sponsor_and_sender"
+    short_description: "Privacy-preserving digital trade finance pilot anchoring blind W3C DataIntegrityProof trade documents & participant DIDs over IOTA Notarization and Identity v2."
+    long_description: "The IOTA Trade Finance Platform pilot connects emerging-market commodity exporters, logistics partners, and institutional trade financiers using privacy-by-design cryptographic proofs on IOTA Mainnet. Rather than exposing commercial invoice amounts or counterparty PII on-chain, the platform anchors blind W3C DataIntegrityProof hashes via locked IOTA Notarization objects and provisions institutional/participant Decentralized Identifiers on IOTA Identity v2. Live-verified on Mainnet through its landmark Kenyan green coffee pilot (640 bags shipped Nairobi → New Orleans, Nov 16–30, 2026) and isolated cleanly from TWIN's separate customs-proof cluster."
+    use_case: "Privacy-Preserving Commodity Trade Finance, Blind W3C Proofs & Participant DIDs"
+    attribution_method: "Isolated shared-rail attribution (by_shared_rail_sponsor_and_sender) tracking dedicated gas sponsor 0xb598c040... plus verified Trade Finance senders: Prod Trade Finance Node (0xbfbe74bc...), Participant DID Provisioner (0xe4f64ed3...), and Pre-Prod Node (0x80ff7221..., capturing its Sep/Oct pre-prod TXs under IF onboarding sponsor 0x855ded9c... without pulling unrelated wallets) across IOTA Notarization (0x909ce9dc...) and IOTA Identity v2 (0x36d0d56a...). Strictly disjoint from twin-immutable-proof and unattributed framework traffic."
+    depends_on:
+      - "iota-notarization"
+      - "iota-identity"
+    packages: []
+    shared_rail_sponsors:
+      - "0xb598c0407aadf078a6c57c09ad0fdf05420ad6e2168dc25429e709c5e9daf803"
+    shared_rail_senders:
+      - "0xbfbe74bcb600e32ad92008fc94cf3e913ca193faee3df9966178a7e61d2f16b8"
+      - "0xe4f64ed346d4e91f26ba564ac56009706bf4be8230b619ee2d2279ae6fb9f129"
+      - "0x80ff722147228f5d71f2850699a5fe9330b3cb90eae3e80ff5569c4b9fc2a98f"
+    shared_rail_packages:
+      - "0x909ce9dcd9a5e97b7b8884fac8e018fad9dece348bf73837379b8694ff684cf3"
+      - "0x36d0d56aea27a59f620ba32b6dd47a5e68d810714468bd270fda5ad37a478767"
+    links:
+      - label: "IOTA Blog — Looking Ahead 2027 (Trade Finance Pilot)"
+        url: "https://blog.iota.org/iota-looking-ahead-2027/"
+      - label: "IOTA Notarization Docs"
+        url: "https://docs.iota.org/developer/iota-notarization/"
+      - label: "IOTA Identity Docs"
+        url: "https://docs.iota.org/developer/iota-identity/"
+    sample_tx_digests:
+      - label: "Participant DID Provisioning (IOTA Identity v2)"
+        digest: "HVCC9uno5Qob8eCV8aS1M8qXwene13aQ5p2c7kTSwFR3"
+        date_utc: "2026-11-16"
+      - label: "Coffee Trade Pilot Opening Proof (Nairobi → New Orleans)"
+        digest: "2D4iHpuf8QE9msdkaUUuDiSBku52SiZKTJh4vc6P7kza"
+        date_utc: "2026-11-16"
+      - label: "Coffee Trade Pilot Milestone Notarization Proof"
+        digest: "34Wp6Kup5Yb1PCyRCzKgTLTstzLW7e9wz948Bgnk1YxN"
+        date_utc: "2026-11-24"
+      - label: "Coffee Trade Pilot Closing Notarization Proof"
+        digest: "J5mgi71td9YWgw1cnJve9NaMsjoqNia79uwsqhbuQ7i3"
+        date_utc: "2026-11-30"
+    key_objects:
+      - label: "Trade Finance Platform Issuer DID"
+        object_id: "0x532fc3714c4ab0245853909f2d62588fe4ea29304ec81b6ff7eb9bd3b54bf5a1"
+    case_study:
+      title: "Kenyan Green Coffee Trade Finance Pilot (Nairobi → New Orleans)"
+      commodity: "640 bags green coffee"
+      corridor: "Kenya (Nairobi) → USA (New Orleans)"
+      window_utc:
+        start: "2026-11-16"
+        end: "2026-11-30"
+      verified_tx_count: 47
+      cluster_window_tx_count: 139
+      privacy_architecture: "Blind W3C DataIntegrityProof privacy-by-design — cryptographic hashes anchored in locked IOTA Notarization objects with zero commercial pricing or counterparty PII exposed on-chain."
+      frameworks_used:
+        - "IOTA Notarization (locked_notarization)"
+        - "IOTA Identity v2 (W3C DID)"
+      summary: "Landmark live trade-finance pilot financing 640 bags of Kenyan green coffee shipped from Nairobi to New Orleans (Nov 16–30, 2026). Anchored 47 verified shipment-lifecycle trade document proofs (within 139 total cluster transactions across the Nov 16–30 pilot window) using blind W3C DataIntegrityProof hashes and W3C Participant DIDs."
+    watchlist_2027:
+      - id: "tokenized-title-nfts"
+        title: "Tokenized Title NFTs"
+        status: "watchlist_2027"
+        signal_to_watch: "Dedicated Move packages minting transferable Electronic Bills of Lading (eBL) & Digital Warehouse Receipts (DWR) as Move NFTs."
+      - id: "onchain-partner-vaults"
+        title: "On-Chain Partner Vaults"
+        status: "watchlist_2027"
+        signal_to_watch: "Shared Move liquidity vault objects pooling institutional trade-finance capital on IOTA Mainnet."
+      - id: "stablecoin-settlement"
+        title: "Stablecoin Settlement (USDT0 / VUSD)"
+        status: "watchlist_2027"
+        signal_to_watch: "Direct USDT0 or VUSD settlement legs co-invoked inside trade-finance PTBs alongside notarization proofs."
+      - id: "exporter-wallets"
+        title: "Exporter & Counterparty Wallets"
+        status: "watchlist_2027"
+        signal_to_watch: "Expansion from central pilot node senders to direct gas-sponsored exporter, logistics, and financier wallets."
+      - id: "salus-v2-convergence"
+        title: "Salus v2 Convergence"
+        status: "watchlist_2027"
+        signal_to_watch: "Convergence between Salus v2 gas-sponsored DWR NFT packages (0x481612a1...) and the IOTA Trade Finance Platform rails."
+    notes: "Dedicated Trade Finance pilot cluster cleanly split from twin-immutable-proof on 2026-12-22. Sponsor 0xb598c040... + Prod Node 0xbfbe74bc... + Participant DID Provisioner 0xe4f64ed3... + Pre-Prod Node 0x80ff7221... (including its Sep/Oct pre-prod TXs under IF onboarding sponsor 0x855ded9c...)."
+
+  - id: "orobo"
+    name: "Orobo (EU Digital Product Passport)"
+    entity_group: "real_world_project"
+    category: "real_world"
+    signal_tier: "organic_real_world"
+    status: "verified_live"
+    tracking_mode: "hybrid_package_and_shared_rail"
+    short_description: "European Digital Product Passport (EU DPP) & battery passport traceability platform running 6 verified Move contracts on IOTA Mainnet."
+    long_description: "Orobo delivers EU Digital Product Passport (DPP) and circular-economy battery/textile provenance infrastructure built natively on IOTA Move. Forensic verification via Orobo's published DPP workflow guide and on-chain LinkedDomains DIDs (orobo-dpp-id.moovwave.com and orobo-dpp-id.ndara.io) cryptographically proves that all 6 mainnet traceability Move packages belong directly to Orobo."
+    use_case: "EU Digital Product Passports (DPP), Battery Passports & Supply-Chain Provenance"
+    attribution_method: "Hybrid attribution combining all 6 verified traceability Move packages (active production v2 0x288042cc..., staging v2 0xee5e416d..., and 4 legacy v1 deployments) PLUS deployer 0x46365ba3... LinkedDomains DID provisioning on IOTA Identity v2 (0x36d0d56a...)."
+    deployers:
+      - "0x8009891c7a1f173f03b72a674c9a65016c65250813b00f0b20df8d23f1c8a639"
+      - "0x46365ba3a2eab8639d41f8ff2be3adf50e384db5c7d81b0d726bfea5674fb3f5"
+      - "0xd604621407ca777658c5834c90c36a432b38f9ace39fe951a87c03f800515bbe"
+    depends_on:
+      - "iota-identity"
+    packages:
+      - address: "0x288042cc63d1f6b5b5b472aec1f4ea5b9b4adf672479664f24e1d7d80941ad0f"
+        version: 2
+        role: "prod_v2"
+        modules:
+          - "traceability"
+      - address: "0xee5e416db1ce7de692f3bbbe2d26e55a1ef84030c1468392e559761e86e99163"
+        version: 2
+        role: "staging_v2"
+        modules:
+          - "traceability"
+      - address: "0x2da124acae26875de8e5cdeacf7b46b08df1ebfe0a7d4bedd9674903111713cf"
+        version: 1
+        role: "legacy_v1_a"
+      - address: "0x48703d558a2ae090d456982bbfa141c1a46f90fa81cb823082986c2550dbb4aa"
+        version: 1
+        role: "legacy_v1_b"
+      - address: "0xfa481ddbd2045f07a2f455f00423e72da37515a635c4b6144fb0415a7365d5c9"
+        version: 1
+        role: "legacy_v1_c"
+      - address: "0xa8eef5873a49e4eb67925c9cd76836a355be0f3d9969cb1ab54354af8f3de513"
+        version: 1
+        role: "legacy_v1_d"
+    shared_rail_sponsors: []
+    shared_rail_senders:
+      - "0x46365ba3a2eab8639d41f8ff2be3adf50e384db5c7d81b0d726bfea5674fb3f5"
+    shared_rail_packages:
+      - "0x36d0d56aea27a59f620ba32b6dd47a5e68d810714468bd270fda5ad37a478767"
+    links:
+      - label: "Orobo Official Website"
+        url: "https://www.orobo.tech/"
+      - label: "Orobo DPP Documentation"
+        url: "https://orobo.io/documents"
+      - label: "IOTA Showcase — Orobo"
+        url: "https://www.iota.org/learn/showcases/orobo"
+      - label: "IOTA Blog — Orobo Trusted Product Data"
+        url: "https://blog.iota.org/orobo-trusted-product-data/"
+    sample_tx_digests:
+      - label: "Live Battery Passport DPP Record"
+        digest: "DVGmSexwG7mAV8JRB6dycRCFsLdbVbEomAjYuFGZramd"
+        date_utc: "2026-12-10"
+      - label: "LinkedDomains DID (orobo-dpp-id.moovwave.com)"
+        digest: "Fbd4BtJvpusPm7NvPwdQG9YVK268c8rapoRycPXou14C"
+        date_utc: "2026-02-24"
+      - label: "LinkedDomains DID (orobo-dpp-id.ndara.io)"
+        digest: "4BkU68pG622kjcR5j1roNHxyVwXMjodFk95YCqiNz2ru"
+        date_utc: "2025-12-17"
+    key_objects: []
+    notes: "Reassigned all 6 verified traceability Move packages from generic 'iota-traceability' after cryptographic attribution via orobo.io/documents/dpp_complete_workflow_guide and LinkedDomains DIDs (orobo-dpp-id.moovwave.com & orobo-dpp-id.ndara.io)."
+
+  - id: "jumbo-block"
+    name: "Jumbo Block"
+    entity_group: "real_world_project"
+    category: "real_world"
+    signal_tier: "organic_real_world"
+    status: "verified_live"
+    tracking_mode: "by_package_lineage"
+    watch_deployers: true
+    short_description: "Automated IoT telemetry anchoring platform (JB-ANCHOR-V1) emitting stateless immutable Anchored Move events to IOTA Mainnet every 30 minutes."
+    long_description: "Jumbo Block operates JB-ANCHOR-V1, a deterministic German IoT data-anchoring service that hashes real-world telemetry batches and emits stateless immutable Anchored Move events to IOTA Mainnet every 30 minutes (48 anchors/day; zero on-chain objects created, net 0.001 IOTA per anchor). Verified across both its immutable production package (live since 2026-11-21) and its preceding 48-hour pre-launch validation contract, with future-proof 3-layer tracking (generalized deployer watch, schema-verified Anchored event ABI discovery, and per-plant uptime telemetry)."
+    use_case: "Automated IoT Telemetry Anchoring & Cryptographic Integrity Checkpoints"
+    attribution_method: "Future-proof 3-layer JB-ANCHOR-V1 attribution: (1) generalized deployer watch across both verified Jumbo Block deployers (0x3cb1777c..., 0x9defa322...) for automatic discovery of any JB-ANCHOR-V2 or cloned deployments; (2) schema-verified iota.events discovery matching ::anchor::Anchored with all 6 required ABI fields (plant, prev, from_ms, to_ms, seq, count) — excluding unrelated ::anchor::Anchored contracts (e.g. 0xac99db81...) with 0 false positives while isolating any unknown-deployer matches as abi_matched_unverified; (3) per-plant telemetry grouping (package_id, sender, plant), anti-spoofing sustained classification, and complete-UTC-day 48-anchor/day uptime tracking."
+    deployers:
+      - "0x3cb1777c7a12d76206e98f945852632cfbe041c80f8053dd79ae43952248df7b"
+      - "0x9defa32257d8170566f7241e872c6d68f2b36674212b2ff37e0bc3f654f6a121"
+    abi_signature:
+      protocol: "JB-ANCHOR-V1"
+      event_type_suffix: "::anchor::Anchored"
+      required_json_fields:
+        - "plant"
+        - "prev"
+        - "from_ms"
+        - "to_ms"
+        - "seq"
+        - "count"
+      expected_daily_cadence_per_plant: 48
+      annual_tx_per_plant: 17520
+      expected_net_gas_per_anchor_iota: 0.001
+    packages:
+      - address: "0x1a99369fc8e4196c2e5b558b77ed4edb8bf33a8e9dffca1fff810df3976defda"
+        version: 1
+        role: "prod_jb_anchor_v1"
+        modules:
+          - "anchor"
+      - address: "0xa79dc84d58da36ab365a8895fd3b0889cf134996cfc7955f6865a2be89295893"
+        version: 1
+        role: "pre_launch_validation"
+        modules:
+          - "anchor"
+    links:
+      - label: "Jumbo Block IoT Dashboard"
+        url: "https://jumboblock.de/de/dashboard-iot/"
+      - label: "Jumbo Block International"
+        url: "https://jumboblock.net/"
+      - label: "JB-ANCHOR-V1 Technical Blog"
+        url: "https://jumboblock.de/de/blog/jb-anchor-v1-iota-verankerung/"
+    sample_tx_digests:
+      - label: "Production Anchor #0 (Genesis Launch)"
+        digest: "tUvXc89s9Mw8gJGCMKqwN4Kqpff3Cxbvc8PktzTi6zc"
+        date_utc: "2026-11-21"
+      - label: "Production Anchor #962 (Live 30-Min Heartbeat)"
+        digest: "8Qbnui8mBE3dHMSzwBfQkvQ1nsuYdiZDTHdu2cRBtMpX"
+        date_utc: "2026-12-11"
+    key_objects: []
+    notes: "Live production JB-ANCHOR-V1 (immutable Move contract anchoring every 30 minutes since 2026-11-21) plus 48h pre-launch validation deployment."
+
+  - id: "incucai-id"
+    name: "IncucaiID — Argentina Healthcare (INCUCAI × Extrimian)"
+    entity_group: "real_world_project"
+    category: "real_world"
+    signal_tier: "organic_real_world"
+    status: "verified_live_shared_rail"
+    tracking_mode: "shared_rail_attributed"
+    short_description: "Argentina national organ-donation & transplant document signing system (INCUCAI × Extrimian) verified live over IOTA Notarization, Identity & Hierarchies."
+    long_description: "IncucaiID is Argentina's national digital identity and cryptographic document-signing platform for organ donation and pre-transplant records (such as C20 clinical PDFs), developed by INCUCAI, Extrimian, and ARSAT. Operates live over shared IOTA Foundation rails with a verified institutional LinkedDomains DID (firma.incucai.gov.ar) and a 25-entity provincial trust federation on IOTA Hierarchies."
+    use_case: "National Healthcare Identity, Organ-Donation Records & Federated Document Signing"
+    attribution_method: "Verified shared-rail attribution isolating transactions on IOTA Notarization, IOTA Identity (v1/v2), and IOTA Hierarchies where sender matches verified INCUCAI/Extrimian controller addresses (0x9956..., 0x23eb..., 0x48d6...) or gas_owner matches verified sponsor 0xa8e5f314...."
+    depends_on:
+      - "iota-notarization"
+      - "iota-identity"
+      - "iota-hierarchies"
+    packages: []
+    shared_rail_sponsors:
+      - "0xa8e5f3146098bc98e5c122e46e238bf4d402240a847d87e7ff1c613401999fa7"
+    shared_rail_senders:
+      - "0x99568ab11acdf0fa27fa5dc653f87db470bac1dab09400c11ae8f014e8a5d10b"
+      - "0x23eb98ec401d4d9e285e2422f660cce6a239bb1ae77b40662d425a649855dd33"
+      - "0x48d6f67410aa7abeb5925afb5221c3f0ceb8063042e3e8b42c6a00515cc53acf"
+    shared_rail_packages:
+      - "0x909ce9dcd9a5e97b7b8884fac8e018fad9dece348bf73837379b8694ff684cf3"
+      - "0x84cf5d12de2f9731a89bb519bc0c982a941b319a33abefdd5ed2054ad931de08"
+      - "0x36d0d56aea27a59f620ba32b6dd47a5e68d810714468bd270fda5ad37a478767"
+      - "0x0f75165f01198edbc758df00d61440a46300efb639f3a5c33a7c797a8a66d371"
+    links:
+      - label: "IOTA Blog — Extrimian × INCUCAI"
+        url: "https://blog.iota.org/extrimian-incucai-iota/"
+      - label: "INCUCAI Signing Portal"
+        url: "https://firma.incucai.gov.ar/"
+      - label: "Extrimian IOTA Identity GitHub"
+        url: "https://github.com/extrimian/iota-identity"
+    sample_tx_digests:
+      - label: "INCUCAI LinkedDomains Institutional DID"
+        digest: "FVV9Y1j5hjzxZMo2iX8L7EdG7BhsTxA9QNQrGPqJrRFW"
+        date_utc: "2026-04-20"
+      - label: "First C20 Pre-Transplant PDF Anchor"
+        digest: "2weQYquBDUY3mzw6Xhfjozw6cbCDhHqikE1JcYqJASNr"
+        date_utc: "2026-04-23"
+      - label: "Signed Staging Healthcare Record"
+        digest: "2jjDzx5ADEPT5PAiMDUeZW2wQqcU2x7QYhD9EwPDf5ng"
+        date_utc: "2026-12-02"
+    key_objects:
+      - label: "INCUCAI Institutional DID"
+        object_id: "0xc5c4c8d3741249a2dda3cfc30ccf889c6e7bb0f341467cc54b523ad927ff05db"
+      - label: "25-Entity Provincial Federation Hierarchy"
+        object_id: "0xb61f55933ac3d4f18ebebd1262dc4bfc428bf0630fb36589b1029f46f057d084"
+    notes: "Argentina national organ-donation and healthcare identity integration (INCUCAI + Extrimian + ARSAT). Attributed via verified controller senders and gas sponsor over shared IOTA Notarization, Identity, and Hierarchies rails."
+
+  - id: "siemens-sirius-dpp"
+    name: "Siemens / ifak TrustPass (SIRIUS 3RW55)"
+    entity_group: "real_world_project"
+    category: "real_world"
+    signal_tier: "organic_real_world"
+    status: "verified_live_pilot"
+    tracking_mode: "shared_rail_attributed"
+    short_description: "Live mainnet industrial Asset Administration Shell (AAS) pilot recording manufacturing & service logs for a Siemens SIRIUS 3RW55 soft starter via IOTA Audit Trails."
+    long_description: "Live mainnet industrial demonstrator / pilot ('On-chain Demo-Checkheft für Geräteinstanz 2602241123456') developed by ifak Magdeburg with Siemens SIRIUS 3RW55 industrial soft-starter Asset Administration Shell (AAS) data. Records verifiable manufacturing milestones (Siemens AG, Nuremberg) and downstream service logs (ifak Magdeburg) directly onto shared IOTA Audit Trails and IOTA Identity contracts."
+    use_case: "Industrial Asset Administration Shell (AAS) & Digital Checkbook Pilot"
+    attribution_method: "Verified shared-rail pilot attribution tracking all 3 verified controller sender addresses (0x7b843231..., 0x6a10a998..., 0x5a049646...) executing calls on IOTA Audit Trails (v1/v2) and IOTA Identity (v1/v2), achieving 100.00% attribution of all IOTA Audit Trails mainnet traffic. Honestly tagged as verified_live_pilot (industrial demonstrator rather than factory-wide production volume)."
+    depends_on:
+      - "iota-audit-trails"
+      - "iota-identity"
+    packages: []
+    shared_rail_sponsors: []
+    shared_rail_senders:
+      - "0x7b8432311ead5fe1aa3a137e638a570d762685a419396cc1d927481c0a39b324"
+      - "0x6a10a998b3255c70573f34b6635a02a86ae6e03a80736099925cf806ca95c95c"
+      - "0x5a0496469666ab8774e32d019ee6cfd6010b366c21a9d78cd67c86207aa3b477"
+    shared_rail_packages:
+      - "0x960d8a375af7bd09d19f08a9648940caf7e76289de90aa258b9e8e30a84f1b8a"
+      - "0x5439fccfc27e98ddd3f1163f2d1f22ed8384fe109177514093f020a5c0280b1a"
+      - "0x84cf5d12de2f9731a89bb519bc0c982a941b319a33abefdd5ed2054ad931de08"
+      - "0x36d0d56aea27a59f620ba32b6dd47a5e68d810714468bd270fda5ad37a478767"
+    links:
+      - label: "IOTA Blog — IOTA Audit Trails"
+        url: "https://blog.iota.org/iota-audit-trails/"
+      - label: "ifak — Institut für Automation und Kommunikation"
+        url: "https://www.ifak.eu/"
+      - label: "Siemens AG"
+        url: "https://www.siemens.com/"
+    sample_tx_digests:
+      - label: "Manufacturing of Soft Starter (Siemens AG / Nuremberg)"
+        digest: "2RngdfLKFgf7gTBMEYNZjhr9YVUsu11K1W9ne1MGgtCL"
+        date_utc: "2026-11-24"
+      - label: "ifak Magdeburg Service Record"
+        digest: "9NmxbgUqszUuUZhZkjEyVEDmR7vxrv2FseHTdfqJUALH"
+        date_utc: "2026-11-26"
+      - label: "SIRIUS 3RW55 AuditTrail Update"
+        digest: "J5LXzhGFH7f9dHP5fMhxUmgCKCotY3DB56hP6uee1WiM"
+        date_utc: "2026-12-03"
+    key_objects:
+      - label: "SIRIUS 3RW55 AuditTrail Object"
+        object_id: "0xe412bea6410f1a0e69401db38564e30090717b4404ee12e7b798b00b550490a7"
+      - label: "SIRIUS 3RW55 Asset DID"
+        object_id: "0x5f3a81ab197ea199889cf02b469744601364554738fb28896e09a9ba74377354"
+    notes: "Live mainnet industrial demonstrator / pilot ('On-chain Demo-Checkheft für Geräteinstanz 2602241123456' by ifak + Siemens SIRIUS 3RW55 AAS). Attributed via verified controller senders on shared IOTA Audit Trails & Identity rails."
+
+  - id: "salus-platform"
+    name: "Salus Platform"
+    entity_group: "real_world_project"
+    category: "real_world"
+    signal_tier: "organic_real_world"
+    status: "verified_live"
+    tracking_mode: "by_deployer"
+    short_description: "Critical minerals trade finance — digital warehouse receipts (DWR) & bills of lading across dynamic per-batch Move packages."
+    long_description: "Salus digitizes critical-minerals commodity supply chains and trade finance on IOTA Mainnet by tokenizing Digital Warehouse Receipts (DWRs) and Electronic Bills of Lading as Move NFTs. Salus v1 published a dedicated Move package per physical mineral shipment batch (60 batches via deployer 0x4876d3fc..., Sep 2025–Apr 2026), while Salus v2 introduces gas-sponsored DWR NFT testing (package 0x481612a1..., deployer 0x325aea1b..., sponsor 0x2cbd3628..., live Nov–Dec 2026)."
+    use_case: "Critical Minerals Trade Finance & Digital Warehouse Receipts (DWR NFTs)"
+    attribution_method: "Dynamic multi-deployer tracking (by_deployer): Query 0 dynamically discovers all Move packages published by Salus v1 deployer 0x4876d3fc... and Salus v2 deployer 0x325aea1b... (including gas-sponsored v2 DWR NFT package 0x481612a1..., sponsor 0x2cbd3628...) in iota.object_changes and combines direct deployer publish transactions with all calls to discovered batch packages."
+    deployers:
+      - "0x4876d3fca2cb61ce39d4f920ad0705f5921995642c69201ee5adfa8f94c34225"
+      - "0x325aea1b6f6b280cee3173e8e92d79a663cda6f55b62efd1e1d4502b122bd37a"
+    gas_sponsors:
+      - "0x2cbd36280bfb41d1f7ea0dff16711482f785c9296999718e2eaebab388d3d5bf"
+    packages:
+      - address: "0x481612a129e65a2a22509da611695c809b4db16c08e5bebd703b6c0f3e60ca4b"
+        version: 2
+        role: "v2_dwr_nft_sponsored"
+        modules:
+          - "nft"
+      - address: "0x05a17f408943d7f110113cc5e68fa2fb73b9c49194058aadf61daa2a8152f333"
+        version: 1
+        role: "batch_sample_1"
+        modules:
+          - "nft"
+      - address: "0xf5e4f55993ef59fe3b61da5e054ea2a060cd78e34ca47506486ac8a7c9c7a90f"
+        version: 1
+        role: "batch_sample_2"
+        modules:
+          - "nft"
+      - address: "0x5f781df3b03dc2c323d1df0b406176966cf9eee597b902eb747b0cd226ac9585"
+        version: 1
+        role: "batch_sample_3"
+        modules:
+          - "nft"
+    links:
+      - label: "Salus Platform Website"
+        url: "https://www.salusplatform.com/"
+      - label: "IOTA Showcase — Salus"
+        url: "https://www.iota.org/learn/showcases/salus"
+      - label: "IOTA Blog — Trade Finance Reinvented"
+        url: "https://blog.iota.org/trade-finance-reinvented/"
+    sample_tx_digests:
+      - label: "Salus v2 Gas-Sponsored DWR NFT Package Publish"
+        digest: "GUwi7CoxWTPCWAJeFxifEQ27YXvWABA6oCiYKnWgDwFg"
+        date_utc: "2026-11-13"
+      - label: "Salus v2 Gas-Sponsored DWR NFT Mint"
+        digest: "AvpCYTQwUnWnJcMR25U4UY2HhFUmvn7gCntKHHnfF3fu"
+        date_utc: "2026-12-19"
+      - label: "Salus v1 Digital Warehouse Receipt (DWR) NFT Mint"
+        digest: "8AaVfoC2FyCkdadZHQHXvB3EyUnVy95hUbGmEpvSu51T"
+        date_utc: "2026-02-13"
+    key_objects:
+      - label: "Digital Warehouse Receipt (DWR) NFT"
+        object_id: "0x59e6523564f5d77da0aea9ac1ddf62e41c506535ba43bbc31ae5919093a1cd99"
+    notes: "Critical-minerals commodity tokenization (Digital Warehouse Receipts / Bills of Lading). Tracks Salus v1 deployer 0x4876... (60 batch packages published 2025-09-26 to 2026-04-14, 157 TX) PLUS Salus v2 gas-sponsored DWR NFT test package 0x481612a1... (deployer 0x325aea1b..., gas sponsor 0x2cbd3628..., published 2026-11-13 with active Dec 2026 mint/transfer/update_metadata calls)."
+
+  - id: "tlip"
+    name: "TLIP (Trade & Logistics Information Pipeline)"
+    entity_group: "real_world_project"
+    category: "real_world"
+    signal_tier: "organic_real_world"
+    status: "verified_live"
+    tracking_mode: "by_package_lineage"
+    short_description: "Kenya–East Africa digital trade corridor recording electronic bills of lading (eBL), carrier registries, and customs endorsements."
+    long_description: "The Trade and Logistics Information Pipeline (TLIP), built jointly by TradeMark Africa and the IOTA Foundation, streamlines cross-border East African customs workflows with tamper-proof electronic Bills of Lading (eBL), carrier registries, and verifiable endorsement chains on IOTA Move."
+    use_case: "East African Cross-Border Trade Corridor & Electronic Bills of Lading (eBL)"
+    attribution_method: "Dedicated Move package tracking for 0xdeadee97... (carrier_registry, ebl, endorsement, interop_control, notarization) published by deployer 0xd7e2de65...."
+    deployers:
+      - "0xd7e2de659109e51191f733479891c5a2e1e46476ab4bafe1f663755f145d5176"
+    packages:
+      - address: "0xdeadee97bb146c273e9cc55ec26c1d2936133119acc1b2fc0b542e279007e108"
+        version: 1
+        role: "core"
+        modules:
+          - "carrier_registry"
+          - "ebl"
+          - "endorsement"
+          - "interop_control"
+          - "notarization"
+    links:
+      - label: "TLIP Official Website"
+        url: "https://www.tlip.io/"
+      - label: "IOTA Showcase — TLIP"
+        url: "https://www.iota.org/learn/showcases/tlip"
+    sample_tx_digests: []
+    key_objects: []
+    notes: "IOTA Foundation x TradeMark East Africa digital trade corridor (Kenya customs eBL & endorsement chains)."
+
+  - id: "objectid"
+    name: "ObjectID"
+    entity_group: "real_world_project"
+    category: "real_world"
+    signal_tier: "organic_real_world"
+    status: "verified_live"
+    tracking_mode: "by_package_lineage"
+    short_description: "Physical product authenticity and DID-backed digital twin anchoring with gas-sponsored consumer verification scans."
+    long_description: "ObjectID links physical consumer and industrial items to cryptographically verifiable digital twins on IOTA Mainnet, using a dedicated gas-sponsorship module so end users can verify product authenticity without holding IOTA tokens. Forensic lineage audit (2026-12-14) found the originally registered oid_config package (0x47265dae...) has never been called; real activity runs over the full 29-package oid_* lineage published by the same two deployers — dominated by an oid_twin burst in Aug-Sep 2026 (1,301 TX) plus the still-active oid_object/oid_credit core package (230 TX since Jul 2025)."
+    use_case: "Physical Asset Authenticity, Anti-Counterfeiting & Digital Twins"
+    attribution_method: "Full deployer-lineage tracking (forensic audit 2026-12-14): all 29 Move packages published by deployers 0x59dadd46... and 0xbca71c7a... with oid_* modules (oid_identity, oid_object, oid_credit, oid_document, oid_twin, oid_config, oid_key_rotation, allowlist_rule, utils, sponsor) tracked in iota.move_calls. Corrects the previous 2-package registration which captured only 2 of ~1,700 historical TX."
+    deployers:
+      - "0x59dadd46e10bc3d890a0d20aa3fd1a460110eab5d368922ac1db02883434cc43"
+      - "0xbca71c7ae4b8f78e8ac038c4c8aca89d74432a6def0d6395cc5b5c898c66b596"
+    packages:
+      - address: "0x47265daea4b23bba0968917d16aac0926baf8018cb9ffb4896a53e77bef2f9f8"
+        version: 1
+        role: "oid_config_v1_zero_calls"
+        modules:
+          - "oid_config"
+      - address: "0xd690e9a0ed0333632aa000ba7f65af065107414f9a04f1ca5ff909179655b200"
+        version: 1
+        role: "oid_core_2025_05_28"
+        modules:
+          - "oid_credit"
+          - "oid_identity"
+          - "oid_object"
+      - address: "0xfb3afd146f1b7b203b90d64df5fecf28f71aa102cc89598dc0dff268e0c81a42"
+        version: 1
+        role: "oid_core_2025_06_13"
+        modules:
+          - "oid_credit"
+          - "oid_identity"
+          - "oid_object"
+      - address: "0x229b368f5086b9030778f54dd123bb2e8debb8da559658f21f4a6fd11083e7d7"
+        version: 1
+        role: "allowlist_rule_2025_06_25"
+        modules:
+          - "allowlist_rule"
+      - address: "0xc3aa78fa072860b344c671d2c904e036f376876e1e4dfc82c44c12086d4e3b81"
+        version: 1
+        role: "oid_core_2025_07_16"
+        modules:
+          - "oid_credit"
+          - "oid_identity"
+          - "oid_object"
+      - address: "0xc6b77b8ab151fda5c98b544bda1f769e259146dc4388324e6737ecb9ab1a7465"
+        version: 1
+        role: "oid_core_active_2025_07_30"
+        modules:
+          - "oid_credit"
+          - "oid_identity"
+          - "oid_object"
+      - address: "0xb218da213e22051cf02e7dbe90ce337284fb0fa13d7050b333100482f637783f"
+        version: 1
+        role: "oid_document_2026_01_01_a"
+        modules:
+          - "oid_document"
+      - address: "0x23ba3cf060ea3fbb53542e1a3347ee1eb215913081fecdf1eda462c3101da556"
+        version: 1
+        role: "oid_document_2026_01_01_b"
+        modules:
+          - "oid_document"
+      - address: "0x6148d3674590634d59f8f972d71dd6148e014dd9c036c048d446853dd80049f4"
+        version: 1
+        role: "oid_config_2026_02_05"
+        modules:
+          - "oid_config"
+      - address: "0x2d12f6a540091c82063392611d7e1668925d618566ab4a7547662053e96cbeb0"
+        version: 1
+        role: "utils_2026_02_17"
+        modules:
+          - "utils"
+      - address: "0x6399e60508027bc419c5ba01d77859dfee4c266e93c0c70e48fe7079b1c76079"
+        version: 1
+        role: "oid_document_2026_02_17"
+        modules:
+          - "oid_document"
+      - address: "0x949abb7b9e90778d62a70636736a69376284f31f0e40a3e5e7003a839d72be34"
+        version: 1
+        role: "oid_hub_2026_02_25"
+        modules:
+          - "OIDGs1IHub"
+      - address: "0xb9c1fbd6c89b55210abe487ef7988336df18791cfdb2835b0ca86f5d0dc9121a"
+        version: 1
+        role: "oid_identity_object_2026_04_28_a"
+        modules:
+          - "oid_identity"
+          - "oid_object"
+      - address: "0x4a50c551474946e700bad224fb07088005b470af2efc96d3f2c497bcb70f9eab"
+        version: 1
+        role: "oid_identity_object_2026_04_28_b"
+        modules:
+          - "oid_identity"
+          - "oid_object"
+      - address: "0x1c3cc903c39c1af603e7bf0388f98bb9bcc3f091abafd126f299ff7d5019d4d4"
+        version: 1
+        role: "oid_key_rotation_2026_05_07"
+        modules:
+          - "oid_key_rotation"
+      - address: "0x9f6c49b76b081438585104ccd518796f0a2d6bad982b0c4154b1d19879a70a68"
+        version: 1
+        role: "oid_object_2026_05_20_a"
+        modules:
+          - "oid_object"
+      - address: "0xeaf3594617efe424d5fca79366b19119626752a01b42680a9b25342ba94402da"
+        version: 1
+        role: "oid_object_2026_05_20_b"
+        modules:
+          - "oid_object"
+      - address: "0x68a352a8a51e05f93776c20fd0b35e387f0ba0b94f207b59b564adac86e1f493"
+        version: 1
+        role: "oid_core_2026_05_21"
+        modules:
+          - "oid_credit"
+          - "oid_identity"
+          - "oid_object"
+      - address: "0x72b0b5e0cee481b8e90cd55ca193c27406a332e219ce64b4fb67ba25e0b1a832"
+        version: 1
+        role: "oid_credit_2026_05_21"
+        modules:
+          - "oid_credit"
+      - address: "0x4e06626a1909c45da4ff819d24b7cc72d9a7d2242f83a8df063a30d24c0617b2"
+        version: 1
+        role: "oid_identity_2026_05_21"
+        modules:
+          - "oid_identity"
+      - address: "0xef946204a1bb6488b9cc8843ecfa16b6c576f2ee4c2ff71d9445239e404cf661"
+        version: 1
+        role: "oid_object_2026_05_21"
+        modules:
+          - "oid_object"
+      - address: "0x93da2fbb33fb1a947564f527524e8386bb1518585bf95acd147675404461708b"
+        version: 1
+        role: "oid_credit_2026_06_09"
+        modules:
+          - "oid_credit"
+      - address: "0x690aae3fa47733e61899591c7a5b3705c50fb87a8b6e7fedd2a8a4bde21d6b75"
+        version: 1
+        role: "oid_identity_2026_06_09"
+        modules:
+          - "oid_identity"
+      - address: "0x777dea8594edfecc0ded212f165fb1cd16b4afd4f50a059a1d77d9c2555d1a56"
+        version: 1
+        role: "oid_object_2026_06_09"
+        modules:
+          - "oid_object"
+      - address: "0x0747d198cd6aa3d225211349596f753334c330d024f3d01e7abcd772354a1541"
+        version: 1
+        role: "utils_2026_06_09"
+        modules:
+          - "utils"
+      - address: "0x430720f08d7b26143a4099d64b48b3f9755ab0050728ece301b715eb0b1aa3c8"
+        version: 1
+        role: "oid_document_2026_06_12"
+        modules:
+          - "oid_document"
+      - address: "0x9c0bba22b50956cd713053804dd058d2fc41a064ba8b1a64bac9d74c15f572e7"
+        version: 1
+        role: "oid_twin_v1_burst"
+        modules:
+          - "oid_twin"
+      - address: "0x0a792a289ebef800d8cf4867cf186fb3fb81915549b200d7e48be1cddc24a9ac"
+        version: 1
+        role: "oid_twin_v2"
+        modules:
+          - "oid_twin"
+      - address: "0xc6d7ac4aec4ec69afd96a1355098e8641cf181001ef767a179d53cda5d92d841"
+        version: 1
+        role: "sponsor_module"
+        modules:
+          - "sponsor"
+    links:
+      - label: "ObjectID Website"
+        url: "https://objectid.io/"
+      - label: "IOTA Showcase — ObjectID"
+        url: "https://www.iota.org/learn/showcases/objectid"
+    sample_tx_digests: []
+    key_objects: []
+    notes: "Physical product authenticity and DID-backed digital twin anchoring with gas-sponsored customer scans. Forensic audit 2026-12-14: full 29-package oid_* lineage by deployers 0x59dadd46.../0xbca71c7a... (~1,700 TX all-time; oid_twin burst 1,301 TX Aug-Sep 2026; oid_core_active 230 TX still live in Nov 2026). Previously registered oid_config 0x47265dae... has 0 calls ever."
+
+  - id: "seedlot"
+    name: "Seedlot"
+    entity_group: "real_world_project"
+    category: "real_world"
+    signal_tier: "organic_real_world"
+    status: "verified_live"
+    tracking_mode: "hybrid_package_and_shared_rail"
+    short_description: "Direct-trade specialty coffee & agroforestry provenance platform (14 Move modules, 146 Lake Toba lots, @iota/hierarchies federation)."
+    long_description: "Seedlot (seedlot.io, laketoba.seedlot.io) anchors specialty green-coffee direct-trade provenance in North Sumatra (Lake Toba Collective: 50,000+ trees, ~320 ha, 200+ smallholder families) across 14 dedicated Move modules (access, admin, audit, certifications, collective, events, identity, lot, lot_display, produce_token, registry, stake, types, usdc) plus verified @iota/hierarchies domain accreditation (federation 0x6a89d212..., 394 total TXs: 371 gas-sponsored + 23 self-paid coin splits). On-chain live state confirms 146 registered coffee lots and 293 audit records; post-harvest BagRegistry/HarvestRegistry/USDC settlement modules remain at 0 awaiting harvest-season activation."
+    use_case: "Direct-Trade Coffee Agroforestry Provenance, Lot Geo-Boundaries & @iota/hierarchies Federation"
+    attribution_method: "Hybrid attribution combining dedicated Move package 0x6fa1ad63... in iota.move_calls PLUS verified gas sponsor 0xf67025a4... calling IOTA Hierarchies (0x0f75165f..., laketoba.seedlot.io) — achieving 100.00% attribution of IOTA Hierarchies mainnet traffic alongside IncucaiID."
+    depends_on:
+      - "iota-hierarchies"
+    packages:
+      - address: "0x6fa1ad63484171db9383511b3ab440e5c2bdd53eff792c1d2806a5345d1b5c79"
+        version: 1
+        role: "core"
+        modules:
+          - "access"
+          - "admin"
+          - "audit"
+          - "certifications"
+          - "collective"
+          - "events"
+          - "identity"
+          - "lot"
+          - "lot_display"
+          - "produce_token"
+          - "registry"
+          - "stake"
+          - "types"
+          - "usdc"
+    shared_rail_sponsors:
+      - "0xf67025a4979d8be4cf201a692b894849d85c92bbdb5159ad9bfccf0a8369723c"
+    shared_rail_senders: []
+    shared_rail_packages:
+      - "0x0f75165f01198edbc758df00d61440a46300efb639f3a5c33a7c797a8a66d371"
+    links:
+      - label: "Seedlot Official Website"
+        url: "https://seedlot.io/"
+      - label: "Seedlot Lake Toba Collective"
+        url: "https://laketoba.seedlot.io/"
+    sample_tx_digests:
+      - label: "Lake Toba @iota/hierarchies Accreditation"
+        digest: "HxFoFAmQWESRh78wGUYqPZpATxbksZ4vNaFMeBRMg246"
+        date_utc: "2026-04-19"
+    key_objects:
+      - label: "Lake Toba @iota/hierarchies Federation"
+        object_id: "0x6a89d2121d7b00229417ad454a64fba9c155dc18ecde8332cc0edc6513c957bc"
+    notes: "Direct-trade coffee provenance & Lake Toba Hierarchies federation (verified Wave-4 Dec 22, 2026: 146 lots, 293 audit records, 394 TXs; post-harvest Bag/Harvest/USDC registries at 0)."
+
+  - id: "bolt-earth-realfi"
+    name: "Bolt.Earth RealFi"
+    entity_group: "real_world_project"
+    category: "real_world"
+    signal_tier: "organic_real_world"
+    status: "verified_live"
+    tracking_mode: "by_package_lineage"
+    short_description: "EV charging infrastructure RealFi deployment anchoring real-world charging asset activity on IOTA Mainnet."
+    long_description: "Bolt.Earth brings electric-vehicle charging network infrastructure and RealFi asset telemetry onto IOTA Rebased Mainnet via a dedicated Move contract."
+    use_case: "EV Charging Infrastructure Telemetry & RealFi Asset Anchoring"
+    attribution_method: "Dedicated Move package tracking for 0x7110f3de... in iota.move_calls."
+    packages:
+      - address: "0x7110f3de3ddd9621d27def0543c5bce0b16140322fce9e34fcd63170a64d56b9"
+        version: 1
+        role: "core"
+    links:
+      - label: "Bolt.Earth Website"
+        url: "https://bolt.earth/"
+    sample_tx_digests: []
+    key_objects: []
+    notes: "EV charging infrastructure RealFi deployment verified on IOTA Mainnet."
+
+  - id: "greenqubyte"
+    name: "GreenQubyte (Research Data Provenance)"
+    entity_group: "real_world_project"
+    category: "real_world"
+    signal_tier: "organic_real_world"
+    status: "verified_live_shared_rail"
+    tracking_mode: "shared_rail_attributed"
+    short_description: "Non-custodial scientific & research-data provenance platform anchoring client-side SHA-256 / Ed25519 Merkle rollups via permanent locked IOTA Notarization."
+    long_description: "GreenQubyte (greenqubyte.com, live W3C did:web:greenqubyte.com Ed25519 PKI) enables research labs and IP teams to hash lab notebooks, genomic datasets, and AI weights strictly client-side (Web Crypto SHA-256) and anchor Merkle-tree epoch roots permanently onto IOTA Mainnet via locked_notarization::create<vector<u8>> with UnlockAt(4294967295) delete locks. Self-paid mainnet sender 0x5a335b7d... (14 TXs since Oct 9, 2026: 13 succeeded, 0.047124 IOTA total net gas, ~0.0036 IOTA per permanent epoch anchor)."
+    use_case: "Scientific Research Data Provenance, Client-Side SHA-256 / Ed25519 Merkle Rollups & Permanent Locked Notarization"
+    attribution_method: "Verified shared-rail attribution tracking GreenQubyte's dedicated self-paid sender wallet (0x5a335b7d...) calling IOTA Notarization (0x909ce9dc...) locked_notarization::create<vector<u8>> with explicit 'greenqubyte notarization (greenqubyte:epoch:...)' metadata labels."
+    depends_on:
+      - "iota-notarization"
+    packages: []
+    shared_rail_sponsors: []
+    shared_rail_senders:
+      - "0x5a335b7d9e4a868b747ec18c78113f049435ece8062cad79dc4f9400e0c5510d"
+    shared_rail_packages:
+      - "0x909ce9dcd9a5e97b7b8884fac8e018fad9dece348bf73837379b8694ff684cf3"
+    links:
+      - label: "GreenQubyte Website"
+        url: "https://greenqubyte.com/"
+      - label: "GreenQubyte W3C DID Document"
+        url: "https://greenqubyte.com/.well-known/did.json"
+    sample_tx_digests:
+      - label: "GreenQubyte Research Provenance Notarization"
+        digest: "9NpjNrLzxQjCdyq7VG7rfnpoU6PTpTKN3KqYREuPzFpE"
+        date_utc: "2026-12-17"
+    key_objects: []
+    notes: "Live scientific research-data provenance platform anchored over shared IOTA Notarization (verified Wave-4 Dec 22, 2026: did:web:greenqubyte.com, UnlockAt(4294967295) permanent lock, 14 TXs / 13 ok, 0.047124 IOTA net gas)."
+
+  # ============================================================================
+  # SHARED-RAIL ECOSYSTEM WATCHLIST (NO ISOLATED TENANT KEYS YET)
+  # ============================================================================
+
+  - id: "gleif-vlei"
+    name: "GLEIF vLEI Ecosystem"
+    entity_group: "real_world_project"
+    category: "real_world"
+    signal_tier: "organic_real_world"
+    status: "shared_rail_ecosystem"
+    tracking_mode: "shared_rail_dependency"
+    short_description: "Verifiable Legal Entity Identifier (vLEI) organizational trust stack anchored via IOTA Identity, Hierarchies, and TWIN."
+    long_description: "The Global Legal Entity Identifier Foundation (GLEIF) vLEI ecosystem standardizes cryptographically verifiable corporate identities for international trade and regulatory compliance. On IOTA, vLEI interoperability builds atop IOTA Identity, IOTA Hierarchies, and TWIN proofs; tracked transparently as an ecosystem rail dependency without guessing unverified tenant share."
+    use_case: "Verifiable Legal Entity Identifiers (vLEI) & Global Corporate Identity"
+    attribution_method: "Honest shared-rail ecosystem dependency (depends_on IOTA Identity, IOTA Hierarchies, and TWIN); transaction counts remain intentionally unassigned until dedicated mainnet packages or verified controller/sponsor addresses are published."
+    depends_on:
+      - "iota-identity"
+      - "iota-hierarchies"
+      - "twin-immutable-proof"
+    packages: []
+    links:
+      - label: "GLEIF — Introducing vLEI"
+        url: "https://www.gleif.org/en/vlei/introducing-the-verifiable-lei-vlei"
+      - label: "IOTA Trade & Identity"
+        url: "https://www.iota.org/"
+    sample_tx_digests: []
+    key_objects: []
+    notes: "Verifiable Legal Entity Identifier (vLEI) interoperability stack anchored via IOTA Identity, Hierarchies, and TWIN proofs."
+
+  # ============================================================================
+  # TIER 2 — FEE-PAYING HFT PERPS & ORACLES (PRIMARY GAS-BURN DRIVER)
+  # ============================================================================
+
+  - id: "real-markets-primary"
+    name: "REAL Markets (Primary Perps)"
+    entity_group: "hft_fee_paying"
+    category: "hft_perps"
+    signal_tier: "hft_perps"
+    status: "verified_live"
+    tracking_mode: "by_package_lineage"
+    short_description: "Primary high-frequency perpetuals orderbook on IOTA Rebased; dominant fee-paying gas-burn driver and main USDT0 vault."
+    deployers:
+      - "0xd438aac7a34a54e96c9c9095c9868d0bc0fd4eaa064e44af96fc0867cc493f39"
+      - "0x1c2c1419c3707401c65a8a8e8407e474882822c396978c94b60592560425677e"
+    sequencers:
+      - "0x25850069e350d35f5212a55f2018f13e9c4cfef20ede6010e27ff94b2a25539a"
+    packages:
+      - address: "0xe92eb206a2a10973e0f29a094d7264de3b80a866d860a85e6ad4927686f61bc8"
+        version: 1
+        role: "exchange_v1"
+        modules:
+          - "account"
+          - "admin"
+          - "collateral"
+          - "events"
+          - "exchange"
+          - "fee"
+          - "insurance"
+          - "market_v2"
+          - "version"
+          - "withdraw"
+      - address: "0x96c8388b35f01797675069cde9698f5c73b6f94ce004052a534820e32d8bab0d"
+        version: 2
+        role: "exchange_v2"
+      - address: "0x01c62299a85208517ff6372f0ddff399c77c9b56e64aa46e39f649d050992ee0"
+        version: 3
+        role: "exchange_v3"
+      - address: "0xfc53684d8d4b6cc7e879efec8b1c588277922002367fe97e3b3702395f0a2328"
+        version: 4
+        role: "exchange_v4"
+      - address: "0x193c99ae3166ddf84ac687b5661de34f38da659b4e6720472451a71ea37a75a2"
+        version: 5
+        role: "exchange_v5"
+      - address: "0xcc66a015487be46e52173b542e8379f2b708f1487f57f7953362bd8d6186bf94"
+        version: 6
+        role: "exchange_v6"
+      - address: "0xd6dada63e68af4afda5caeade7273250f7c28911e65e9e605118cff9c4e5882b"
+        version: 7
+        role: "exchange_latest"
+      - address: "0x9c697b1efdea285dcd3704b9b4b066734f7de322c8e8aef1ef7e27c445d4b9b3"
+        version: 1
+        role: "companion_oracle_adapter"
+        modules:
+          - "admin"
+          - "cross_rate"
+          - "single"
+      - address: "0x3fba884e4fee9997786cbfe576e0fe74b93c5812c6673c8c22163ccb9f2af604"
+        version: 1
+        role: "companion_mark_oracle"
+        modules:
+          - "admin"
+          - "ema"
+          - "internal_source"
+          - "mark_source"
+          - "recipe"
+      - address: "0xa30882c8dfca5001478a806123851ab55256eff9b68cf2f18d13842dd039ed5e"
+        version: 1
+        role: "companion_cross_oracle"
+        modules:
+          - "admin"
+          - "cross"
+          - "crypto"
+          - "signer_set"
+          - "source"
+      - address: "0x068c8e5b9eaadd04cb353c7c8757c231f3231f013e196393c7ff1aaec1673f43"
+        version: 1
+        role: "companion_fixed18_math"
+        modules:
+          - "fixed18"
+          - "sfixed18"
+          - "uint_macro"
+      - address: "0x0c78a8e3ad7f3965e0182a98ecfdc8c6ad4a10c2156a0a22cb001debef8e11fa"
+        version: 2
+        role: "companion_fixed18_math_v2"
+        modules:
+          - "fixed18"
+          - "sfixed18"
+          - "uint_macro"
+      - address: "0xbbed9d7e7548a4830945c0880c872178d1e4130fd3b93d98f5a3b03d98a303b7"
+        version: 1
+        role: "companion_funding_engine"
+        modules:
+          - "events"
+          - "funding"
+          - "v1"
+      - address: "0x1d8982d9de4bd248f6f3c6642ea2e46356732bc9a0850e043c086b4d018fe1b1"
+        version: 1
+        role: "companion_soul_bound"
+        modules:
+          - "soul_bound"
+      - address: "0x3466bbaa530cfae7ff860209cfa45451409a20f3d72e26e1ef6da55980dbb030"
+        version: 1
+        role: "companion_account_registry"
+        modules:
+          - "registry"
+      - address: "0xf432f3588525ba4cc0ba43d68d15af51122f0a435d6a6a5bc3bdbee611edbf25"
+        version: 1
+        role: "companion_address_registry"
+        modules:
+          - "address_registry"
+      - address: "0xa6bc53164075d450d967a2c3742106d1960389c1a68beabea063157c118d4aa1"
+        version: 1
+        role: "companion_upgrade_quorum"
+        modules:
+          - "forge"
+      - address: "0xb3f0b6cef4b52aeee659a4187802d0ab6c9e0cc8dfb79832b7c965a3a605e393"
+        version: 1
+        role: "companion_actions_wrapper_v3"
+        modules:
+          - "account_actions"
+          - "exchange_actions"
+          - "wrapper"
+      - address: "0x3bed8595d3df377d10b197f29a921045c1e36713832a97faeb0b2fcf0471020a"
+        version: 1
+        role: "companion_actions_wrapper_v1"
+        modules:
+          - "account_actions"
+          - "exchange_actions"
+          - "wrapper"
+      - address: "0xfa2823dcbcb0b532d5a4fa1c8cf29d54e909232f055161e12befc008359758a5"
+        version: 1
+        role: "companion_actions_wrapper_v2"
+        modules:
+          - "account_actions"
+          - "exchange_actions"
+          - "wrapper"
+      - address: "0x54687aea951008bcdbadb761ab9ee26c44b0b143dd9c1adebb9cf603a313c258"
+        version: 1
+        role: "companion_partial_liquidation"
+        modules:
+          - "markets"
+          - "partial_liquidation"
+          - "perps"
+    shared_objects:
+      usdt0_vault: "0xce941d9171b75780315a19af37e6381f76ec902cc6b3e2b3c774431730bb9d6c"
+      exchange: "0xc2eb80d2571506d7bb949e274dbb4180f53bbdec9aab841d57b6fbcaaf497726"
+      insurance_fund_config: "0xb2b06132d5cc0b6c81252c69b7485bdbb135e9742c712ee3656a5e018da687e0"
+    notes: "Primary perpetuals orderbook on IOTA Rebased (full v1–v7 upgrade lineage plus mark/cross oracle, fixed18 v1–v2, funding, soul_bound, account/address registry, upgrade-quorum forge, and action wrapper companions). Legitimate fee-paying economic activity and primary gas-burn driver (~99% of 30d fee-paying PTBs); holds ~98.3% of all USDT0 supply in its unindexed collateral vault (~$1.70M), currently omitted by DefiLlama."
+
+  - id: "real-markets-secondary"
+    name: "REAL Markets (Secondary Perps)"
+    entity_group: "hft_fee_paying"
+    category: "hft_perps"
+    signal_tier: "hft_perps"
+    status: "verified_live"
+    tracking_mode: "by_package_lineage"
+    short_description: "Secondary/staging REAL Markets perpetuals orderbook deployment with matching Move settlement modules."
+    deployers:
+      - "0xb4a13f70b7ebf8cd1ba3d453505757f0302bd133528db935eb6bce8cceed0a23"
+      - "0xf038e6e9d38ab4ab6519f9d361bc1676e14adb4cf5a9312f95dc342f1ffe5290"
+    sequencers:
+      - "0xd98e1a5689076c0255876fc6ba9349c3d63e311bcf9eb63c4dff8e21dc892279"
+    packages:
+      - address: "0x9119cb8c378c1205dff22a4676365d596099771e0101e15998bf5a543d511c73"
+        version: 1
+        role: "exchange_v1"
+      - address: "0xe56eb6524ed253365109baf4a7ddab849f2398d6e28310cdf0899384cecc8f2b"
+        version: 2
+        role: "exchange_v2"
+      - address: "0xb154e701cac43a5eec0a2db1957427b0ae77d8e47c1e98077e1fa082b6e4e1a1"
+        version: 3
+        role: "exchange_v3"
+      - address: "0xa77ea5aefbded1954fef9041c4123bc74d700a917d4dbf2a30230c4b47b3935e"
+        version: 4
+        role: "exchange_v4"
+      - address: "0x60507b82f3d266a0ebe69a9a9ed78c080559545b85b3a2571681155c6b0354a2"
+        version: 5
+        role: "exchange_v5"
+      - address: "0xd8e85d7eb360526eddb21347fae60f0882f996d0c1af1c890c334a26a8228a44"
+        version: 6
+        role: "exchange_v6"
+      - address: "0x3c009449c4aec18d2a552a958c9484daa627edbe436b016fcbcdf2ec0f7b5895"
+        version: 7
+        role: "exchange_latest"
+      - address: "0x425c02a9f0f4c1031f6b7d119f0bcec078d8bd7b34bf3ad60d13d12512866d82"
+        version: 1
+        role: "companion_oracle_adapter"
+        modules:
+          - "admin"
+          - "cross_rate"
+          - "single"
+      - address: "0x673c1ff45c2d66e4e2a5c6aa74c2bd40aee68dd3f1319d247eef80dc77ea4887"
+        version: 1
+        role: "companion_fixed18_math"
+        modules:
+          - "fixed18"
+          - "sfixed18"
+          - "uint_macro"
+      - address: "0x6241a28bf0c2354983f241ce783b805b970af6bf5fff894b1e6bdac9047d6484"
+        version: 2
+        role: "companion_fixed18_math_v2"
+        modules:
+          - "fixed18"
+          - "sfixed18"
+          - "uint_macro"
+      - address: "0x624441771b1df75201ba35ef21e2905cf3c2c5bc336fd7689438122452d0e5b7"
+        version: 1
+        role: "companion_funding_engine"
+        modules:
+          - "events"
+          - "funding"
+          - "v1"
+      - address: "0x1cdbe72217683e08a82dfe32fcac0c13dc00fb8d74031c4fc824beadfe22d099"
+        version: 1
+        role: "companion_upgrade_quorum"
+        modules:
+          - "forge"
+    shared_objects:
+      usdt0_vault: "0x2e4f0f4640ce5862cb32e50a6e77b27cee9320be0a735ee864e4dd8729d821f3"
+      exchange: "0x7f6e095dfb2d02e081aeb810e10aa53c0d89e85bce8610c7f8b2a6bc164d40aa"
+      insurance_fund_config: "0x603831f2bf3014339f5d29affef134d74226a5727bf59888c054bea3c8ba77d8"
+    notes: "Secondary/staging REAL Markets perpetuals instance with matching Move architecture and small USDT0 vault balance (~$3.4k)."
+
+  - id: "pyth-lazer"
+    name: "Pyth Lazer"
+    entity_group: "hft_fee_paying"
+    category: "oracle"
+    signal_tier: "hft_perps"
+    status: "verified_live"
+    tracking_mode: "by_package_lineage"
+    short_description: "Ultra-low-latency sub-second price oracle co-invoked inside REAL Markets perpetuals settlement transactions."
+    packages:
+      - address: "0x8aa43bd5c14eac8de636e2106f53a1cc9dc2bc0e1a1ad51c9846a0b167552e29"
+        version: 1
+        role: "core"
+    notes: "Ultra-low-latency oracle feed invoked inside REAL Markets settlement PTBs."
+
+  - id: "pyth-core"
+    name: "Pyth Network Core"
+    entity_group: "hft_fee_paying"
+    category: "oracle"
+    signal_tier: "hft_perps"
+    status: "verified_live"
+    tracking_mode: "by_package_lineage"
+    short_description: "Core Pyth Network pull-oracle package providing verifiable external market price feeds on IOTA Mainnet."
+    packages:
+      - address: "0x7792c84e1f8683dac893126712f7cf3ba5fcc82450839f0a481215f60199769f"
+        version: 1
+        role: "core"
+    notes: "Core Pyth pull-oracle package on IOTA Mainnet."
+
+  # ============================================================================
+  # TIER 3 — ORGANIC DEFI, BRIDGES & ECOSYSTEM INFRASTRUCTURE
+  # ============================================================================
+
+  - id: "wormhole-core"
+    name: "Wormhole Core"
+    entity_group: "defi_bridge_infra"
+    category: "bridge_stablecoin"
+    signal_tier: "organic_defi"
+    status: "verified_live"
+    tracking_mode: "by_package_lineage"
+    short_description: "Cross-chain messaging and Guardian VAA verification layer connecting IOTA Mainnet to external blockchains."
+    packages:
+      - address: "0x88b00a6f1d56966d48680ffad3b42d7a25b01c519b73732a0858e0314a960801"
+        version: 1
+        role: "core"
+    notes: "Wormhole cross-chain messaging and VAA verification package."
+
+  - id: "layerzero-v2"
+    name: "LayerZero V2"
+    entity_group: "defi_bridge_infra"
+    category: "bridge_stablecoin"
+    signal_tier: "organic_defi"
+    status: "verified_live"
+    tracking_mode: "by_package_lineage"
+    short_description: "Omnichain transport stack (EndpointV2, ULN302, Executor, PriceFeed) routing cross-chain messages and USDT0 transfers."
+    packages:
+      - address: "0xb8e0cd76cb8916c48c03320e43d46c3775edd6f17ce7fbfad6c751289dcb1735"
+        version: 1
+        role: "endpoint_v2"
+      - address: "0x042e3bb837e5528e495124542495b9df5016acd011d89838ae529db5a814499e"
+        version: 1
+        role: "uln302"
+      - address: "0x29b691f9496eea6df8f4d77ceacee5949e92e7e51b2e3c2e6cd70eef5237e99a"
+        version: 1
+        role: "executor"
+      - address: "0xae65a3712fb096ef53cf3889783de57c8da32ceb68cba8cd7b06820e6cf78b7d"
+        version: 1
+        role: "price_feed"
+      - address: "0x46b4cd0b7f3be8d8c319cb49c616d979050ea5116a985cf4dde575e1dbc8e8d0"
+        version: 1
+        role: "dvn_companion"
+        modules:
+          - "dvn"
+          - "dvn_witness"
+      - address: "0xf38b350161c5d41fa7e95f1f1fc7884c645f8c087e0c4f1e9894843131d3d6da"
+        version: 1
+        role: "executor_worker_companion"
+        modules:
+          - "executor_worker"
+          - "executor_type"
+          - "native_drop_type"
+      - address: "0x56a262afe5db9b34426f343160481290d010551ca15b427b1fb4b0010e3b69ed"
+        version: 1
+        role: "bytes32_lib_companion"
+        modules:
+          - "bytes32"
+      - address: "0x4f59b392c336e2b9dfdcad832b6ba37d17ee0a52cfe107bb69fc6aa0c08fa675"
+        version: 1
+        role: "dvn_fee_lib"
+        modules:
+          - "dvn_fee_lib"
+          - "dvn_fee_lib_witness"
+      - address: "0x803fa6c8aa39c7849a98f120ed9ceb1ab56de164af62052d100587828f66b2f1"
+        version: 1
+        role: "executor_fee_lib"
+        modules:
+          - "executor_fee_lib"
+          - "executor_fee_lib_witness"
+    notes: "LayerZero V2 cross-chain transport stack (EndpointV2, ULN302, Executor, PriceFeed) underpinning USDT0 omnichain bridging. Companion components added 2026-12-14 after forensic identification: DVN (dvn::verify), executor_worker (execute_lz_receive) and bytes32 lib — all published in the 2025-10-30 deployment cluster and co-invoked with USDT0 flows."
+
+  - id: "usdt0"
+    name: "USDT0 (LayerZero OFT)"
+    entity_group: "defi_bridge_infra"
+    category: "bridge_stablecoin"
+    signal_tier: "organic_defi"
+    status: "verified_live"
+    tracking_mode: "by_package_lineage"
+    short_description: "Omnichain Tether stablecoin (6 decimals) bridged via LayerZero OFT with supply read directly from its shared treasury object."
+    coin_types:
+      - "0x25afeacdd3b0e757ae40aa4b9852261003e1dffeeb37d2c4f2904bb809807ac9::usdt0::USDT0"
+    packages:
+      - address: "0x25afeacdd3b0e757ae40aa4b9852261003e1dffeeb37d2c4f2904bb809807ac9"
+        version: 1
+        role: "coin_package"
+      - address: "0xe6a11eb6a514b5510d731e5ed9d8e9294bcaad3b4696fa5d45406d11560b5902"
+        version: 1
+        role: "oft_bridge"
+    shared_objects:
+      oft_shared_object: "0x7fdb961ed464e89deca0b3885b9cbc8f269171b958b3faf3a268afb98bb9addd"
+    notes: "Omnichain USDT0 stablecoin (6 decimals). Because TreasuryCap is wrapped inside the OFT shared object, standard iotax_getTotalSupply fails and live supply must be read directly from content.fields.treasury.fields.treasury_cap.fields.total_supply.fields.value on 0x7fdb961e..."
+
+  - id: "virtue-money"
+    name: "Virtue Money (VUSD)"
+    entity_group: "defi_bridge_infra"
+    category: "defi"
+    signal_tier: "organic_defi"
+    status: "verified_live"
+    tracking_mode: "by_package_lineage"
+    short_description: "Native collateralized debt position (CDP) protocol minting the VUSD stablecoin against IOTA ecosystem collateral."
+    deployers:
+      - "0xf67d0193e9cd65c3c8232dbfe0694eb9e14397326bdc362a4fe9d590984f5a12"
+    coin_types:
+      - "0xd3b63e603a78786facf65ff22e79701f3e824881a12fa3268d62a75530fe904f::vusd::VUSD"
+    packages:
+      - address: "0xd3b63e603a78786facf65ff22e79701f3e824881a12fa3268d62a75530fe904f"
+        version: 1
+        role: "vusd_coin"
+      - address: "0xcdeeb40cd7ffd7c3b741f40a8e11cb784a5c9b588ce993d4ab86479072386ba1"
+        version: 1
+        role: "vault_v1"
+      - address: "0x34fa327ee4bb581d81d85a8c40b6a6b4260630a0ef663acfe6de0e8ca471dd22"
+        version: 2
+        role: "vault_v2"
+      - address: "0xb0ca01917f84a07774397395467fc2d56de377fab9d603cb79b82f062d1f6e9a"
+        version: 3
+        role: "vault_latest"
+      - address: "0x3dd951f49cc4182a67e6dbc96bdc84d044099e8c19a5f412a44fd7195b3c41bd"
+        version: 1
+        role: "vault_predecessor_0"
+        modules:
+          - "request"
+          - "response"
+          - "vault"
+          - "version"
+          - "witness"
+      - address: "0x9dc7e7df495e1c9a4f29914f0027960730a278ec9114061ffbb817c659250091"
+        version: 1
+        role: "vault_predecessor_1"
+        modules:
+          - "events"
+          - "memo"
+          - "request"
+          - "response"
+          - "vault"
+          - "version"
+          - "witness"
+      - address: "0xfe91ba27dbb931b77187d333ffa00b951cac3ee5fd9541d13c6dc16f7e21979a"
+        version: 1
+        role: "vault_predecessor_2"
+        modules:
+          - "events"
+          - "memo"
+          - "request"
+          - "response"
+          - "vault"
+          - "version"
+          - "witness"
+      - address: "0x7400af41a9b9d7e4502bc77991dbd1171f90855564fd28afa172a5057beb083b"
+        version: 1
+        role: "account_lib"
+        modules:
+          - "account"
+          - "double"
+          - "float"
+          - "linked_table"
+      - address: "0x7eebbee92f64ba2912bdbfba1864a362c463879fc5b3eacc735c1dcb255cc2cf"
+        version: 1
+        role: "price_oracle"
+        modules:
+          - "aggregater"
+          - "collector"
+          - "listing"
+          - "result"
+      - address: "0xc7ab9b9353e23c6a3a15181eb51bf7145ddeff1a5642280394cd4d6a0d37d83b"
+        version: 1
+        role: "stability_pool_v1"
+        modules:
+          - "balance_number"
+          - "stability_pool"
+      - address: "0xc94fbfa860474fdba08772fb84b2b8513c5567ea3647e94022a4c85285b4c802"
+        version: 2
+        role: "stability_pool_v2"
+        modules:
+          - "balance_number"
+          - "stability_pool"
+      - address: "0xb80b111f3dfb35ea26bd288e187af349c4e5b74a5fda143066f5ff9de84f34bf"
+        version: 3
+        role: "stability_pool_v3"
+        modules:
+          - "balance_number"
+          - "stability_pool"
+      - address: "0xe50fa492446245d9dd4bc61641a4ab2e72cd1276703d6ae8e41377a046b0929b"
+        version: 4
+        role: "stability_pool_v4"
+        modules:
+          - "balance_number"
+          - "stability_pool"
+      - address: "0x640dc50bd5d2c97955219b9c51aaf1fa1b8182d71ffd8cb12fb167d9f51620ca"
+        version: 5
+        role: "stability_pool_v5"
+        modules:
+          - "balance_number"
+          - "stability_pool"
+      - address: "0x80e72f56cc619bd3f6d487d090e7f1b51691deda5d5a1b1b25a0826141eddf08"
+        version: 6
+        role: "stability_pool_v6"
+        modules:
+          - "balance_number"
+          - "stability_pool"
+      - address: "0x71aee053d58cedb8bbfe726d0ed3e9da2554742fd51d05de278d486b90d25759"
+        version: 7
+        role: "stability_pool_latest"
+        modules:
+          - "balance_number"
+          - "stability_pool"
+      - address: "0x86aa277cf34776edba2ccf29b2c61a1b49d652a34c5a2321e787ca717412fd10"
+        version: 1
+        role: "incentives_latest"
+        modules:
+          - "admin_of_incentive"
+          - "borrow_incentive"
+          - "borrow_incentive_events"
+          - "pool_incentive"
+          - "pool_incentive_events"
+      - address: "0x1fcc755517ad561839bcfe7cda75459b39881d9d54a75ba972ed00d0b635fc93"
+        version: 6
+        role: "points_latest"
+        modules:
+          - "config"
+          - "point"
+          - "point_manager"
+      - address: "0x745a1c670fd04d9e71b43a3593a855c79af5e6aa6979d1029f35ec9baa344c1e"
+        version: 1
+        role: "points_predecessor"
+        modules:
+          - "config"
+          - "point"
+      - address: "0xed5a8dac2ca41ae9bdc1c7f778b0949d3e26c18c51ed284c4cfa4030d0bb64c2"
+        version: 1
+        role: "rule_pyth_legacy"
+        modules:
+          - "pyth_rule"
+      - address: "0x01edb9afe0663b8762d2e0a18923df8bee98d28f3a60ac56ff67a27bbf53a7ac"
+        version: 1
+        role: "rule_cert"
+        modules:
+          - "cert_rule"
+      - address: "0x2c3317331b7a1daa69588fb0ab73c1335dba3cb29aa3d3fdc8e80985654312cc"
+        version: 1
+        role: "rule_vcert"
+        modules:
+          - "vcert_rule"
+      - address: "0x39fb7adf0abd75b31868e17706b8600cc943bc27422fb582f6e14282029cd5f0"
+        version: 1
+        role: "rule_switchboard"
+        modules:
+          - "switchboard_rule"
+      - address: "0x23081899bab83e0e54df0b104c064c10f54ca19bb37d034689670af8a53dd3de"
+        version: 1
+        role: "rule_whitelist"
+        modules:
+          - "whitelist_rule"
+      - address: "0x24e3bae5be0985b32336a5cea2ff95304b1d5cf99dc1f28d6e0acb3eb65209bd"
+        version: 1
+        role: "rule_pyth_lazer"
+        modules:
+          - "pyth_lazer_rule"
+      - address: "0x732ce63849c64d630f256f2a926c90b309ffbc6a9a6806239088e1649ff8c952"
+        version: 1
+        role: "recovery"
+        modules:
+          - "recovery"
+          - "recovery_events"
+    notes: "Native collateralized-debt-position (CDP) protocol issuing VUSD (6 decimals). Live total supply is directly queryable via iotax_getTotalSupply. Package suite completed 2026-12-14 by forensic census of deployer 0xf67d0193... (39 publish/upgrade TXs): account lib, price oracle, stability-pool lineage, incentive checkers (VirtueBorrowIncentive/VirtuePoolIncentive structs), points (VirtuePointWitness; predecessor 0x745a1c67... published by second wallet 0x6ff423cb... until 2025-10-29 handover), vault rule checkers (pyth legacy dead since 2026-08-27, cert/vcert live, switchboard test burst 2026-08-26, whitelist near-unused) and recovery. pyth_lazer_rule 0x24e3bae5... is an external-deployer (0x231b8f89...) rule package exclusively co-invoked inside Virtue PTBs (94/30d) and succeeds the legacy pyth_rule. See docs/unattributed-packages-forensics-2026-12-14.md."
+
+  - id: "swirl-v2"
+    name: "Swirl Liquid Staking (stIOTA)"
+    entity_group: "defi_bridge_infra"
+    category: "defi"
+    signal_tier: "organic_defi"
+    status: "verified_live"
+    tracking_mode: "by_package_lineage"
+    short_description: "Liquid staking protocol issuing yield-bearing stIOTA receipts across delegated mainnet validators."
+    coin_types:
+      - "0x346778989a9f57480ec3fee15f2cd68409c73a62112d40a3efd13987997be68c::cert::CERT"
+    packages:
+      - address: "0x346778989a9f57480ec3fee15f2cd68409c73a62112d40a3efd13987997be68c"
+        version: 1
+        role: "core_v1"
+      - address: "0xa4682f62428176133307b7f3f04c468b99d33a3dc6cf46efa266d9d3ee4aa933"
+        version: 2
+        role: "core_v2"
+      - address: "0xe7c1268b45053e57db0007c744138b4349597f8d36d6f0ad1296377f535dc6f4"
+        version: 3
+        role: "core_v3"
+      - address: "0xb8a3dd2c4754a15e656c2dbabbeb86afef51bfafba79d6fe52310754930ba918"
+        version: 4
+        role: "core_v4"
+      - address: "0x2b36d4f76396d34c509b839bffe1c4e27c48e20f3c9c3ed2187588651b613841"
+        version: 5
+        role: "core_v5"
+      - address: "0x315d2c4f5b1c408d6f8e3700218c1d83ab1a422bb83a4c99097d501271ec2427"
+        version: 6
+        role: "core_v6"
+      - address: "0xd282b91f8e6dc8ca5b381d22754d5423e9049851a0f6777240c3be2b3b2bb7a7"
+        version: 7
+        role: "core_v7"
+      - address: "0xb498bfb84a10de0449659e1f4b3e96d063c71f7faa40843dec55d05038b7dbab"
+        version: 8
+        role: "core_v8"
+      - address: "0xa38a034356187b52c603282198fc831f0f710e16a61b141986697372ef16b292"
+        version: 9
+        role: "core_latest"
+    links:
+      - label: "Swirl Official Website"
+        url: "https://swirlstake.com/"
+      - label: "Swirl Documentation"
+        url: "https://docs.swirlstake.com/"
+    notes: "Liquid staking protocol (stIOTA / ::cert::CERT) across 9 Move package upgrades (10% base reward fee). Sunset & outflow audit (Dec 22, 2026): live contract 0x02d641d7... remains paused=false on-chain, while enduring -97.92M IOTA net Nov-Dec 2026 outflows (~6.21M IOTA remaining) and two late-2026 OperatorCap transfers; third-party press reports cite Dec 23, 2026 stIOTA discontinuation (strictly distinct from IOTA EVM's Jan 31, 2027 permanent shutdown)."
+
+  - id: "idunn-staking"
+    name: "Idunn Staking (IDUNN & BALDUR LSTs)"
+    entity_group: "defi_bridge_infra"
+    category: "defi"
+    signal_tier: "organic_defi"
+    status: "verified_live"
+    tracking_mode: "by_package_lineage"
+    short_description: "Immutable-core Move liquid staking protocol operating two live LST pools on IOTA Mainnet: IDUNN (top-10 yield) and BALDUR (7 ecosystem validator groups) at 1% reward fee + 0.1% instant exit."
+    long_description: "Idunn Staking (idunnstaking.com, German operator Rico Hertwig per § 5 DDG notice in live v1.2.3 web bundle) operates two immutable-core liquid staking tokens on IOTA Mainnet with wrapped TreasuryCaps inside shared Pool objects and non-pausable emergency slot exits: IDUNN (launched 2026-11-29, 10 validator slots optimizing trailing 7-epoch yield) and BALDUR (launched 2026-12-20, 20 slots allocating fixed shares across 7 ecosystem validator groups). Charges 1.0% of staking rewards and a flat 0.1% instant exit fee (no DEX pools yet)."
+    use_case: "Low-Fee Immutable-Core Liquid Staking (IDUNN & BALDUR)"
+    attribution_method: "Direct package lineage tracking across immutable core & rules packages for both IDUNN (0xbaa2f96c..., 0xd866a69c...) and BALDUR (0x96a8c7ac..., 0xeb2d6ca9...) plus live 0-SU RPC reads of both shared Pool objects (0x7af7fc63..., 0xde93e723...)."
+    deployers:
+      - "0xc9dda98ddb9968a35846824fb2ea16b565348029077d22516b09ab1bcf2139fa"
+    coin_types:
+      - "0xbaa2f96c9426803b50aa7a59038cf1ff1fd7435fdb8250690d57d015e700c9db::idunn::IDUNN"
+      - "0x96a8c7acc7e6d0c0273989df62ae45de67a26171edac92b76a2dd761202c470d::baldur::BALDUR"
+    packages:
+      - address: "0xbaa2f96c9426803b50aa7a59038cf1ff1fd7435fdb8250690d57d015e700c9db"
+        version: 1
+        role: "idunn_core_immutable"
+        modules:
+          - "idunn"
+          - "valuation"
+      - address: "0xd866a69c7cd2fa170b980f171a5b48cafd88899b7ad9ff2dde9ab385384ea769"
+        version: 2
+        role: "idunn_rules_latest"
+      - address: "0x96a8c7acc7e6d0c0273989df62ae45de67a26171edac92b76a2dd761202c470d"
+        version: 1
+        role: "baldur_core_immutable"
+        modules:
+          - "baldur"
+          - "valuation"
+      - address: "0xeb2d6ca9d408aaa908227d21af0ebcfd6aea40540734b174f7fb8404b31e7177"
+        version: 1
+        role: "baldur_rules"
+        modules:
+          - "rules"
+          - "upgrade_lock"
+          - "yields"
+    shared_objects:
+      idunn_pool: "0x7af7fc63bbc2e94f9b53027e664bb909a49f3a5f833b6c9d66f38bef7d17c4e5"
+      idunn_manager: "0xccee28fc28d4a86d43c93e5b8bc986bf82528695fba0dcae9d3c603a4f0dfe2d"
+      baldur_pool: "0xde93e723fc6792b76b1d645860b06147bfa7a08df6fa9ce477313099a30e70a2"
+      baldur_manager: "0xbac6271aff324074cfc36c8adbc06a413acaed2f3c10bf03afa0a44bdd343d05"
+      baldur_upgrade_lock: "0xd7dad2c49f2a9b33912c1ec67cbcb90e38e36845efe07e17447f005f9f1e2c2c"
+      baldur_coin_metadata: "0x18cd3adc24ca87f90bf8ad966f44fa4bfd53b0deccb66d47573f7e60c56e9833"
+    links:
+      - label: "Idunn Staking Website"
+        url: "https://idunnstaking.com/"
+      - label: "Idunn Staking X"
+        url: "https://x.com/Idunnstaking"
+    notes: "Houses both IDUNN (launched Nov 29, 2026; 10 slots) and BALDUR (launched Dec 20, 2026; 20 slots) under one unified entity with zero double counting. Verified Dec 22, 2026 via live Mainnet objects and public idunnstaking.com v1.2.3 JS bundle (German operator Rico Hertwig / § 5 DDG)."
+
+  - id: "tokenlabs"
+    name: "TokenLabs (vIOTA / TLN)"
+    entity_group: "defi_bridge_infra"
+    category: "defi"
+    signal_tier: "organic_defi"
+    status: "verified_live"
+    tracking_mode: "by_package_lineage"
+    short_description: "Validator operator and DeFi hub offering vIOTA liquid staking and TLN liquidity reward farms."
+    deployers:
+      - "0x5555679093281ffa85c51c24b55fc45ff0f1bb6a57c0bee2c61eae3d5b54ae7c"
+    packages:
+      - address: "0xe4abf8b6183c106282addbfb8483a043e1a60f1fd3dd91fb727fa284306a27fd"
+        version: 1
+        role: "core_v1"
+      - address: "0x6ab984dfae09bbef27551765622a85f461e0b46629eee60807b6e5399c0f7f0f"
+        version: 2
+        role: "core_latest"
+      - address: "0xb63c04714082f9edb86b4b8fd07f89f0afebb9e6a96dd1a360a810e17691b674"
+        version: 1
+        role: "tln_token"
+        modules:
+          - "tln_token"
+      - address: "0x9f1ce3f4adf2c1090e82741e596695a384d434435aff16854f1a726a866bc8b8"
+        version: 3
+        role: "forge_amm_latest"
+        modules:
+          - "pool"
+      - address: "0xf1b6e1fb384d4d308aa97722066ab93a801b071552ca647c2f4504c2928079cb"
+        version: 1
+        role: "forge_amm_v1"
+        modules:
+          - "pool"
+      - address: "0x89c445e60dd5f4fd7586c400c8b37c339851efa847634a042ef7b4de376efa22"
+        version: 1
+        role: "forge_curve_factory"
+        modules:
+          - "curve"
+          - "events"
+          - "factory"
+          - "graduation"
+    notes: "Validator operator, vIOTA liquid staking protocol, and TLN DeFi reward farms. Forge launchpad stack added 2026-12-14 by forensic deployer census: TLN token package and AMM pool packages published/upgraded by the TokenLabs deployer wallet 0x55556790... itself (cert lineage plus pool v3), the predecessor pool v1 and curve/factory/graduation bonding-curve package published 2026-05-18 by second wallet 0x89a5f5df... on the same evening TokenLabs upgraded its own pool — consistent with the public Forge bonding-curve-to-AMM graduation product. See docs/unattributed-packages-forensics-2026-12-14.md."
+
+  - id: "pools-finance"
+    name: "Pools Finance"
+    entity_group: "defi_bridge_infra"
+    category: "defi"
+    signal_tier: "organic_defi"
+    status: "verified_live"
+    tracking_mode: "by_package_lineage"
+    short_description: "Native constant-product and stable-swap AMM decentralized exchange with liquidity pool staking."
+    deployers:
+      - "0x519ebf6b900943042259f34bb17a6782061c5b6997d6c545c95a03271956800c"
+      - "0xeadab2493d7aff3ac3951e545e9c61bef93dee1915e18aff50414d72067f88e7"
+      - "0x9bd84e617831511634d8aca9120e90b07ba9e4fd920029e1fe4c887fc8599841"
+    packages:
+      - address: "0xc0d0341970ed92ff0d72f7419b8a812d9a98708dd8078dcc6f9d26c1b9c62332"
+        version: 1
+        role: "amm_v1"
+      - address: "0xe059cfd1e0154373b34ed3dd40e359600374626cbaa22005635014b511ed5885"
+        version: 2
+        role: "amm_v2"
+      - address: "0x1e52dffc42ed98909ae942ae766b4f1cc9e1b6d301807f47b9cc867aade71724"
+        version: 3
+        role: "amm_v3"
+      - address: "0x8426aee08fc77dab031bdc4d29b5d4b48464ce9ad0eb02c4bbaff9cd29f51357"
+        version: 4
+        role: "amm_latest"
+        modules:
+          - "amm_config"
+          - "amm_entries"
+          - "amm_math"
+          - "amm_router"
+          - "amm_stable_utils"
+          - "amm_swap"
+          - "amm_utils"
+          - "stake"
+          - "stake_config"
+          - "stake_entries"
+      - address: "0xb62002179b008534f36eac97075f8822dd47bf287757bccce6671e7870ed747f"
+        version: 1
+        role: "staking_standalone"
+        modules:
+          - "stake"
+          - "stake_config"
+          - "stake_entries"
+      - address: "0xd5c9963e521f8089611586104d08f6a68582ac2b515b35c2299b1ade03e2d47d"
+        version: 3
+        role: "staking_standalone_latest"
+        modules:
+          - "stake"
+          - "stake_config"
+          - "stake_entries"
+    notes: "Native constant-product AMM and pool staking DEX on IOTA Rebased (verified 4-version upgrade lineage). Standalone staking packages added 2026-12-14 after forensic identification: code-identical stake/stake_config/stake_entries module triplet published by third wallet 0x9bd84e61... (2026-01-03); the stake modules embedded in amm_latest have zero calls all-time, so all live staking activity (63,575 TX all-time on v1) routes through the standalone deployment. See docs/unattributed-packages-forensics-2026-12-14.md."
+
+  - id: "echo-ibtc"
+    name: "Echo Protocol (iBTC)"
+    entity_group: "defi_bridge_infra"
+    category: "defi"
+    signal_tier: "organic_defi"
+    status: "verified_live"
+    tracking_mode: "by_package_lineage"
+    short_description: "Liquid Bitcoin (iBTC) bridging and yield asset layer on IOTA Rebased."
+    packages:
+      - address: "0x387c459c5c947aac7404e53ba69541c5d64f3cf96f3bc515e7f8a067fb725b54"
+        version: 1
+        role: "core_v1"
+      - address: "0xc764ca3e3d5aceb11f619d355a48707ba47aa8be4c520144adebb5fa264962ba"
+        version: 2
+        role: "core_v2"
+      - address: "0xf88f24daf8c958b85329ad615b010a04dac31f6b51bd08cc642fac0bd265fa6c"
+        version: 3
+        role: "core_v3"
+      - address: "0xcf40230e7ceb03f3954ae3205162f1de3464993b389491ed88f916e5d083b319"
+        version: 4
+        role: "core_v4"
+      - address: "0x646ebba1e4fd362648ae431d1afd6294727f821d1a597b835a3fb45153670673"
+        version: 5
+        role: "core_latest"
+    notes: "Bridged BTC / liquid Bitcoin asset layer on IOTA Rebased across 5 Move package upgrades."
+
+  - id: "iota-names"
+    name: "IOTA Names (.iota)"
+    entity_group: "defi_bridge_infra"
+    category: "infrastructure"
+    signal_tier: "organic_defi"
+    status: "verified_live"
+    tracking_mode: "by_package_lineage"
+    short_description: "Official .iota decentralized naming registry mapping human-readable domains to on-chain addresses and objects."
+    packages:
+      - address: "0x6d2c743607ef275bd6934fe5c2a7e5179cca6fbd2049cfa79de2310b74f3cf83"
+        version: 1
+        role: "core"
+    notes: "Official .iota on-chain naming service. Tracked strictly as organic protocol activity (name-sniping alerts are out of scope)."
+
+  - id: "iotapunks"
+    name: "IOTA Punks (NFT Collection)"
+    entity_group: "defi_bridge_infra"
+    category: "nft_collection"
+    signal_tier: "organic_defi"
+    status: "verified_live"
+    tracking_mode: "by_package_lineage"
+    short_description: "Community-driven 15,555-piece 32x32 pixel-art NFT collection (IOTA Punks) minted on L1 via relayer after L2 bridging."
+    deployers:
+      - "0x8bfa0f4ba8ab9b2849e8fb99bcd4d43b9fdab2cf84f20e5d7a117ad74ab165ea"
+    packages:
+      - address: "0x65034c5392fbc59cc5b6d20a4e5980a0dc4cd65fe6c5762d8f5b4fe0c9e2cd31"
+        version: 1
+        role: "collection_core"
+        modules:
+          - "iotapunks"
+    links:
+      - label: "IOTAPUNKS Website"
+        url: "https://iotapunks.com/"
+    notes: "15,555-piece 32x32 pixel-art collection (iotapunks.com). On-chain fingerprints match exactly: single iotapunks module (IotaPunk/Traits/RelayerCap), sole 30d sender is the mint relayer (0x8ccc495e...), and the 2026-12-02..05 L1 mint wave (9,937 TX) matches the public bridged-to-L1 total of 10,440. Identified 2026-12-14; see docs/unattributed-packages-forensics-2026-12-14.md."
+
+  - id: "liquidlink"
+    name: "LiquidLink (On-Chain Incentives & Profiles)"
+    entity_group: "defi_bridge_infra"
+    category: "infrastructure"
+    signal_tier: "organic_defi"
+    status: "verified_live"
+    tracking_mode: "by_package_lineage"
+    short_description: "Modular on-chain incentive infrastructure: profile NFTs, behavior-based points, likes, and invitation registry on IOTA (and Sui)."
+    deployers:
+      - "0xd6a54ff7f851b58c19729c11d210d46fd46d702b9d9caff78747de1914c934ee"
+    packages:
+      - address: "0x4d62811016a2e0a3a44adcdaaf1f8fc46aa2e807ccb208dfb4cb00642a668b2a"
+        version: 1
+        role: "invitation_core"
+        modules:
+          - "core"
+          - "events"
+      - address: "0xc2d7763307bbaf1a0d327c06b516c780c1831d996515e5a8e21203c1e071121f"
+        version: 3
+        role: "profile_latest"
+        modules:
+          - "iota_liquidlink_profile"
+          - "like"
+    links:
+      - label: "LiquidLink Website"
+        url: "https://www.liquidlink.io/"
+    notes: "On-chain incentive/profile infrastructure (liquidlink.io; points live on IOTA and Sui mainnet). Same deployer published invitation core, profile/point packages, and iota_liquidlink_profile lineage; invitation core reactivated 2026-11/12 (380 TX/30d sent by the deployer itself). Identified 2026-12-14; see docs/unattributed-packages-forensics-2026-12-14.md."
+
+  - id: "cyberperp-cplp"
+    name: "Cyberperp (CPLP Perps DEX)"
+    entity_group: "defi_bridge_infra"
+    category: "defi"
+    signal_tier: "organic_defi"
+    status: "verified_live"
+    tracking_mode: "by_package_lineage"
+    short_description: "Native Move LP-backed perpetuals DEX (CyberLP / CPLP) supporting BTC_USD, ETH_USD, and IOTA_USD leveraged markets with Pyth VAA pricing."
+    long_description: "Cyberperp is a native Move LP-backed perpetuals DEX on IOTA Mainnet utilizing the multi-asset CyberLP (CPLP) liquidity pool architecture (LiquidityPool<VUSD>), Pyth VAA price feeds, trading routers, referrals, and rewards managers across v1 and active v2 deployments."
+    use_case: "LP-Backed Decentralized Perpetuals Exchange (BTC/ETH/IOTA Pairs)"
+    attribution_method: "Direct package lineage tracking across active v2 package 0xfdccf097... (router_trading, liquidity_pool, trading_calc, rewards_manager) and legacy v1 package 0x9ce7f6e1... in iota.move_calls."
+    packages:
+      - address: "0xfdccf09798b9265b5a774c2ecbe65a54dbd62ebd0f7645c35d53a2d0d9e9cf21"
+        version: 2
+        role: "perps_router_v2_active"
+        modules:
+          - "router_trading"
+          - "liquidity_pool"
+          - "trading_calc"
+          - "rewards_manager"
+      - address: "0x9ce7f6e1575d59241a4e9d8029ed527ec01e867bfb8639698c483b5757bcd079"
+        version: 1
+        role: "perps_router_v1_legacy"
+    notes: "Cyberperp native Move perps DEX (CPLP / CyberLP, listed on DefiLlama). Verified Dec 22, 2026 across v1 + v2 (~15.7k TX combined)."
+
+  - id: "iota-foundation-gate"
+    name: "IOTA Foundation Gate (Cross-Chain Claim)"
+    entity_group: "defi_bridge_infra"
+    category: "bridge_stablecoin"
+    signal_tier: "organic_defi"
+    status: "verified_live"
+    tracking_mode: "by_package_lineage"
+    short_description: "Admin-gated IOTA Foundation cross-chain claim and payout contract funded by Foundation Ops treasury (0x2c906c6d...)."
+    long_description: "On-chain claim, approval, and IOTA payout gate contract launched Dec 16, 2026 (modules: gate::create, fund, submit_claim, approve, reject, reinstate, ChainConfig). Both treasury (0x52b00133...) and admin (0xde5e7364...) wallets were directly funded by verified IOTA Foundation Operations treasury 0x2c906c6d... on launch day."
+    use_case: "Admin-Gated Cross-Chain Claim Verification & IOTA Payout Reserve"
+    attribution_method: "Dedicated package tracking for 0xa37ada8e... in iota.move_calls plus live RPC state inspection of shared Gate object 0x8569e38e... (approved_count, rejected_count, approved_amount, reserve)."
+    packages:
+      - address: "0xa37ada8e851a6074494f8b653405dfac3e2c1b88bd37a486eb0a0e5b148027a7"
+        version: 1
+        role: "gate_core"
+        modules:
+          - "gate"
+    shared_objects:
+      gate: "0x8569e38e05aedb137919fa5258d8d258d5eeaf8fc051efeef39d0d5d0f9e4b90"
+    key_objects:
+      - label: "IOTA Foundation Gate Shared Object"
+        object_id: "0x8569e38e05aedb137919fa5258d8d258d5eeaf8fc051efeef39d0d5d0f9e4b90"
+    notes: "Neutral on-chain attribution: admin-gated cross-chain claim/payout contract funded by IOTA Foundation Ops (0x2c906c6d...) on 2026-12-16."
+
+  # ============================================================================
+  # TIER 1 — CORE SYSTEM & MOVE FRAMEWORK PACKAGES
+  # ============================================================================
+
+  - id: "iota-system"
+    name: "IOTA System & Move Framework"
+    entity_group: "system"
+    category: "system"
+    signal_tier: "system"
+    status: "verified_live"
+    tracking_mode: "by_package_lineage"
+    short_description: "Core IOTA Rebased protocol packages (Move standard library 0x1, IOTA framework 0x2, and staking/validator system 0x3)."
+    packages:
+      - address: "0x0000000000000000000000000000000000000000000000000000000000000003"
+        version: 14
+        role: "iota_system"
+      - address: "0x0000000000000000000000000000000000000000000000000000000000000002"
+        version: 17
+        role: "iota_framework"
+      - address: "0x0000000000000000000000000000000000000000000000000000000000000001"
+        version: 4
+        role: "move_stdlib"
+      - address: "0x000000000000000000000000000000000000000000000000000000000000107a"
+        version: 2
+        role: "stardust_compat_native"
+        modules:
+          - "alias"
+          - "alias_output"
+          - "basic_output"
+          - "irc27"
+          - "nft"
+          - "nft_output"
+          - "timelock_unlock_condition"
+    notes: "Core Move standard library, IOTA framework, and validator/staking system package. Native Stardust-compatibility package 0x107a... (Alias/BasicOutput/NFT outputs, IRC27, unlock conditions; system-upgraded with sender 0x0) registered 2026-12-14 after forensic identification — keeps native framework extraction traffic out of the unattributed-package radar. See docs/unattributed-packages-forensics-2026-12-14.md."
