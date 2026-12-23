@@ -119,6 +119,7 @@ IOTA_NAMES_TRADEPORT_BID_PKG = "0xe6c41569ca8bed156b9e90c34eab3f2575c92755cafd0c
 USDT0_OFT_PACKAGE_ID = "0xe6a11eb6a514b5510d731e5ed9d8e9294bcaad3b4696fa5d45406d11560b5902"
 IBTC_PACKAGE_ID = "0x387c459c5c947aac7404e53ba69541c5d64f3cf96f3bc515e7f8a067fb725b54"
 IDUNN_CORE_PACKAGE_ID = "0xbaa2f96c9426803b50aa7a59038cf1ff1fd7435fdb8250690d57d015e700c9db"
+IDUNN_RULES_V1_PACKAGE_ID = "0x59cd7bb468406c4fc9fd4fa92d3d30e523d5071f2b109ea14d6a0e4a3de39f16"
 IDUNN_RULES_PACKAGE_ID = "0xd866a69c7cd2fa170b980f171a5b48cafd88899b7ad9ff2dde9ab385384ea769"
 IDUNN_POOL_ID = "0x7af7fc63bbc2e94f9b53027e664bb909a49f3a5f833b6c9d66f38bef7d17c4e5"
 IDUNN_MANAGER_ID = "0xccee28fc28d4a86d43c93e5b8bc986bf82528695fba0dcae9d3c603a4f0dfe2d"
@@ -6813,7 +6814,13 @@ LIMIT 20
         emerging_pkgs = list(
             dict.fromkeys(
                 _entity_pkgs(entities_by_id, "cyberperp-cplp", "iota-foundation-gate", "idunn-staking")
-                + [IDUNN_CORE_PACKAGE_ID, IDUNN_RULES_PACKAGE_ID, BALDUR_PACKAGE_ID, BALDUR_RULES_PACKAGE_ID]
+                + [
+                    IDUNN_CORE_PACKAGE_ID,
+                    IDUNN_RULES_V1_PACKAGE_ID,
+                    IDUNN_RULES_PACKAGE_ID,
+                    BALDUR_PACKAGE_ID,
+                    BALDUR_RULES_PACKAGE_ID,
+                ]
             )
         )
         emerging_sql = f"""
@@ -6869,68 +6876,178 @@ ORDER BY month_utc ASC
 """
         monthly_pub_rows = _exec("monthly_move_publishes", monthly_pub_sql, size=100)
 
-        # 12.10 Active & New Sender Cohorts Split Excl. TuringCerts (~14.5k + 13.1k SU)
-        sender_cohort_sql = f"""
+        # 12.10 Unified Single-Scan Active & New Sender Cohorts + 90D Sustainable DAU + 13W WAU (~29k SU)
+        # Scans iota.transactions ONCE via GROUPING SETS instead of 3 separate full-history scans (~85k+ SU saved).
+        hft_sql_list = _sql_hex_list(hft_pkgs)
+        tc_sql_list = _sql_hex_list(turing_sponsors)
+        unified_senders_sql = f"""
 WITH per_sender AS (
     SELECT
         sender,
         min(toDate(timestamp)) AS first_day,
-        minIf(toDate(timestamp), NOT hasAny(move_calls.package, [{_sql_hex_list(hft_pkgs)}])) AS first_non_hft_day,
+        minIf(toDate(timestamp), NOT hasAny(move_calls.package, [{hft_sql_list}])) AS first_non_hft_day,
         max(toDate(timestamp)) AS last_day,
-        maxIf(toDate(timestamp), NOT hasAny(move_calls.package, [{_sql_hex_list(hft_pkgs)}])) AS last_non_hft_day,
-        countIf(gas_owner NOT IN ({_sql_hex_list(turing_sponsors)})) AS non_tc_txs
+        maxIf(toDate(timestamp), NOT hasAny(move_calls.package, [{hft_sql_list}])) AS last_non_hft_day,
+        maxIf(toDate(timestamp), NOT hasAny(move_calls.package, [{hft_sql_list}]) AND gas_owner NOT IN ({tc_sql_list})) AS last_organic_day,
+        countIf(gas_owner NOT IN ({tc_sql_list})) AS non_tc_txs,
+        countIf(toDate(timestamp) >= toDate('{cutoff_30d_start}') AND gas_owner IN ({tc_sql_list})) AS tc_txs_30d,
+        groupUniqArrayIf(
+            tuple(
+                toDate(timestamp),
+                toUInt8(
+                    if(NOT hasAny(move_calls.package, [{hft_sql_list}]), 1, 0)
+                    + if(gas_owner NOT IN ({tc_sql_list}), 2, 0)
+                    + if(gas_owner IN ({tc_sql_list}), 4, 0)
+                    + if(NOT hasAny(move_calls.package, [{hft_sql_list}]) AND gas_owner NOT IN ({tc_sql_list}), 8, 0)
+                )
+            ),
+            toDate(timestamp) >= toDate('{cutoff_90d_start}')
+        ) AS d90_events
     FROM iota.transactions
     WHERE is_system_tx = 0
       AND toDate(timestamp) >= toDate('{GENESIS_DATE_UTC}')
       AND toDate(timestamp) < toDate('{server_today_utc}')
     GROUP BY sender
+),
+expanded AS (
+    SELECT
+        sender,
+        first_day,
+        first_non_hft_day,
+        last_day,
+        last_non_hft_day,
+        last_organic_day,
+        non_tc_txs,
+        tc_txs_30d,
+        ev.1 AS act_day,
+        ev.2 AS mask,
+        toStartOfWeek(ev.1, 1) AS act_week
+    FROM per_sender
+    ARRAY JOIN if(empty(d90_events), [tuple(toDate('1970-01-01'), toUInt8(0))], d90_events) AS ev
 )
 SELECT
-    count() AS all_time_senders,
-    countIf(non_tc_txs > 0) AS all_time_excl_turingcerts,
-    countIf(last_day >= toDate('{cutoff_90d_start}')) AS active_90d_all,
-    countIf(last_day >= toDate('{cutoff_90d_start}') AND non_tc_txs > 0) AS active_90d_excl_turingcerts,
-    countIf(last_day >= toDate('{cutoff_30d_start}')) AS active_30d_all,
-    countIf(last_day >= toDate('{cutoff_7d_start}')) AS active_7d_all,
-    countIf(first_non_hft_day >= toDate('{GENESIS_DATE_UTC}')) AS all_time_non_hft_senders,
-    countIf(last_non_hft_day >= toDate('{cutoff_90d_start}')) AS active_90d_non_hft,
-    countIf(last_non_hft_day >= toDate('{cutoff_30d_start}')) AS active_30d_non_hft,
-    countIf(last_non_hft_day >= toDate('{cutoff_7d_start}')) AS active_7d_non_hft,
-    countIf(last_day >= toDate('{cutoff_30d_start}') AND non_tc_txs > 0) AS active_30d_excl_turingcerts,
-    countIf(first_day >= toDate('{cutoff_30d_start}')) AS new_30d_all,
-    countIf(first_day >= toDate('{cutoff_30d_start}') AND non_tc_txs > 0) AS new_30d_excl_turingcerts,
-    countIf(first_day >= toDate('{cutoff_90d_start}')) AS new_90d_all,
-    countIf(first_day >= toDate('{cutoff_90d_start}') AND non_tc_txs > 0) AS new_90d_excl_turingcerts
-FROM per_sender
+    if(grouping(act_day) = 0, 'daily', if(grouping(act_week) = 0, 'weekly', 'summary')) AS row_type,
+    if(grouping(act_day) = 0, toString(act_day), if(grouping(act_week) = 0, toString(act_week), 'ALL')) AS bucket_utc,
+    uniqExactIf(act_day, act_day >= toDate('{cutoff_90d_start}')) AS days_covered,
+    uniqExact(sender) AS all_time_senders,
+    uniqExactIf(sender, non_tc_txs > 0) AS all_time_excl_turingcerts,
+    uniqExactIf(sender, last_day >= toDate('{cutoff_90d_start}')) AS active_90d_all,
+    uniqExactIf(sender, last_day >= toDate('{cutoff_90d_start}') AND non_tc_txs > 0) AS active_90d_excl_turingcerts,
+    uniqExactIf(sender, last_day >= toDate('{cutoff_30d_start}')) AS active_30d_all,
+    uniqExactIf(sender, last_day >= toDate('{cutoff_7d_start}')) AS active_7d_all,
+    uniqExactIf(sender, first_non_hft_day >= toDate('{GENESIS_DATE_UTC}')) AS all_time_non_hft_senders,
+    uniqExactIf(sender, last_non_hft_day >= toDate('{cutoff_90d_start}')) AS active_90d_non_hft,
+    uniqExactIf(sender, last_non_hft_day >= toDate('{cutoff_30d_start}')) AS active_30d_non_hft,
+    uniqExactIf(sender, last_non_hft_day >= toDate('{cutoff_7d_start}')) AS active_7d_non_hft,
+    uniqExactIf(sender, last_day >= toDate('{cutoff_30d_start}') AND non_tc_txs > 0) AS active_30d_excl_turingcerts,
+    uniqExactIf(sender, last_organic_day >= toDate('{cutoff_30d_start}')) AS mau_organic_30d,
+    uniqExactIf(sender, last_organic_day >= toDate('{cutoff_90d_start}')) AS mau_organic_90d,
+    uniqExactIf(sender, tc_txs_30d > 0) AS turingcerts_30d_recipients,
+    uniqExactIf(sender, first_day >= toDate('{cutoff_30d_start}')) AS new_30d_all,
+    uniqExactIf(sender, first_day >= toDate('{cutoff_30d_start}') AND non_tc_txs > 0) AS new_30d_excl_turingcerts,
+    uniqExactIf(sender, first_day >= toDate('{cutoff_90d_start}')) AS new_90d_all,
+    uniqExactIf(sender, first_day >= toDate('{cutoff_90d_start}') AND non_tc_txs > 0) AS new_90d_excl_turingcerts,
+    uniqExactIf(sender, act_day >= toDate('{cutoff_90d_start}')) AS dau_all_ptb,
+    uniqExactIf(sender, act_day >= toDate('{cutoff_90d_start}') AND bitAnd(mask, 1) > 0) AS dau_non_hft,
+    uniqExactIf(sender, act_day >= toDate('{cutoff_90d_start}') AND bitAnd(mask, 2) > 0) AS dau_excl_turingcerts,
+    uniqExactIf(sender, act_day >= toDate('{cutoff_90d_start}') AND bitAnd(mask, 8) > 0 AND first_day < act_day) AS dau_organic_returning,
+    uniqExactIf(sender, act_day >= toDate('{cutoff_90d_start}') AND bitAnd(mask, 8) > 0 AND first_day = act_day) AS dau_organic_new,
+    uniqExactIf(sender, act_day >= toDate('{cutoff_90d_start}') AND bitAnd(mask, 8) > 0 AND first_day < act_week) AS wau_organic_returning,
+    uniqExactIf(sender, act_day >= toDate('{cutoff_90d_start}') AND bitAnd(mask, 8) > 0 AND first_day >= act_week) AS wau_organic_new,
+    uniqExactIf(sender, act_day >= toDate('{cutoff_90d_start}') AND bitAnd(mask, 4) > 0) AS active_turingcerts,
+    uniqExactIf(sender, act_day >= toDate('{cutoff_90d_start}') AND first_day = act_day) AS new_senders_all,
+    uniqExactIf(sender, act_day >= toDate('{cutoff_90d_start}') AND first_day = act_day AND bitAnd(mask, 2) > 0) AS new_senders_excl_turingcerts
+FROM expanded
+GROUP BY GROUPING SETS ((), (act_day), (act_week))
+HAVING row_type = 'summary'
+    OR (row_type = 'daily' AND bucket_utc >= '{cutoff_90d_start}')
+    OR (row_type = 'weekly' AND bucket_utc >= toString(toStartOfWeek(toDate('{cutoff_90d_start}'), 1)))
+ORDER BY row_type ASC, bucket_utc ASC
 """
-        sender_cohort_rows = _exec("sender_cohort_summary", sender_cohort_sql, size=5)
-        sender_cohort_raw = sender_cohort_rows[0] if sender_cohort_rows else {}
+        unified_senders_rows = _exec("sender_cohorts_90d_13w", unified_senders_sql, size=200)
+        sender_cohort_raw: dict[str, Any] = {}
+        daily_senders_rows: list[dict[str, Any]] = []
+        weekly_senders_13w_rows: list[dict[str, Any]] = []
+        for usr in unified_senders_rows:
+            rt = str(usr.get("row_type") or "")
+            bk = str(usr.get("bucket_utc") or "")
+            if rt == "summary":
+                sender_cohort_raw = usr
+            elif rt == "daily" and bk >= cutoff_90d_start and bk < server_today_utc:
+                daily_senders_rows.append(
+                    {
+                        "day_utc": bk,
+                        "dau_all_ptb": usr.get("dau_all_ptb"),
+                        "dau_non_hft": usr.get("dau_non_hft"),
+                        "dau_excl_turingcerts": usr.get("dau_excl_turingcerts"),
+                        "dau_organic_returning": usr.get("dau_organic_returning"),
+                        "dau_organic_new": usr.get("dau_organic_new"),
+                        "dau_turingcerts": usr.get("active_turingcerts"),
+                        "new_senders_all": usr.get("new_senders_all"),
+                        "new_senders_excl_turingcerts": usr.get("new_senders_excl_turingcerts"),
+                    }
+                )
+            elif rt == "weekly" and bk >= "2025-05-01" and int(usr.get("days_covered") or 0) > 0:
+                weekly_senders_13w_rows.append(
+                    {
+                        "week_utc": bk,
+                        "days_covered": usr.get("days_covered"),
+                        "wau_non_hft": usr.get("dau_non_hft"),
+                        "wau_turingcerts": usr.get("active_turingcerts"),
+                        "wau_organic_returning": usr.get("wau_organic_returning"),
+                        "wau_organic_new": usr.get("wau_organic_new"),
+                    }
+                )
+        daily_senders_rows.sort(key=lambda x: str(x["day_utc"]))
+        weekly_senders_13w_rows.sort(key=lambda x: str(x["week_utc"]))
 
-        daily_senders_sql = f"""
-WITH first_seen AS (
-    SELECT sender, min(toDate(timestamp)) AS first_day
-    FROM iota.transactions
-    WHERE is_system_tx = 0
-      AND toDate(timestamp) >= toDate('{GENESIS_DATE_UTC}')
-      AND toDate(timestamp) < toDate('{server_today_utc}')
-    GROUP BY sender
-)
+        # Identify the single largest organic DAU spike in trailing 30 complete UTC days (~1.2k SU)
+        peak_30d_day = ""
+        peak_30d_organic = -1
+        for dr in daily_senders_rows:
+            d_u = str(dr.get("day_utc") or "")
+            if d_u < cutoff_30d_start or d_u >= server_today_utc:
+                continue
+            org_tot = int(dr.get("dau_organic_returning") or 0) + int(dr.get("dau_organic_new") or 0)
+            if org_tot > peak_30d_organic:
+                peak_30d_organic = org_tot
+                peak_30d_day = d_u
+
+        organic_peak_driver_rows: list[dict[str, Any]] = []
+        if peak_30d_day:
+            org_peak_sql = f"""
 SELECT
-    toString(toDate(t.timestamp)) AS day_utc,
-    uniqExact(t.sender) AS dau_all_ptb,
-    uniqExactIf(t.sender, NOT hasAny(t.move_calls.package, [{_sql_hex_list(hft_pkgs)}])) AS dau_non_hft,
-    uniqExactIf(t.sender, t.gas_owner NOT IN ({_sql_hex_list(turing_sponsors)})) AS dau_excl_turingcerts,
-    uniqExactIf(t.sender, f.first_day = toDate(t.timestamp)) AS new_senders_all,
-    uniqExactIf(t.sender, f.first_day = toDate(t.timestamp) AND t.gas_owner NOT IN ({_sql_hex_list(turing_sponsors)})) AS new_senders_excl_turingcerts
-FROM iota.transactions AS t
-LEFT JOIN first_seen AS f ON t.sender = f.sender
-WHERE t.is_system_tx = 0
-  AND toDate(t.timestamp) >= toDate('{cutoff_30d_start}')
-  AND toDate(t.timestamp) < toDate('{server_today_utc}')
-GROUP BY day_utc
-ORDER BY day_utc ASC
+    if(
+        empty(arrayFilter(p -> p NOT IN (
+            '0x1','0x2','0x3','0x107a',
+            '0x0000000000000000000000000000000000000000000000000000000000000001',
+            '0x0000000000000000000000000000000000000000000000000000000000000002',
+            '0x0000000000000000000000000000000000000000000000000000000000000003',
+            '0x000000000000000000000000000000000000000000000000000000000000107a'
+        ), move_calls.package)),
+        'native_core_transfer_staking',
+        arrayElement(arrayFilter(p -> p NOT IN (
+            '0x1','0x2','0x3','0x107a',
+            '0x0000000000000000000000000000000000000000000000000000000000000001',
+            '0x0000000000000000000000000000000000000000000000000000000000000002',
+            '0x0000000000000000000000000000000000000000000000000000000000000003',
+            '0x000000000000000000000000000000000000000000000000000000000000107a'
+        ), move_calls.package), 1)
+    ) AS driver_pkg,
+    uniqExact(sender) AS unique_wallets,
+    count() AS tx_count,
+    topK(3)(move_calls.module[1]) AS top_modules,
+    topK(3)(move_calls.function[1]) AS top_functions
+FROM iota.transactions
+WHERE is_system_tx = 0
+  AND toDate(timestamp) = toDate('{peak_30d_day}')
+  AND NOT hasAny(move_calls.package, [{hft_sql_list}])
+  AND gas_owner NOT IN ({tc_sql_list})
+GROUP BY driver_pkg
+ORDER BY unique_wallets DESC
+LIMIT 10
 """
-        daily_senders_rows = _exec("daily_active_new_senders_30d", daily_senders_sql, size=60)
+            organic_peak_driver_rows = _exec("organic_peak_day_driver", org_peak_sql, size=15)
 
         # ------------------------------------------------------------------
         # Query 13 (Wave 4 Phase B): Deep DeFi, REAL Markets, LSTs, Gas Percentiles,
@@ -7267,21 +7384,60 @@ ORDER BY day_utc ASC
         idunn_baldur_pkgs = list(
             dict.fromkeys(
                 _entity_pkgs(entities_by_id, "idunn-staking")
-                + [IDUNN_CORE_PACKAGE_ID, IDUNN_RULES_PACKAGE_ID, BALDUR_PACKAGE_ID, BALDUR_RULES_PACKAGE_ID]
+                + [
+                    IDUNN_CORE_PACKAGE_ID,
+                    IDUNN_RULES_V1_PACKAGE_ID,
+                    IDUNN_RULES_PACKAGE_ID,
+                    BALDUR_PACKAGE_ID,
+                    BALDUR_RULES_PACKAGE_ID,
+                ]
             )
         )
         idunn_baldur_ev_sql = f"""
 SELECT
     toString(toDate(timestamp)) AS day_utc,
-    package_id,
-    type,
-    count() AS events,
-    argMax(fields, timestamp) AS latest_fields
+    if(
+        startsWith(type, '{BALDUR_PACKAGE_ID}::')
+        OR package_id IN ('{BALDUR_PACKAGE_ID}', '{BALDUR_RULES_PACKAGE_ID}'),
+        'baldur',
+        'idunn'
+    ) AS pool_key,
+    countIf(type LIKE '%::Deposited') AS deposit_txs,
+    round(sumIf(toFloat64(toUInt64OrZero(trimBoth(JSONExtractRaw(fields, 'iota'), '"'))) / 1e9, type LIKE '%::Deposited'), 4) AS staked_iota,
+    countIf(type LIKE '%::Withdrawn' OR type LIKE '%::Exited') AS unstake_txs,
+    round(sumIf(toFloat64(toUInt64OrZero(trimBoth(JSONExtractRaw(fields, 'iota'), '"'))) / 1e9, type LIKE '%::Withdrawn' OR type LIKE '%::Exited'), 4) AS unstaked_iota,
+    countIf(type LIKE '%::RateUpdated') AS rate_events,
+    argMaxIf(
+        toFloat64(toUInt64OrZero(trimBoth(JSONExtractRaw(fields, 'total_iota'), '"')))
+        / nullIf(toFloat64(toUInt64OrZero(trimBoth(JSONExtractRaw(fields, 'total_supply'), '"'))), 0),
+        timestamp,
+        type LIKE '%::RateUpdated'
+    ) AS rate_from_event,
+    argMaxIf(
+        toFloat64(toUInt64OrZero(trimBoth(JSONExtractRaw(fields, 'iota'), '"')))
+        / nullIf(toFloat64(toUInt64OrZero(trimBoth(JSONExtractRaw(fields, if(
+            startsWith(type, '{BALDUR_PACKAGE_ID}::')
+            OR package_id IN ('{BALDUR_PACKAGE_ID}', '{BALDUR_RULES_PACKAGE_ID}'),
+            'baldur',
+            'idunn'
+        )), '"'))), 0),
+        timestamp,
+        type LIKE '%::Deposited'
+    ) AS rate_from_deposit,
+    countIf(type LIKE '%::ValidatorChanged') AS validator_changed_events,
+    countIf(type LIKE '%::StakingRequestEvent') AS staking_req_events,
+    countIf(type LIKE '%::UnstakingRequestEvent') AS unstaking_req_events,
+    count() AS total_events
 FROM iota.events
-WHERE package_id IN ({_sql_hex_list(idunn_baldur_pkgs)})
+WHERE timestamp >= toDateTime('2026-11-28 00:00:00')
   AND toDate(timestamp) < toDate('{server_today_utc}')
-GROUP BY day_utc, package_id, type
-ORDER BY day_utc ASC
+  AND (
+      startsWith(type, '{IDUNN_CORE_PACKAGE_ID}::idunn::')
+      OR startsWith(type, '{BALDUR_PACKAGE_ID}::baldur::')
+      OR package_id IN ({_sql_hex_list(idunn_baldur_pkgs)})
+  )
+GROUP BY day_utc, pool_key
+ORDER BY day_utc ASC, pool_key ASC
 """
         idunn_baldur_ev_rows = _exec("idunn_baldur_events", idunn_baldur_ev_sql, size=200)
 
@@ -7566,6 +7722,254 @@ GROUP BY owner_address
             "all_registered_pkgs_meta": all_registered_pkgs_meta,
         }
 
+        # ------------------------------------------------------------------
+        # Query 14 (Wave 5 Phase A): Stacked Shared-Rail Frameworks (180D) +
+        # Residual Peak Drivers (~1.5k SU) + Daily Gas Burn by Protocol (0 SU)
+        # ------------------------------------------------------------------
+        fw_5_ids = ("iota-notarization", "iota-identity", "wot-id", "iota-audit-trails", "iota-hierarchies")
+        da_by_day = {str(r["d"]): r for r in daily_activity_all}
+
+        fw_full_rail: dict[str, list[int]] = {fid: [] for fid in fw_5_ids}
+        fw_full_rail_gas: dict[str, list[int | float]] = {fid: [] for fid in fw_5_ids}
+        fw_residual_only: dict[str, list[int]] = {fid: [] for fid in fw_5_ids}
+        fw_residual_gas: dict[str, list[int | float]] = {fid: [] for fid in fw_5_ids}
+        fw_macro_tx: list[int] = []
+        fw_macro_gas: list[int | float] = []
+        sr_rw_ids = [str(sr_e["id"]) for sr_e in shared_rail_entities if sr_e.get("entity_group") == "real_world_project"]
+
+        for d_str in daily_series_dates_180d:
+            da_r = da_by_day.get(d_str) or {}
+            fw_macro_tx.append(int(da_r.get("fw") or 0))
+            fw_macro_gas.append(compact_num(da_r.get("fw_g") or 0.0, 4))
+            for fid in fw_5_ids:
+                ftx = int((entity_daily_tx.get(fid) or {}).get(d_str, 0))
+                fgas = float((entity_daily_gas.get(fid) or {}).get(d_str, 0.0))
+                fw_full_rail[fid].append(ftx)
+                fw_full_rail_gas[fid].append(compact_num(fgas, 4))
+                if fid == "wot-id":
+                    fw_residual_only[fid].append(ftx)
+                    fw_residual_gas[fid].append(compact_num(fgas, 4))
+                else:
+                    attr_tx = sum(
+                        int(((shared_rail_fw_daily_tx.get(sr_id) or {}).get(fid) or {}).get(d_str, 0))
+                        for sr_id in sr_rw_ids
+                    )
+                    attr_gas = sum(
+                        float(((shared_rail_fw_daily_gas.get(sr_id) or {}).get(fid) or {}).get(d_str, 0.0))
+                        for sr_id in sr_rw_ids
+                    )
+                    fw_residual_only[fid].append(max(0, ftx - attr_tx))
+                    fw_residual_gas[fid].append(compact_num(max(0.0, fgas - attr_gas), 4))
+
+        # Top 5 residual framework peak days in trailing 60D -> targeted driver query (~1.5k SU)
+        recent_fw_days = sorted(
+            [
+                (int(da_by_day.get(d, {}).get("fw") or 0), d)
+                for d in daily_series_dates_180d[-60:]
+                if int(da_by_day.get(d, {}).get("fw") or 0) > 0
+            ],
+            reverse=True,
+        )[:5]
+        peak_fw_day_list = sorted([d for _, d in recent_fw_days])
+        fw_peak_drivers_out: list[dict[str, Any]] = []
+        if peak_fw_day_list:
+            fw_wot_pkgs = _entity_pkgs(entities_by_id, "wot-id")
+            fw_notar_pkgs = _entity_pkgs(entities_by_id, "iota-notarization")
+            fw_ident_pkgs = _entity_pkgs(entities_by_id, "iota-identity")
+            fw_audit_pkgs = _entity_pkgs(entities_by_id, "iota-audit-trails")
+            fw_hier_pkgs = _entity_pkgs(entities_by_id, "iota-hierarchies")
+            fw_case_parts: list[str] = []
+            for fid_k, p_k in (
+                ("wot-id", fw_wot_pkgs),
+                ("iota-notarization", fw_notar_pkgs),
+                ("iota-identity", fw_ident_pkgs),
+                ("iota-audit-trails", fw_audit_pkgs),
+                ("iota-hierarchies", fw_hier_pkgs),
+            ):
+                if p_k:
+                    fw_case_parts.append(f"hasAny(move_calls.package, [{_sql_hex_list(p_k)}]), '{fid_k}'")
+            peak_days_sql = ", ".join(f"toDate('{d}')" for d in peak_fw_day_list)
+            fw_peak_sql = f"""
+SELECT
+    toString(toDate(timestamp)) AS day_utc,
+    multiIf({", ".join(fw_case_parts)}, 'other') AS framework_id,
+    sender,
+    gas_owner,
+    if(
+        empty(arrayFilter(p -> p NOT IN (
+            '0x1','0x2','0x3','0x107a',
+            '0x0000000000000000000000000000000000000000000000000000000000000001',
+            '0x0000000000000000000000000000000000000000000000000000000000000002',
+            '0x0000000000000000000000000000000000000000000000000000000000000003',
+            '0x000000000000000000000000000000000000000000000000000000000000107a'
+        ), move_calls.package)),
+        '',
+        arrayElement(arrayFilter(p -> p NOT IN (
+            '0x1','0x2','0x3','0x107a',
+            '0x0000000000000000000000000000000000000000000000000000000000000001',
+            '0x0000000000000000000000000000000000000000000000000000000000000002',
+            '0x0000000000000000000000000000000000000000000000000000000000000003',
+            '0x000000000000000000000000000000000000000000000000000000000000107a'
+        ), move_calls.package), 1)
+    ) AS top_pkg,
+    count() AS tx_count,
+    round(sum(gas_used_computation_cost) / 1e9, 4) AS gas_iota
+FROM iota.transactions
+WHERE is_system_tx = 0
+  AND toDate(timestamp) IN ({peak_days_sql})
+  AND NOT hasAny(move_calls.package, [{hft_sql_list}])
+  AND NOT ({rwp_bucket_expr})
+  AND hasAny(move_calls.package, [{_sql_hex_list(fw_pkgs)}])
+GROUP BY day_utc, framework_id, sender, gas_owner, top_pkg
+ORDER BY day_utc DESC, tx_count DESC
+"""
+            fw_peak_rows = _exec("framework_residual_peak_drivers", fw_peak_sql, size=200)
+            by_peak_day: dict[str, list[dict[str, Any]]] = defaultdict(list)
+            for fpr in fw_peak_rows:
+                by_peak_day[str(fpr.get("day_utc") or "")].append(fpr)
+
+            fw_name_map = {
+                "wot-id": "WoT-ID",
+                "iota-notarization": "IOTA Notarization",
+                "iota-identity": "IOTA Identity",
+                "iota-audit-trails": "IOTA Audit Trails",
+                "iota-hierarchies": "IOTA Hierarchies",
+            }
+            for tot_d, d_u in recent_fw_days:
+                day_rows = by_peak_day.get(d_u) or []
+                day_gas = float((da_by_day.get(d_u) or {}).get("fw_g") or 0.0)
+                # Aggregate drivers by (framework_id, driver_key)
+                drv_acc: dict[tuple[str, str], dict[str, Any]] = {}
+                for dr_f in day_rows:
+                    fid_r = str(dr_f.get("framework_id") or "other")
+                    snd = normalize_addr(dr_f.get("sender"))
+                    g_own = normalize_addr(dr_f.get("gas_owner"))
+                    tp = normalize_addr(dr_f.get("top_pkg"))
+                    txc = int(dr_f.get("tx_count") or 0)
+                    g_i = float(dr_f.get("gas_iota") or 0.0)
+                    if fid_r == "wot-id":
+                        d_key = "wot-id"
+                        d_name = "WoT-ID (Sponsored Decentralized Identity)" if g_own != snd else "WoT-ID"
+                        pkg_or_id = tp or "wot-id"
+                    else:
+                        d_key = f"{fid_r}:{snd}"
+                        d_name = f"Unattributed {fw_name_map.get(fid_r, fid_r)} ({snd[:10]}...)"
+                        pkg_or_id = snd
+                    b = drv_acc.setdefault(
+                        (fid_r, d_key),
+                        {"name": d_name, "pkg_or_id": pkg_or_id, "framework_id": fid_r, "tx": 0, "gas_iota": 0.0},
+                    )
+                    b["tx"] += txc
+                    b["gas_iota"] += g_i
+                top_drvs = sorted(drv_acc.values(), key=lambda x: x["tx"], reverse=True)[:4]
+                for td in top_drvs:
+                    td["gas_iota"] = compact_num(td["gas_iota"], 4)
+                    td["share_pct"] = round((td["tx"] / tot_d) * 100.0, 2) if tot_d > 0 else 0.0
+                fw_peak_drivers_out.append(
+                    {
+                        "d": d_u,
+                        "total_tx": tot_d,
+                        "gas_iota": compact_num(day_gas, 4),
+                        "drivers": top_drvs,
+                    }
+                )
+
+        framework_daily_stacked = {
+            "as_of_complete_utc_day": last_complete_day_utc,
+            "complete_utc_days_only": True,
+            "unit": "IOTA",
+            "dates_utc": daily_series_dates_180d,
+            "full_rail": fw_full_rail,
+            "full_rail_gas": fw_full_rail_gas,
+            "residual_only": fw_residual_only,
+            "residual_gas": fw_residual_gas,
+            "macro_fw_tx": fw_macro_tx,
+            "macro_fw_gas": fw_macro_gas,
+            "top_tenant_attribution_note": (
+                "Full-rail arrays show total throughput on each IOTA Foundation framework (including verified tenants: "
+                "TuringCerts v2, TWIN Era 2, IOTA Trade Finance, Orobo, IncucaiID, Siemens/ifak, Seedlot, GreenQubyte). "
+                "Residual-only arrays subtract verified tenant shared-rail TXs & gas to reconcile with Overview daily_activity_all.fw / fw_g "
+                "(minor single-digit differences occur only when an unattributed PTB invokes two frameworks in one atomic transaction)."
+            ),
+            "peak_drivers": fw_peak_drivers_out,
+        }
+
+        # Compact Daily Gas Burn by Protocol across 180 complete UTC days (0 extra SU!)
+        def _top5_gas_bucket(egroup: str, macro_gas_key: str | None = None) -> tuple[dict[str, list[int | float]], dict[str, str]]:
+            cands: list[tuple[float, str, str]] = []
+            for ent in onchain_entities:
+                if ent.get("entity_group") != egroup:
+                    continue
+                eid = str(ent["id"])
+                gmap = entity_daily_gas.get(eid) or {}
+                g180 = sum(float(gmap.get(d, 0.0)) for d in daily_series_dates_180d)
+                if g180 > 0:
+                    cands.append((g180, eid, str(ent["name"])))
+            cands.sort(reverse=True)
+            top5 = cands[:5]
+            rest = cands[5:]
+            out_map: dict[str, list[int | float]] = {}
+            lbl_map: dict[str, str] = {}
+            for _, eid, ename in top5:
+                gmap = entity_daily_gas.get(eid) or {}
+                out_map[eid] = [compact_num(float(gmap.get(d, 0.0)), 4) for d in daily_series_dates_180d]
+                lbl_map[eid] = ename
+            other_arr: list[int | float] = []
+            for idx_d, d in enumerate(daily_series_dates_180d):
+                top_s = sum(float(out_map[eid][idx_d]) for _, eid, _ in top5)
+                if macro_gas_key:
+                    macro_g = float((da_by_day.get(d) or {}).get(macro_gas_key) or 0.0)
+                    rem_g = max(0.0, macro_g - top_s)
+                else:
+                    rem_g = sum(float((entity_daily_gas.get(eid) or {}).get(d, 0.0)) for _, eid, _ in rest)
+                other_arr.append(compact_num(rem_g, 4))
+            out_map["other"] = other_arr
+            lbl_map["other"] = (
+                "Native Transfers, Staking & Other DeFi/Apps"
+                if macro_gas_key == "defi_g"
+                else "Other Real-World Projects"
+            )
+            return out_map, lbl_map
+
+        rw_gas_stacked, rw_gas_labels = _top5_gas_bucket("real_world_project", macro_gas_key=None)
+        defi_gas_stacked, defi_gas_labels = _top5_gas_bucket("defi_bridge_infra", macro_gas_key="defi_g")
+        hft_ids = ("real-markets-primary", "pyth-lazer", "real-markets-secondary")
+        hft_gas_stacked = {
+            hid: [compact_num(float((entity_daily_gas.get(hid) or {}).get(d, 0.0)), 3) for d in daily_series_dates_180d]
+            for hid in hft_ids
+        }
+        gas_entity_labels = {
+            "real-markets-primary": "REAL Markets (Primary)",
+            "pyth-lazer": "Pyth Lazer Oracle",
+            "real-markets-secondary": "REAL Markets (Secondary)",
+            "iota-notarization": "IOTA Notarization",
+            "iota-identity": "IOTA Identity",
+            "wot-id": "WoT-ID",
+            "iota-audit-trails": "IOTA Audit Trails",
+            "iota-hierarchies": "IOTA Hierarchies",
+            **rw_gas_labels,
+            **defi_gas_labels,
+            "other": "Other / Native Transfers & Staking",
+        }
+        daily_gas_stacked_180d = {
+            "as_of_complete_utc_day": last_complete_day_utc,
+            "complete_utc_days_only": True,
+            "unit": "IOTA",
+            "dates_utc": daily_series_dates_180d,
+            "entity_labels": gas_entity_labels,
+            "bucket_other_labels": {
+                "real_world": "Other Real-World Projects",
+                "defi": "Native Transfers, Staking & Other DeFi/Apps",
+            },
+            "hft": hft_gas_stacked,
+            "hft_non_exclusive_note": "Pyth Lazer is co-invoked inside REAL Markets PTBs; daily_activity_all.hft_g gives the deduplicated HFT gas total.",
+            "defi_overlap_note": "Minor (<1%) multi-protocol overlap occurs when an atomic PTB invokes two top-5 DeFi protocols in one transaction; daily_activity_all.defi_g gives the exact deduplicated DeFi/Bridge/Native gas total.",
+            "real_world": rw_gas_stacked,
+            "frameworks_residual": fw_residual_gas,
+            "frameworks_full": fw_full_rail_gas,
+            "defi": defi_gas_stacked,
+        }
+
         wave3_enrichment = {
             "as_of_complete_utc_day": last_complete_day_utc,
             "partial_today_excluded_utc": server_today_utc,
@@ -7584,6 +7988,12 @@ GROUP BY owner_address
             "monthly_pub_rows": monthly_pub_rows,
             "sender_cohort_raw": sender_cohort_raw,
             "daily_senders_rows": daily_senders_rows,
+            "weekly_senders_13w_rows": weekly_senders_13w_rows,
+            "organic_peak_day": peak_30d_day,
+            "organic_peak_dau": peak_30d_organic,
+            "organic_peak_driver_rows": organic_peak_driver_rows,
+            "all_registered_pkgs_meta": all_registered_pkgs_meta,
+            "radar_profiles": radar_profiles,
         }
 
         return {
@@ -7626,6 +8036,8 @@ GROUP BY owner_address
             },
             "daily_activity_all": daily_activity_all,
             "daily_framework_breakdown_180d": daily_framework_breakdown_180d,
+            "framework_daily_stacked": framework_daily_stacked,
+            "daily_gas_stacked_180d": daily_gas_stacked_180d,
             "activity_windows": activity_windows,
             "coverage_summary": coverage_summary,
             "overview_bucket_breakdown": overview_bucket_breakdown,
@@ -7971,24 +8383,150 @@ def _build_wave3_sections(
             else 0.0
         )
 
-        daily_senders_30d: list[dict[str, Any]] = []
+        daily_senders_90d: list[dict[str, Any]] = []
         for r in wave3_raw.get("daily_senders_rows") or []:
             d_str = str(r.get("day_utc") or "")
             if not d_str or d_str >= partial_today_utc_str:
                 continue
             n_all = int(r.get("new_senders_all") or 0)
             n_ex = int(r.get("new_senders_excl_turingcerts") or 0)
-            daily_senders_30d.append(
+            org_ret = int(r.get("dau_organic_returning") or 0)
+            org_new = int(r.get("dau_organic_new") or 0)
+            org_tot = org_ret + org_new
+            tc_d = int(r.get("dau_turingcerts") or 0)
+            non_hft_d = int(r.get("dau_non_hft") or 0)
+            daily_senders_90d.append(
                 {
                     "d": d_str,
                     "dau_all_ptb": int(r.get("dau_all_ptb") or 0),
-                    "dau_non_hft": int(r.get("dau_non_hft") or 0),
+                    "dau_non_hft": non_hft_d,
                     "dau_excl_turingcerts": int(r.get("dau_excl_turingcerts") or 0),
+                    "dau_organic_returning": org_ret,
+                    "dau_organic_new": org_new,
+                    "dau_organic_total": org_tot,
+                    "dau_turingcerts": tc_d,
                     "new_all": n_all,
                     "new_excl_turingcerts": n_ex,
                     "new_turingcerts_only": max(0, n_all - n_ex),
                 }
             )
+        # Attach trailing 7-day rolling averages (ma7_organic, ma7_non_hft)
+        for i_d, dr in enumerate(daily_senders_90d):
+            win7 = daily_senders_90d[max(0, i_d - 6) : i_d + 1]
+            dr["ma7_organic"] = round(sum(x["dau_organic_total"] for x in win7) / len(win7), 1)
+            dr["ma7_non_hft"] = round(sum(x["dau_non_hft"] for x in win7) / len(win7), 1)
+
+        daily_senders_30d = [
+            {
+                "d": dr["d"],
+                "dau_all_ptb": dr["dau_all_ptb"],
+                "dau_non_hft": dr["dau_non_hft"],
+                "dau_excl_turingcerts": dr["dau_excl_turingcerts"],
+                "dau_organic_returning": dr["dau_organic_returning"],
+                "dau_organic_new": dr["dau_organic_new"],
+                "dau_organic_total": dr["dau_organic_total"],
+                "dau_turingcerts": dr["dau_turingcerts"],
+                "ma7_organic": dr["ma7_organic"],
+                "ma7_non_hft": dr["ma7_non_hft"],
+                "new_all": dr["new_all"],
+                "new_excl_turingcerts": dr["new_excl_turingcerts"],
+                "new_turingcerts_only": dr["new_turingcerts_only"],
+            }
+            for dr in daily_senders_90d
+            if dr["d"] >= cutoff_30d_start
+        ]
+
+        # Exact deduplicated 13-week WAU series (complete UTC days only, partial-week safe)
+        weekly_13w: list[dict[str, Any]] = []
+        for wr in wave3_raw.get("weekly_senders_13w_rows") or []:
+            wk_u = str(wr.get("week_utc") or "")
+            if not wk_u or wk_u >= partial_today_utc_str:
+                continue
+            w_ret = int(wr.get("wau_organic_returning") or 0)
+            w_new = int(wr.get("wau_organic_new") or 0)
+            w_org = w_ret + w_new
+            w_days = int(wr.get("days_covered") or 0)
+            weekly_13w.append(
+                {
+                    "week_utc": wk_u,
+                    "days": w_days,
+                    "is_complete_week": w_days == 7,
+                    "wau_organic": w_org,
+                    "wau_organic_returning": w_ret,
+                    "wau_organic_new": w_new,
+                    "wau_non_hft": int(wr.get("wau_non_hft") or 0),
+                    "wau_turingcerts": int(wr.get("wau_turingcerts") or 0),
+                    "returning_share_pct": round((w_ret / w_org) * 100.0, 2) if w_org > 0 else 0.0,
+                }
+            )
+
+        # Sustainable organic DAU summary
+        last7_rows = daily_senders_90d[-7:] if len(daily_senders_90d) >= 7 else daily_senders_90d
+        prior30_rows = daily_senders_90d[-37:-7] if len(daily_senders_90d) >= 37 else daily_senders_90d[:-len(last7_rows)]
+        dau_7d_avg = round(sum(r["dau_organic_total"] for r in last7_rows) / len(last7_rows), 1) if last7_rows else 0.0
+        dau_prior30_avg = round(sum(r["dau_organic_total"] for r in prior30_rows) / len(prior30_rows), 1) if prior30_rows else 0.0
+        dau_30d_avg = round(sum(r["dau_organic_total"] for r in daily_senders_30d) / len(daily_senders_30d), 1) if daily_senders_30d else 0.0
+        dau_trend_pct = round(((dau_7d_avg / dau_prior30_avg) - 1.0) * 100.0, 2) if dau_prior30_avg > 0 else 0.0
+        sum_30_ret = sum(r["dau_organic_returning"] for r in daily_senders_30d)
+        sum_30_org = sum(r["dau_organic_total"] for r in daily_senders_30d)
+        summary_organic = {
+            "dau_7d_avg": dau_7d_avg,
+            "dau_prior_30d_avg": dau_prior30_avg,
+            "dau_30d_avg": dau_30d_avg,
+            "dau_trend_pct": dau_trend_pct,
+            "returning_share_30d_pct": round((sum_30_ret / sum_30_org) * 100.0, 2) if sum_30_org > 0 else 0.0,
+            "mau_organic_30d": int(sc_raw.get("mau_organic_30d") or 0),
+            "mau_organic_90d": int(sc_raw.get("mau_organic_90d") or 0),
+            "turingcerts_30d_recipients": int(sc_raw.get("turingcerts_30d_recipients") or 0),
+        }
+
+        # Exact driver of the single largest organic DAU spike in trailing 30D
+        organic_peak_event: dict[str, Any] | None = None
+        pk_day = str(wave3_raw.get("organic_peak_day") or "")
+        pk_dau = int(wave3_raw.get("organic_peak_dau") or 0)
+        pk_rows = wave3_raw.get("organic_peak_driver_rows") or []
+        reg_meta_w3 = wave3_raw.get("all_registered_pkgs_meta") or {}
+        rad_prof_w3 = wave3_raw.get("radar_profiles") or {}
+        if pk_day and pk_rows:
+            top_pr = pk_rows[0]
+            dp = str(top_pr.get("driver_pkg") or "").strip().lower()
+            dw = int(top_pr.get("unique_wallets") or 0)
+            dtx = int(top_pr.get("tx_count") or 0)
+            dmods = [str(m) for m in (top_pr.get("top_modules") or []) if m]
+            dfns = [str(f) for f in (top_pr.get("top_functions") or []) if f]
+            if dp == "native_core_transfer_staking":
+                if any(m == "timelock" for m in dmods) or any("unlock" in f for f in dfns):
+                    dname = "Stardust Timelock / Vesting Unlocks (0x2::timelock::unlock)"
+                    dnote = (
+                        f"One-off Stardust vesting / timelocked NFT unlock wave "
+                        f"({', '.join(dmods[:2]) or 'timelock'}: {', '.join(dfns[:2]) or 'unlock'}) "
+                        f"drove {dw:,} unique wallets ({dtx:,} TXs) on {pk_day} — not sustained recurring app demand."
+                    )
+                else:
+                    dname = "Native IOTA Transfers & Staking (0x2 / 0x3)"
+                    dnote = "Broad native coin transfer / staking activity across core Move framework (0x2/0x3)."
+            elif dp in reg_meta_w3:
+                dname = str(reg_meta_w3[dp]["entity_name"])
+                dnote = f"Registered entity package ({', '.join(dmods[:2]) or 'core'}) drove {dw:,} unique wallets ({dtx:,} TXs) on {pk_day}."
+            elif dp in rad_prof_w3:
+                dname = f"Unattributed Package ({dp[:10]}...)"
+                dnote = str(rad_prof_w3[dp].get("profile_note") or "")
+            else:
+                dname = f"Unattributed Move Package ({dp[:10]}...)"
+                dnote = f"Modules: {', '.join(dmods[:3]) or 'n/a'} · Functions: {', '.join(dfns[:3]) or 'n/a'} ({dtx:,} TXs across {dw:,} wallets)."
+            sh_pct = round((dw / pk_dau) * 100.0, 2) if pk_dau > 0 else 0.0
+            organic_peak_event = {
+                "d": pk_day,
+                "dau_organic": pk_dau,
+                "top_driver_name": dname,
+                "top_driver_pkg": dp,
+                "top_driver_wallets": dw,
+                "top_driver_txs": dtx,
+                "share_of_day_pct": sh_pct,
+                "top_modules": dmods,
+                "top_functions": dfns,
+                "note": dnote,
+            }
 
         # Weekly rollup over daily_senders_30d (4-5 calendar ISO weeks)
         wk_acc: dict[str, dict[str, Any]] = {}
@@ -8232,7 +8770,11 @@ def _build_wave3_sections(
                     "Both inclusive and excl_turingcerts cohorts are published transparently."
                 ),
                 "daily_30d": daily_senders_30d,
+                "daily_90d": daily_senders_90d,
                 "weekly_30d": weekly_senders_30d,
+                "weekly_13w": weekly_13w,
+                "summary_organic": summary_organic,
+                "organic_peak_event": organic_peak_event,
             },
             "move_deployments": {
                 "total_publish_txs_all_time": tot_pub_txs,
@@ -10121,47 +10663,70 @@ def _build_wave4_enrichments(
         comb_idunn_iota = float(idunn_p.get("total_staked_iota") or 0.0) + float(baldur_p.get("total_staked_iota") or 0.0)
         sw_rem_iota = float(sw_rpc.get("underlying_iota") or 0.0)
 
-        # Idunn + Baldur daily rate points from Sentio events (< partial_today_utc_str)
+        # Idunn + Baldur complete-UTC-day daily net flows & exchange rates from Sentio events (< partial_today_utc_str)
         idunn_daily_pts: list[dict[str, Any]] = []
         baldur_daily_pts: list[dict[str, Any]] = []
         idunn_ev_summary: dict[str, int] = defaultdict(int)
         baldur_ev_summary: dict[str, int] = defaultdict(int)
+        ib_by_pool_day: dict[str, dict[str, dict[str, Any]]] = {"idunn": {}, "baldur": {}}
         if sh_ok:
             for er in wave4_raw.get("idunn_baldur_ev_rows") or []:
                 d_str = str(er.get("day_utc") or "")
-                pkg = normalize_addr(er.get("package_id"))
-                etype = str(er.get("type") or "")
-                ev_n = int(er.get("events") or 0)
-                short_ev = etype.split("::")[-1] if "::" in etype else etype
-                is_baldur = pkg in (BALDUR_PACKAGE_ID, BALDUR_RULES_PACKAGE_ID)
-                if is_baldur:
-                    baldur_ev_summary[short_ev] += ev_n
-                else:
-                    idunn_ev_summary[short_ev] += ev_n
-                if short_ev == "RateUpdated" and d_str and d_str < partial_today_utc_str:
-                    raw_f = er.get("latest_fields")
-                    try:
-                        pf = json.loads(raw_f) if isinstance(raw_f, str) else (raw_f or {})
-                        num = float(pf.get("total_iota") or pf.get("iota_amount") or 0.0)
-                        den = float(pf.get("supply") or pf.get("total_supply") or 0.0)
-                        rate_v = (num / den) if (num > 0 and den > 0) else None
-                    except Exception:  # noqa: BLE001
-                        rate_v = None
-                    if rate_v and 0.95 <= rate_v <= 2.5:
-                        (baldur_daily_pts if is_baldur else idunn_daily_pts).append(
-                            {"d": d_str, "rate": round(rate_v, 6)}
-                        )
-        # Ensure clean baseline + latest complete UTC day rate anchor for Idunn & Baldur
-        if not idunn_daily_pts and idunn_p.get("exchange_rate_iota"):
-            idunn_daily_pts = [
-                {"d": IDUNN_LAUNCH_DATE_UTC, "rate": 1.0},
-                {"d": last_complete_day_utc_str, "rate": idunn_p["exchange_rate_iota"]},
-            ]
-        if not baldur_daily_pts and baldur_p.get("exchange_rate_iota"):
-            baldur_daily_pts = [
-                {"d": BALDUR_LAUNCH_DATE_UTC, "rate": 1.0},
-                {"d": last_complete_day_utc_str, "rate": baldur_p["exchange_rate_iota"]},
-            ]
+                pkey = str(er.get("pool_key") or "idunn")
+                if not d_str or d_str >= partial_today_utc_str or pkey not in ib_by_pool_day:
+                    continue
+                ev_acc = baldur_ev_summary if pkey == "baldur" else idunn_ev_summary
+                ev_acc["Deposited"] += int(er.get("deposit_txs") or 0)
+                ev_acc["WithdrawnOrExited"] += int(er.get("unstake_txs") or 0)
+                ev_acc["RateUpdated"] += int(er.get("rate_events") or 0)
+                ev_acc["ValidatorChanged"] += int(er.get("validator_changed_events") or 0)
+                ev_acc["StakingRequestEvent"] += int(er.get("staking_req_events") or 0)
+                ev_acc["UnstakingRequestEvent"] += int(er.get("unstaking_req_events") or 0)
+                ib_by_pool_day[pkey][d_str] = {
+                    "staked_iota": float(er.get("staked_iota") or 0.0),
+                    "unstaked_iota": float(er.get("unstaked_iota") or 0.0),
+                    "rate_ev": er.get("rate_from_event"),
+                    "rate_dep": er.get("rate_from_deposit"),
+                }
+
+        def _build_ib_daily_series(pkey: str, launch_ymd: str) -> tuple[list[dict[str, Any]], float]:
+            dmap = ib_by_pool_day.get(pkey) or {}
+            start_d = min([launch_ymd] + list(dmap.keys())) if dmap else launch_ymd
+            if start_d > last_complete_day_utc_str:
+                return [], 0.0
+            last_r = 1.0
+            cum_net = 0.0
+            series_out: list[dict[str, Any]] = []
+            for d_str in _date_list_inclusive(start_d, last_complete_day_utc_str):
+                rec = dmap.get(d_str)
+                st_i = float(rec["staked_iota"]) if rec else 0.0
+                un_i = float(rec["unstaked_iota"]) if rec else 0.0
+                net_i = st_i - un_i
+                cum_net += net_i
+                if rec:
+                    for cand in (rec.get("rate_ev"), rec.get("rate_dep")):
+                        if cand is not None:
+                            fv = float(cand)
+                            if math.isfinite(fv) and 0.95 <= fv <= 2.5:
+                                last_r = fv
+                                break
+                series_out.append(
+                    {
+                        "d": d_str,
+                        "rate": round(last_r, 6),
+                        "staked_iota": compact_num(st_i, 2),
+                        "unstaked_iota": compact_num(un_i, 2),
+                        "net_iota": compact_num(net_i, 2),
+                    }
+                )
+            return series_out, round(cum_net, 2)
+
+        idunn_daily_pts, idunn_cum_net = _build_ib_daily_series("idunn", IDUNN_LAUNCH_DATE_UTC)
+        baldur_daily_pts, baldur_cum_net = _build_ib_daily_series("baldur", BALDUR_LAUNCH_DATE_UTC)
+        if idunn_p:
+            idunn_p["cumulative_net_flow_complete_days_iota"] = idunn_cum_net
+        if baldur_p:
+            baldur_p["cumulative_net_flow_complete_days_iota"] = baldur_cum_net
 
         # Swirl Admin events (OperatorCapTransferred, PausedEvent, FeeCollectedEvent)
         swirl_op_transfers: list[dict[str, Any]] = []
@@ -11536,14 +12101,68 @@ def build_snapshot() -> dict[str, Any]:
         tl_tvl_usd: float | None = None
         virtue_tvl_usd: float | None = None
         virtue_breakdown: list[dict[str, Any]] = []
+        lst_tvl_breakdown: list[dict[str, Any]] = []
+        direct_rpc_lst_total_usd: float | None = None
 
         if defi_direct_rpc and ref_price_usd is not None:
             sw = defi_direct_rpc["swirl"]
             tl = defi_direct_rpc["tokenlabs"]
             sw_rate = float(sw["exchange_rate_iota_per_stiota"])
             tl_rate = float(tl["exchange_rate_iota_per_viota"])
-            sw_tvl_usd = round(float(sw["underlying_iota"]) * ref_price_usd, 2)
-            tl_tvl_usd = round(float(tl["underlying_iota"]) * ref_price_usd, 2)
+            sw_iota = float(sw["underlying_iota"])
+            tl_iota = float(tl["underlying_iota"])
+            sw_tvl_usd = round(sw_iota * ref_price_usd, 2)
+            tl_tvl_usd = round(tl_iota * ref_price_usd, 2)
+
+            idunn_rpc_s = defi_direct_rpc.get("idunn_staking") or {}
+            idunn_pool_r = idunn_rpc_s.get("idunn") or {}
+            baldur_pool_r = idunn_rpc_s.get("baldur") or {}
+            idunn_iota = float(idunn_pool_r.get("total_staked_iota") or 0.0)
+            baldur_iota = float(baldur_pool_r.get("total_staked_iota") or 0.0)
+            idunn_tvl_usd = round(idunn_iota * ref_price_usd, 2)
+            baldur_tvl_usd = round(baldur_iota * ref_price_usd, 2)
+
+            lst_tvl_breakdown = [
+                {
+                    "id": "tokenlabs",
+                    "name": "TokenLabs",
+                    "symbol": "vIOTA",
+                    "tvl_usd": tl_tvl_usd,
+                    "tvl_iota": round(tl_iota, 2),
+                    "source": "direct_rpc",
+                    "route_hash": "#defi/lst-staking",
+                },
+                {
+                    "id": "swirl",
+                    "name": "Swirl",
+                    "symbol": "stIOTA",
+                    "tvl_usd": sw_tvl_usd,
+                    "tvl_iota": round(sw_iota, 2),
+                    "source": "direct_rpc",
+                    "route_hash": "#defi/lst-staking",
+                },
+                {
+                    "id": "idunn-idunn",
+                    "name": "Idunn Staking",
+                    "symbol": "IDUNN",
+                    "tvl_usd": idunn_tvl_usd,
+                    "tvl_iota": round(idunn_iota, 2),
+                    "source": "direct_rpc",
+                    "route_hash": "#defi/lst-staking",
+                },
+                {
+                    "id": "idunn-baldur",
+                    "name": "Idunn Staking",
+                    "symbol": "BALDUR",
+                    "tvl_usd": baldur_tvl_usd,
+                    "tvl_iota": round(baldur_iota, 2),
+                    "source": "direct_rpc",
+                    "route_hash": "#defi/lst-staking",
+                },
+            ]
+            lst_tvl_breakdown.sort(key=lambda x: float(x["tvl_usd"]), reverse=True)
+            direct_rpc_lst_total_usd = round(sum(float(x["tvl_usd"]) for x in lst_tvl_breakdown), 2)
+            adj_incl_lst = round(adj_chain_tvl + direct_rpc_lst_total_usd, 2)
 
             direct_rpc_protocols["swirl"] = {
                 "name": "Swirl",
@@ -11753,6 +12372,8 @@ def build_snapshot() -> dict[str, Any]:
                 **rm_vault_meta,
             },
             "adjusted_chain_tvl_usd": adj_chain_tvl,
+            "direct_rpc_lst_total_usd": direct_rpc_lst_total_usd,
+            "lst_tvl_breakdown": lst_tvl_breakdown,
             "adjusted_total_defi_incl_lst_usd": adj_incl_lst,
             "defillama_tvl_gap_pct": tvl_gap_pct,
             "stablecoins_onchain": {
@@ -12443,6 +13064,22 @@ def main() -> int:
                     raise RuntimeError(
                         f"PARTIAL DAY LEAK in defi_deep_dive.lst_staking_analytics.daily_exchange_rates.{lst_k}: {partial_day}"
                     )
+            # Wave-5 partial-day leak guards
+            if any(
+                r.get("d") == partial_day
+                for r in ((na_blk.get("active_senders") or {}).get("daily_90d") or [])
+            ):
+                raise RuntimeError(
+                    f"PARTIAL DAY LEAK in network_adoption.active_senders.daily_90d: {partial_day}"
+                )
+            if partial_day in ((sh.get("framework_daily_stacked") or {}).get("dates_utc") or []):
+                raise RuntimeError(
+                    f"PARTIAL DAY LEAK in sentio_historical.framework_daily_stacked.dates_utc: {partial_day}"
+                )
+            if partial_day in ((sh.get("daily_gas_stacked_180d") or {}).get("dates_utc") or []):
+                raise RuntimeError(
+                    f"PARTIAL DAY LEAK in sentio_historical.daily_gas_stacked_180d.dates_utc: {partial_day}"
+                )
         # Verify zero double-counting across the 5 mutually exclusive daily buckets
         for r in sh.get("daily_activity_all") or []:
             bucket_sum = (
@@ -12659,6 +13296,18 @@ def main() -> int:
             f"Top15 Sponsors={gs.get('top15_coverage_pct', 0)}% | "
             f".iota={w4_in.get('active_total', 0):,} recs / {w4_in.get('primary_revenue_iota', 0):,.2f} IOTA rev | "
             f"Cold Rotations={w4_rot.get('total_legs', 0)} legs ({w4_rot.get('internal_share_pct', 0)}% internal)"
+        )
+        w5_org = ((na.get("active_senders") or {}).get("summary_organic") or {})
+        w5_pk = ((na.get("active_senders") or {}).get("organic_peak_event") or {})
+        w5_fw = sh.get("framework_daily_stacked") or {}
+        print(
+            f"Wave 5 Enrichment — LST Direct-RPC Total=${df.get('direct_rpc_lst_total_usd', 0) or 0:,.2f} "
+            f"(Adj DeFi+LST=${df.get('adjusted_total_defi_incl_lst_usd', 0) or 0:,.2f}) | "
+            f"90D Organic DAU: 7d_avg={w5_org.get('dau_7d_avg', 0)} vs prior30={w5_org.get('dau_prior_30d_avg', 0)} "
+            f"({w5_org.get('dau_trend_pct', 0):+}%, ret30={w5_org.get('returning_share_30d_pct', 0)}%, MAU30={w5_org.get('mau_organic_30d', 0):,}) | "
+            f"Peak30d={w5_pk.get('d', '-')} ({w5_pk.get('dau_organic', 0)} organic, top={w5_pk.get('top_driver_name', '-')}) | "
+            f"FW Stacked={len(w5_fw.get('dates_utc') or [])}d ({len(w5_fw.get('peak_drivers') or [])} peak days) | "
+            f"IDUNN/BALDUR flows={len(((w4_lst.get('daily_exchange_rates') or {}).get('idunn') or []))}d/{len(((w4_lst.get('daily_exchange_rates') or {}).get('baldur') or []))}d"
         )
     else:
         print(f"Sentio SQL: {sh.get('status', 'unknown')}")

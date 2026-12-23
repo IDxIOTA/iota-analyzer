@@ -97,7 +97,15 @@
     gaslessSortDir: 'desc',
     namesChartView: 'quarterly',
     signalFilter: 'all',
-    signalExpanded: false
+    signalExpanded: false,
+    dauScope: 'organic',
+    dauCadence: 'daily',
+    dauWinDays: 30,
+    lstFlowWin: 'all',
+    burnStacked: true,
+    burnFwMode: 'residual',
+    fwChartMode: 'full_rail',
+    fwChartWinDays: 90
   };
 
   const DONUT_PALETTE = [
@@ -1350,6 +1358,102 @@
     };
   }
 
+  /* Reusable Sustainable DAU KPI Cards, Peak-Driver Callout & Controls Bar
+     Shared across Overview (#overview-network-pulse) and #network/wallets-builders */
+  function buildOrganicDauCardsHtml(as) {
+    const so = (as && as.summary_organic) || {};
+    const dau7 = so.dau_7d_avg != null ? Math.round(Number(so.dau_7d_avg)) : 0;
+    const prior30 = so.dau_prior_30d_avg != null ? Math.round(Number(so.dau_prior_30d_avg)) : 0;
+    const dau30 = so.dau_30d_avg != null ? Math.round(Number(so.dau_30d_avg)) : 0;
+    const trendVal = Number(so.dau_trend_pct || 0);
+    const trendStr = (trendVal > 0 ? '+' : '') + fmtDec(trendVal, 1);
+    const retPct = so.returning_share_30d_pct != null ? Number(so.returning_share_30d_pct) : 0;
+    const mau30 = so.mau_organic_30d != null ? Number(so.mau_organic_30d) : Number((as && as.active_30d_excl_turingcerts) || 0);
+    const mau90 = so.mau_organic_90d != null ? Number(so.mau_organic_90d) : 0;
+    const tc30 = so.turingcerts_30d_recipients != null ? Number(so.turingcerts_30d_recipients) : Number((as && as.new_30d_turingcerts_only) || 0);
+
+    return (
+      '<div class="scorecard-grid-4" id="dau-organic-kpis">' +
+        '<div class="score-card accent-cobalt">' +
+          '<div class="score-kicker">' + escHtml(t('wave4Addons.dauCard1Lbl')) + '</div>' +
+          '<div class="score-val c-cobalt">' + fmtInt(dau7) + '<span class="score-unit">/d</span></div>' +
+          '<div class="score-sub">' + escHtml(t('wave4Addons.dauCard1Sub', { trend: trendStr, prior: fmtInt(prior30) })) + '</div>' +
+        '</div>' +
+        '<div class="score-card accent-emerald">' +
+          '<div class="score-kicker">' + escHtml(t('wave4Addons.dauCard2Lbl')) + '</div>' +
+          '<div class="score-val c-emerald">' + fmtDec(retPct, 1) + '%</div>' +
+          '<div class="score-sub">' + escHtml(t('wave4Addons.dauCard2Sub', { d30: fmtInt(dau30) })) + '</div>' +
+        '</div>' +
+        '<div class="score-card accent-teal">' +
+          '<div class="score-kicker">' + escHtml(t('wave4Addons.dauCard3Lbl')) + '</div>' +
+          '<div class="score-val">' + fmtInt(mau30) + '<span class="score-unit">/ ' + fmtInt(mau90) + '</span></div>' +
+          '<div class="score-sub">' + escHtml(t('wave4Addons.dauCard3Sub', { m90: fmtInt(mau90) })) + '</div>' +
+        '</div>' +
+        '<div class="score-card accent-ochre">' +
+          '<div class="score-kicker">' + escHtml(t('wave4Addons.dauCard4Lbl')) + infoBtnHtml('turingcerts_wallets') + '</div>' +
+          '<div class="score-val c-sec">' + fmtInt(tc30) + '</div>' +
+          '<div class="score-sub">' + escHtml(t('wave4Addons.dauCard4Sub')) + '</div>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function buildOrganicPeakCalloutHtml(as) {
+    const pk = as && as.organic_peak_event;
+    if (!pk || !pk.d) return '';
+    return (
+      '<div class="peak-driver-callout" id="dau-peak-driver-callout">' +
+        '<strong>' + escHtml(t('wave4Addons.dauPeakTag')) + '</strong>' +
+        '<span>' + escHtml(t('wave4Addons.dauPeakBody', {
+          date: pk.d,
+          dau: fmtInt(pk.dau_organic),
+          share: fmtDec(pk.share_of_day_pct, 1),
+          driver: pk.top_driver_name || 'Stardust Timelock Unlocks',
+          wallets: fmtInt(pk.top_driver_wallets),
+          txs: fmtInt(pk.top_driver_txs)
+        })) + '</span>' +
+      '</div>'
+    );
+  }
+
+  function buildDauControlsBarHtml() {
+    const scope = STATE.dauScope || 'organic';
+    const cad = STATE.dauCadence || 'daily';
+    const winD = Number(STATE.dauWinDays || 30);
+    return (
+      '<div class="dau-controls-bar" id="dau-controls-bar">' +
+        '<div class="dau-controls-group">' +
+          '<div class="seg-toggle seg-toggle-sm" role="group" aria-label="DAU scope" id="dau-scope-toggle">' +
+            '<button type="button" class="seg-btn ' + (scope === 'organic' ? 'active' : '') + '" data-dau-scope="organic">' + escHtml(t('wave4Addons.dauScopeOrganic')) + '</button>' +
+            '<button type="button" class="seg-btn ' + (scope === 'all_non_hft' ? 'active' : '') + '" data-dau-scope="all_non_hft">' + escHtml(t('wave4Addons.dauScopeAll')) + '</button>' +
+          '</div>' +
+          '<div class="seg-toggle seg-toggle-sm" role="group" aria-label="DAU cadence" id="dau-cadence-toggle">' +
+            '<button type="button" class="seg-btn ' + (cad === 'daily' ? 'active' : '') + '" data-dau-cadence="daily">' + escHtml(t('wave4Addons.dauCadDaily')) + '</button>' +
+            '<button type="button" class="seg-btn ' + (cad === 'weekly' ? 'active' : '') + '" data-dau-cadence="weekly">' + escHtml(t('wave4Addons.dauCadWeekly')) + '</button>' +
+          '</div>' +
+        '</div>' +
+        (cad === 'daily'
+          ? '<div class="dau-controls-group">' +
+              '<div class="seg-toggle seg-toggle-sm" role="group" aria-label="DAU window" id="dau-win-toggle">' +
+                '<button type="button" class="seg-btn ' + (winD === 30 ? 'active' : '') + '" data-dau-win="30">30D</button>' +
+                '<button type="button" class="seg-btn ' + (winD === 90 ? 'active' : '') + '" data-dau-win="90">90D</button>' +
+              '</div>' +
+            '</div>'
+          : '') +
+      '</div>'
+    );
+  }
+
+  function getDauChartTitle() {
+    const scope = STATE.dauScope || 'organic';
+    const cad = STATE.dauCadence || 'daily';
+    const winD = Number(STATE.dauWinDays || 30);
+    if (cad === 'weekly') {
+      return t(scope === 'all_non_hft' ? 'wave4Addons.dauChartTitleWeeklyAll' : 'wave4Addons.dauChartTitleWeeklyOrganic');
+    }
+    return t(scope === 'all_non_hft' ? 'wave4Addons.dauChartTitleDailyAll' : 'wave4Addons.dauChartTitleDailyOrganic', { days: winD });
+  }
+
   function renderOverview() {
     const panel = document.getElementById('panel-overview');
     const nm = STATE.data.network_and_monetary;
@@ -1841,17 +1945,23 @@
         const gs = STATE.data.gas_sponsorship;
         if (!na || !gs) return '';
         const as = na.active_senders || {};
+        const so = as.summary_organic || {};
         const md = na.move_deployments || {};
-        const te = (na.tx_economics && na.tx_economics.window_30d) || {};
         const gs30 = gs.summary_30d || {};
         const aMode = STATE.adoptionChartMode || 'wallets';
-        const chartTitleKey = aMode === 'deploys'
-          ? 'overview.pulseChartTitleDeploys'
+        const chartTitleText = aMode === 'deploys'
+          ? t('overview.pulseChartTitleDeploys')
           : aMode === 'gasless'
-            ? 'overview.pulseChartTitleGasless'
-            : 'overview.pulseChartTitleWallets';
+            ? t('overview.pulseChartTitleGasless')
+            : getDauChartTitle();
         const adoptSvg = (window.IOTA_CHARTS && typeof window.IOTA_CHARTS.renderAdoptionMomentumChart === 'function')
-          ? window.IOTA_CHARTS.renderAdoptionMomentumChart(STATE.data, { lang: STATE.lang, mode: aMode })
+          ? window.IOTA_CHARTS.renderAdoptionMomentumChart(STATE.data, {
+              lang: STATE.lang,
+              mode: aMode,
+              scope: STATE.dauScope || 'organic',
+              cadence: STATE.dauCadence || 'daily',
+              windowDays: Number(STATE.dauWinDays || 30)
+            })
           : '';
         return (
           '<div class="section-block" id="overview-network-pulse">' +
@@ -1862,47 +1972,18 @@
               '</div>' +
               '<div class="sec-right"><span>' + escHtml(t('overview.pulseRight', { date: cutoffStr })) + '</span></div>' +
             '</div>' +
-            '<div class="scorecard-grid-4">' +
-              '<div class="score-card accent-cobalt">' +
-                '<div class="score-kicker">' + escHtml(t('overview.pulseCard1Label')) + infoBtnHtml('turingcerts_wallets') + '</div>' +
-                '<div class="score-val c-cobalt">' + fmtInt(as.active_30d_non_hft) + '</div>' +
-                '<div class="score-sub">' + escHtml(t('overview.pulseCard1Sub', { excl: fmtInt(as.active_30d_excl_turingcerts), a90: fmtInt(as.active_90d_non_hft) })) + '</div>' +
-              '</div>' +
-              '<div class="score-card accent-emerald">' +
-                '<div class="score-kicker">' + escHtml(t('overview.pulseCard2Label')) + infoBtnHtml('gas_sponsorship') + '</div>' +
-                '<div class="score-val c-emerald">' + fmtDec(gs30.real_world_gasless_pct, 2) + '%</div>' +
-                '<div class="score-sub">' + escHtml(t('overview.pulseCard2Sub', { mainnet: fmtDec(gs30.gasless_ptb_pct, 2), organic: fmtDec(gs30.organic_gasless_pct, 2) })) + '</div>' +
-              '</div>' +
-              '<div class="score-card accent-teal">' +
-                '<div class="score-kicker">' + escHtml(t('overview.pulseCard3Label')) + '</div>' +
-                '<div class="score-val">' + fmtInt(md.total_packages_published_all_time) + '<span class="score-unit">PKGS</span></div>' +
-                '<div class="score-sub">' + escHtml(t('overview.pulseCard3Sub', { nonSalus: fmtInt(md.total_non_salus_all_time), salus: fmtInt(md.total_salus_batch_all_time), peak: fmtInt(md.peak_month_packages), peakMo: md.peak_month_utc || '2025-07' })) + '</div>' +
-              '</div>' +
-              '<div class="score-card accent-ochre">' +
-                '<div class="score-kicker">' + escHtml(t('overview.pulseCard4Label')) + '</div>' +
-                '<div class="score-val">' + fmtDec(te.ptb_success_rate_pct, 2) + '%<span class="score-unit">· ' + fmtDec(te.peak_daily_total_tps, 1) + ' TPS</span></div>' +
-                '<div class="score-sub">' + escHtml(t('overview.pulseCard4Sub', { peakTps: fmtDec(te.peak_daily_total_tps, 2), ptbTps: fmtDec(te.peak_daily_ptb_tps, 2), medGas: fmtDec(te.median_comp_gas_iota || 0.002, 3), medUsd: fmtDec(te.median_comp_gas_usd || 0.00005, 5) })) + '</div>' +
-              '</div>' +
-            '</div>' +
-            '<div class="honesty-callout">' +
-              '<strong>' + escHtml(t('overview.pulseHonestyTag')) + '</strong>' +
-              '<span>' + escHtml(t('overview.pulseHonestyBody', {
-                tcShare: fmtDec(as.turingcerts_new_sender_share_30d_pct, 1),
-                tcNew: fmtInt(as.new_30d_turingcerts_only),
-                allNew: fmtInt(as.new_30d_all),
-                exclActive: fmtInt(as.active_30d_excl_turingcerts),
-                exclNew: fmtInt(as.new_30d_excl_turingcerts)
-              })) + '</span>' +
-            '</div>' +
+            buildOrganicDauCardsHtml(as) +
+            buildOrganicPeakCalloutHtml(as) +
             '<div class="chart-card" id="overview-adoption-chart-card">' +
               '<div class="tier2-top">' +
-                '<div class="mono" style="font-size:10px;letter-spacing:0.05em;color:#737373;">' + escHtml(t(chartTitleKey)) + '</div>' +
+                '<div class="mono" style="font-size:10px;letter-spacing:0.05em;color:#737373;">' + escHtml(chartTitleText) + '</div>' +
                 '<div class="seg-toggle seg-toggle-sm" role="group" aria-label="Adoption chart mode" id="overview-adopt-toggle">' +
                   '<button type="button" class="seg-btn ' + (aMode === 'wallets' ? 'active' : '') + '" data-adopt-mode="wallets">' + escHtml(t('overview.pulseModeWallets')) + '</button>' +
                   '<button type="button" class="seg-btn ' + (aMode === 'deploys' ? 'active' : '') + '" data-adopt-mode="deploys">' + escHtml(t('overview.pulseModeDeploys')) + '</button>' +
                   '<button type="button" class="seg-btn ' + (aMode === 'gasless' ? 'active' : '') + '" data-adopt-mode="gasless">' + escHtml(t('overview.pulseModeGasless')) + '</button>' +
                 '</div>' +
               '</div>' +
+              (aMode === 'wallets' ? buildDauControlsBarHtml() : '') +
               '<div id="overview-adoption-chart-svg">' + adoptSvg + '</div>' +
               '<div class="chart-footnote"><span>' + escHtml(t('overview.pulseChartNote')) + '</span></div>' +
             '</div>' +
@@ -1910,11 +1991,11 @@
               '<div class="deepdive-hub-head"><span>' + escHtml(t('wave4Addons.ovPulseDeepLinks')) + '</span></div>' +
               '<div class="deepdive-hub-grid cols-2">' +
                 '<button type="button" class="deepdive-card" data-route-hash="#network/wallets-builders" data-origin-tab="overview">' +
-                  '<div><div class="deepdive-card-title">' + escHtml(t('deepdives.wallets.title')) + '</div><div class="deepdive-card-meta">52,694 Non-HFT Wallets · 933 Move Pkgs · 180D Gas Percentiles</div></div>' +
+                  '<div><div class="deepdive-card-title">' + escHtml(t('deepdives.wallets.title')) + '</div><div class="deepdive-card-meta">' + fmtInt(so.mau_organic_30d || as.active_30d_excl_turingcerts) + ' Organic MAU · ' + fmtInt(md.total_packages_published_all_time) + ' Move Pkgs · 180D Gas Percentiles</div></div>' +
                   '<span class="deepdive-card-arrow" aria-hidden="true">→</span>' +
                 '</button>' +
                 '<button type="button" class="deepdive-card" data-route-hash="#network/gasless-ux" data-origin-tab="overview">' +
-                  '<div><div class="deepdive-card-title">' + escHtml(t('deepdives.gasless.title')) + '</div><div class="deepdive-card-meta">99.07% RW Gasless · Top 20 Gas Sponsors · $40.26/mo RW Subsidy</div></div>' +
+                  '<div><div class="deepdive-card-title">' + escHtml(t('deepdives.gasless.title')) + '</div><div class="deepdive-card-meta">' + fmtDec(gs30.real_world_gasless_pct, 2) + '% RW Gasless · Top 20 Gas Sponsors · ' + escHtml(fmtUsd(gs.real_world_30d_subsidy_usd || 0, 2)) + '/mo RW Subsidy</div></div>' +
                   '<span class="deepdive-card-arrow" aria-hidden="true">→</span>' +
                 '</button>' +
               '</div>' +
@@ -3704,6 +3785,52 @@
             '</div>' +
             '<div class="rw-sub-meta">' + escHtml(t('realworld.secBRight', { count: filteredFrameworks.length, tx: fmtInt(fwFullWinTx), winLabel: winLabel })) + '</div>' +
           '</div>' +
+          (function () {
+            const fwDaily = STATE.data.sentio_historical && STATE.data.sentio_historical.framework_daily_stacked;
+            if (!fwDaily || !window.IOTA_CHARTS || typeof window.IOTA_CHARTS.renderFrameworksStackedChart !== 'function') return '';
+            const fwMode = STATE.fwChartMode || 'full_rail';
+            const fwWin = Number(STATE.fwChartWinDays || 90);
+            const fwTitleKey = fwMode === 'residual' ? 'wave4Addons.fwChartTitleResidual' : 'wave4Addons.fwChartTitleFull';
+            const fwSvg = window.IOTA_CHARTS.renderFrameworksStackedChart(STATE.data, {
+              lang: STATE.lang,
+              mode: fwMode,
+              windowDays: fwWin
+            });
+            const peaks = (fwDaily.peak_drivers || []).slice(0, 3);
+            const peakPillsHtml = peaks.map(function (pk) {
+              const drvStr = (pk.drivers || []).slice(0, 2).map(function (d) {
+                const shortName = String(d.name || '').replace(' (Sponsored Decentralized Identity)', '');
+                return shortName + ' ' + fmtDec(d.share_pct, 1) + '%';
+              }).join(' + ');
+              return '<span class="fw-peak-pill"><strong>' + escHtml(pk.d) + '</strong> · ' + fmtInt(pk.total_tx) + ' TX (' + fmtDec(pk.gas_iota, 2) + ' IOTA): ' + escHtml(drvStr) + '</span>';
+            }).join('');
+            return (
+              '<div class="fw-chart-panel" id="rw-frameworks-chart-card">' +
+                '<div class="tier2-top">' +
+                  '<div>' +
+                    '<div class="sec-kicker" style="margin-bottom:2px;">' + escHtml(t('wave4Addons.fwChartKicker')) + '</div>' +
+                    '<div class="mono" style="font-size:11px;font-weight:500;color:#000000;">' + escHtml(t(fwTitleKey, { days: fwWin })) + '</div>' +
+                  '</div>' +
+                  '<div class="controls-row">' +
+                    '<div class="seg-toggle seg-toggle-sm" role="group" aria-label="Frameworks chart mode" id="rw-fw-mode-toggle">' +
+                      '<button type="button" class="seg-btn ' + (fwMode === 'full_rail' ? 'active' : '') + '" data-fw-chart-mode="full_rail">' + escHtml(t('wave4Addons.fwModeFull')) + '</button>' +
+                      '<button type="button" class="seg-btn ' + (fwMode === 'residual' ? 'active' : '') + '" data-fw-chart-mode="residual">' + escHtml(t('wave4Addons.fwModeResidual')) + '</button>' +
+                    '</div>' +
+                    '<div class="seg-toggle seg-toggle-sm" role="group" aria-label="Frameworks chart window" id="rw-fw-win-toggle">' +
+                      '<button type="button" class="seg-btn ' + (fwWin === 30 ? 'active' : '') + '" data-fw-chart-win="30">30D</button>' +
+                      '<button type="button" class="seg-btn ' + (fwWin === 90 ? 'active' : '') + '" data-fw-chart-win="90">90D</button>' +
+                      '<button type="button" class="seg-btn ' + (fwWin === 180 ? 'active' : '') + '" data-fw-chart-win="180">180D</button>' +
+                    '</div>' +
+                  '</div>' +
+                '</div>' +
+                '<div id="rw-frameworks-chart-svg">' + fwSvg + '</div>' +
+                '<div class="fw-peak-banner" id="rw-fw-peak-banner">' +
+                  '<div><strong>' + escHtml(t('wave4Addons.fwPeakBannerTitle')) + '</strong> ' + escHtml(t('wave4Addons.fwPeakBannerBody')) + '</div>' +
+                  (peakPillsHtml ? '<div class="fw-peak-pills">' + peakPillsHtml + '</div>' : '') +
+                '</div>' +
+              '</div>'
+            );
+          })() +
           '<div class="table-wrap">' +
             '<table class="swiss-table" id="rw-table-frameworks">' +
               '<thead>' +
@@ -5480,9 +5607,59 @@
     });
   }
 
+  function buildAllMainnetStackSeries(winEpochs) {
+    const allDaily = getCompleteDailyActivity();
+    const byDate = {};
+    allDaily.forEach(function (r) { byDate[r.d] = r; });
+
+    const valsHft = [];
+    const valsRwp = [];
+    const valsFw = [];
+    const valsDefi = [];
+
+    winEpochs.forEach(function (ep) {
+      const epBurn = Number(ep.gas_burned_iota || 0);
+      const dr = byDate[ep.date_utc];
+      if (!dr) {
+        valsHft.push(0);
+        valsRwp.push(0);
+        valsFw.push(0);
+        valsDefi.push(epBurn);
+        return;
+      }
+      const h = Number(dr.hft_g || 0);
+      const r = Number(dr.rwp_g || 0);
+      const f = Number(dr.fw_g || 0);
+      const df = Number(dr.defi_g || 0);
+      const sum = h + r + f + df;
+      const scale = sum > 0 ? (epBurn / sum) : 0;
+      if (sum > 0) {
+        valsHft.push(h * scale);
+        valsRwp.push(r * scale);
+        valsFw.push(f * scale);
+        valsDefi.push(df * scale);
+      } else {
+        valsHft.push(0);
+        valsRwp.push(0);
+        valsFw.push(0);
+        valsDefi.push(epBurn);
+      }
+    });
+
+    return [
+      { key: 'hft', label: t('monetary.burnHft'), color: '#B45309', values: valsHft },
+      { key: 'rwp', label: t('monetary.burnRwp'), color: '#15803D', values: valsRwp },
+      { key: 'fw', label: t('monetary.burnFw'), color: '#1E40AF', values: valsFw },
+      { key: 'defi', label: t('monetary.burnDefi'), color: '#0F766E', values: valsDefi }
+    ];
+  }
+
   function buildFilteredBurnData(sourceKey, mWin) {
     const allDaily = getCompleteDailyActivity();
     const sliceMap = { '7d': 7, '30d': 30, '90d': 90, '180d': 180 };
+    const st180 = (STATE.data.sentio_historical && STATE.data.sentio_historical.daily_gas_stacked_180d) || null;
+    const entityLabels = (st180 && st180.entity_labels) || {};
+    const otherLabels = (st180 && st180.bucket_other_labels) || {};
     const sectorMeta = {
       hft: { field: 'hft_g', txField: 'hft', label: t('monetary.burnHft'), color: '#B45309' },
       rwp: { field: 'rwp_g', txField: 'rwp', label: t('monetary.burnRwp'), color: '#15803D' },
@@ -5492,6 +5669,61 @@
 
     if (sectorMeta[sourceKey]) {
       const cfg = sectorMeta[sourceKey];
+      const isFwFull = sourceKey === 'fw' && STATE.burnFwMode === 'full';
+      const has180Dates = Boolean(st180 && Array.isArray(st180.dates_utc) && st180.dates_utc.length);
+      const canStackWindow = mWin !== 'all' && has180Dates;
+
+      // Full Shared-Rail Frameworks mode uses frameworks_full (up to 180D)
+      if (isFwFull && has180Dates) {
+        const takeN = mWin === 'all' ? st180.dates_utc.length : Math.min(sliceMap[mWin] || 90, st180.dates_utc.length);
+        const startIdx = st180.dates_utc.length - takeN;
+        const dates = st180.dates_utc.slice(startIdx);
+        const fwFull = st180.frameworks_full || {};
+        const fwDefs = [
+          { key: 'iota-notarization', color: '#1E40AF' },
+          { key: 'iota-identity', color: '#15803D' },
+          { key: 'wot-id', color: '#B45309' },
+          { key: 'iota-audit-trails', color: '#0F766E' },
+          { key: 'iota-hierarchies', color: '#64748B' }
+        ];
+        const stackSeries = fwDefs.map(function (fd) {
+          const arr = Array.isArray(fwFull[fd.key]) ? fwFull[fd.key].slice(startIdx) : dates.map(function () { return 0; });
+          return {
+            key: fd.key,
+            label: entityLabels[fd.key] || fd.key,
+            color: fd.color,
+            values: arr.map(function (v) { return Number(v || 0); })
+          };
+        });
+        const mainByDay = {};
+        allDaily.forEach(function (r) { mainByDay[r.d] = Number(r.gas || 0); });
+        let cum = 0;
+        let mainBurn = 0;
+        const chartRows = dates.map(function (d, i) {
+          const g = stackSeries.reduce(function (acc, s) { return acc + Number(s.values[i] || 0); }, 0);
+          cum += g;
+          mainBurn += Number(mainByDay[d] || 0);
+          return {
+            date_utc: d,
+            gas_burned_iota: g,
+            cumulative_burned_iota: cum,
+            raw_tx_count: 0
+          };
+        });
+        return {
+          label: cfg.label + ' — ' + t('wave4Addons.burnFwModeFull'),
+          color: cfg.color,
+          rows: chartRows,
+          totalBurn: cum,
+          avgBurn: chartRows.length ? cum / chartRows.length : 0,
+          shareOfMainnetPct: mainBurn > 0 ? (cum / mainBurn) * 100 : 0,
+          dateStart: dates.length ? dates[0] : '—',
+          dateEnd: dates.length ? dates[dates.length - 1] : '—',
+          stackSeries: stackSeries,
+          note: mWin === 'all' ? t('wave4Addons.burnStackFallbackNote', { n: allDaily.length }) : null
+        };
+      }
+
       const rows = mWin === 'all' ? allDaily : allDaily.slice(-(sliceMap[mWin] || 90));
       let cum = 0;
       let mainBurn = 0;
@@ -5506,8 +5738,110 @@
           raw_tx_count: Number(r[cfg.txField] || 0)
         };
       });
+
+      let stackSeries = null;
+      let note = null;
+
+      if (canStackWindow) {
+        const stIdxByDate = {};
+        st180.dates_utc.forEach(function (d, i) { stIdxByDate[d] = i; });
+
+        if (sourceKey === 'hft' && st180.hft) {
+          const vRmPrim = [];
+          const vPyth = [];
+          const vRmSec = [];
+          rows.forEach(function (r) {
+            const idx = stIdxByDate[r.d];
+            const hftG = Number(r.hft_g || 0);
+            if (idx == null) {
+              vRmPrim.push(hftG);
+              vPyth.push(0);
+              vRmSec.push(0);
+              return;
+            }
+            const py = Number((st180.hft['pyth-lazer'] && st180.hft['pyth-lazer'][idx]) || 0);
+            const sec = Number((st180.hft['real-markets-secondary'] && st180.hft['real-markets-secondary'][idx]) || 0);
+            const primStandalone = Math.max(0, hftG - py - sec);
+            vRmPrim.push(primStandalone);
+            vPyth.push(Math.min(py, Math.max(0, hftG - sec)));
+            vRmSec.push(Math.min(sec, hftG));
+          });
+          stackSeries = [
+            { key: 'real-markets-primary', label: entityLabels['real-markets-primary'] || 'REAL Markets (Primary)', color: '#B45309', values: vRmPrim },
+            { key: 'pyth-lazer', label: entityLabels['pyth-lazer'] || 'Pyth Lazer Oracle', color: '#1E40AF', values: vPyth },
+            { key: 'real-markets-secondary', label: entityLabels['real-markets-secondary'] || 'REAL Markets (Secondary)', color: '#64748B', values: vRmSec }
+          ];
+          note = st180.hft_non_exclusive_note || null;
+        } else if (sourceKey === 'rwp' && st180.real_world) {
+          const rwDefs = [
+            { key: 'turingcerts', color: '#15803D' },
+            { key: 'twin-immutable-proof', color: '#1E40AF' },
+            { key: 'jumbo-block', color: '#0F766E' },
+            { key: 'objectid', color: '#B45309' },
+            { key: 'iota-trade-finance', color: '#DC2626' },
+            { key: 'other', color: '#64748B', label: otherLabels.real_world || 'Other Real-World Projects' }
+          ];
+          stackSeries = rwDefs.map(function (rd) {
+            const srcArr = st180.real_world[rd.key] || [];
+            return {
+              key: rd.key,
+              label: rd.label || entityLabels[rd.key] || rd.key,
+              color: rd.color,
+              values: rows.map(function (r) {
+                const idx = stIdxByDate[r.d];
+                return idx != null ? Number(srcArr[idx] || 0) : 0;
+              })
+            };
+          });
+        } else if (sourceKey === 'fw' && st180.frameworks_residual) {
+          const fwDefs = [
+            { key: 'iota-notarization', color: '#1E40AF' },
+            { key: 'iota-identity', color: '#15803D' },
+            { key: 'wot-id', color: '#B45309' },
+            { key: 'iota-audit-trails', color: '#0F766E' },
+            { key: 'iota-hierarchies', color: '#64748B' }
+          ];
+          stackSeries = fwDefs.map(function (fd) {
+            const srcArr = st180.frameworks_residual[fd.key] || [];
+            return {
+              key: fd.key,
+              label: entityLabels[fd.key] || fd.key,
+              color: fd.color,
+              values: rows.map(function (r) {
+                const idx = stIdxByDate[r.d];
+                return idx != null ? Number(srcArr[idx] || 0) : 0;
+              })
+            };
+          });
+        } else if (sourceKey === 'defi' && st180.defi) {
+          const dfDefs = [
+            { key: 'layerzero-v2', color: '#1E40AF' },
+            { key: 'tokenlabs', color: '#15803D' },
+            { key: 'swirl-v2', color: '#DC2626' },
+            { key: 'pools-finance', color: '#0F766E' },
+            { key: 'virtue-money', color: '#B45309' },
+            { key: 'other', color: '#64748B', label: otherLabels.defi || 'Native Transfers, Staking & Other DeFi/Apps' }
+          ];
+          stackSeries = dfDefs.map(function (dd) {
+            const srcArr = st180.defi[dd.key] || [];
+            return {
+              key: dd.key,
+              label: dd.label || entityLabels[dd.key] || dd.key,
+              color: dd.color,
+              values: rows.map(function (r) {
+                const idx = stIdxByDate[r.d];
+                return idx != null ? Number(srcArr[idx] || 0) : 0;
+              })
+            };
+          });
+          note = st180.defi_overlap_note || null;
+        }
+      } else if (mWin === 'all' && STATE.burnStacked) {
+        note = t('wave4Addons.burnStackFallbackNote', { n: rows.length });
+      }
+
       return {
-        label: cfg.label,
+        label: sourceKey === 'fw' ? (cfg.label + ' — ' + t('wave4Addons.burnFwModeResidual')) : cfg.label,
         color: cfg.color,
         rows: chartRows,
         totalBurn: cum,
@@ -5515,7 +5849,8 @@
         shareOfMainnetPct: mainBurn > 0 ? (cum / mainBurn) * 100 : 0,
         dateStart: rows.length ? rows[0].d : '—',
         dateEnd: rows.length ? rows[rows.length - 1].d : '—',
-        note: null
+        stackSeries: stackSeries,
+        note: note
       };
     }
 
@@ -5846,10 +6181,18 @@
     // Build Burn KPI grid & chart HTML based on All Mainnet vs Filtered
     let burnKpisHtml = '';
     let burnChartHtml = '';
+    const isSingleProjectBurn = STATE.burnSource.indexOf('project:') === 0;
     if (isBurnFiltered && filteredBurn) {
       const shareStr = filteredBurn.shareOfMainnetPct > 0 && filteredBurn.shareOfMainnetPct < 0.01
         ? '<0.01%'
         : fmtDec(filteredBurn.shareOfMainnetPct, filteredBurn.shareOfMainnetPct >= 1 ? 2 : 3) + '%';
+      const useFilteredStack = Boolean(STATE.burnStacked && Array.isArray(filteredBurn.stackSeries) && filteredBurn.stackSeries.length);
+      const filteredLegendHtml = useFilteredStack
+        ? filteredBurn.stackSeries.map(function (s) {
+            return '<span class="leg-item"><span class="ml-swatch" style="background:' + escHtml(s.color) + ';"></span>' + escHtml(s.label) + '</span>';
+          }).join('')
+        : '<span class="leg-item"><span class="ml-swatch" style="background:' + filteredBurn.color + ';"></span>' + escHtml(t('monetary.legendDailyBurn')) + '</span>';
+
       burnKpisHtml =
         '<div class="win-kpi">' +
           '<div class="win-kpi-label">' + escHtml(t('monetary.kpiWinBurn')) + '</div>' +
@@ -5876,18 +6219,27 @@
         '<div class="tier2-top">' +
           '<div class="mono" style="font-size:10px;letter-spacing:0.05em;color:#737373;">' + escHtml(t('monetary.chartTitleFiltered', { source: filteredBurn.label.toUpperCase() })) + '</div>' +
           '<div class="chart-legend">' +
-            '<span class="leg-item"><span class="ml-swatch" style="background:' + filteredBurn.color + ';"></span>' + escHtml(t('monetary.legendDailyBurn')) + '</span>' +
-            '<span class="leg-item"><span class="leg-line" style="color:#1E40AF;"></span>' + escHtml(t('monetary.legendCumBurn')) + '</span>' +
+            filteredLegendHtml +
+            '<span class="leg-item"><span class="leg-line" style="color:' + (useFilteredStack ? '#000000' : '#1E40AF') + ';"></span>' + escHtml(t('monetary.legendCumBurn')) + '</span>' +
           '</div>' +
         '</div>' +
         window.IOTA_CHARTS.renderEpochBurnChart(filteredBurn.rows, {
           filtered: true,
           barColor: filteredBurn.color,
           sourceLabel: filteredBurn.label,
+          stacked: useFilteredStack,
+          stackSeries: useFilteredStack ? filteredBurn.stackSeries : null,
           lang: STATE.lang
         }) +
         (filteredBurn.note ? '<div class="chart-footnote"><span>' + escHtml(filteredBurn.note) + '</span></div>' : '');
     } else {
+      const allStackSeries = STATE.burnStacked ? buildAllMainnetStackSeries(winEpochs) : null;
+      const allLegendHtml = allStackSeries
+        ? allStackSeries.map(function (s) {
+            return '<span class="leg-item"><span class="ml-swatch" style="background:' + escHtml(s.color) + ';"></span>' + escHtml(s.label) + '</span>';
+          }).join('')
+        : '<span class="leg-item"><span class="ml-swatch" style="background:#B45309;"></span>' + escHtml(t('monetary.legendDailyBurn')) + '</span>';
+
       burnKpisHtml =
         '<div class="win-kpi">' +
           '<div class="win-kpi-label">' + escHtml(t('monetary.kpiWinBurn')) + '</div>' +
@@ -5914,11 +6266,15 @@
         '<div class="tier2-top">' +
           '<div class="mono" style="font-size:10px;letter-spacing:0.05em;color:#737373;">' + escHtml(t('monetary.chartTitle')) + '</div>' +
           '<div class="chart-legend">' +
-            '<span class="leg-item"><span class="ml-swatch" style="background:#B45309;"></span>' + escHtml(t('monetary.legendDailyBurn')) + '</span>' +
-            '<span class="leg-item"><span class="leg-line" style="color:#1E40AF;"></span>' + escHtml(t('monetary.legendCumBurn')) + '</span>' +
+            allLegendHtml +
+            '<span class="leg-item"><span class="leg-line" style="color:' + (allStackSeries ? '#000000' : '#1E40AF') + ';"></span>' + escHtml(t('monetary.legendCumBurn')) + '</span>' +
           '</div>' +
         '</div>' +
-        window.IOTA_CHARTS.renderEpochBurnChart(winEpochs, { lang: STATE.lang });
+        window.IOTA_CHARTS.renderEpochBurnChart(winEpochs, {
+          lang: STATE.lang,
+          stacked: Boolean(STATE.burnStacked),
+          stackSeries: allStackSeries
+        });
     }
 
     const monTotalStake = allVals.reduce(function (a, v) { return a + Number(v.staked_iota || 0); }, 0);
@@ -6123,14 +6479,32 @@
               '<button type="button" class="seg-btn ' + (STATE.burnSource === 'defi' ? 'active' : '') + '" data-burn-src="defi">' + escHtml(t('monetary.burnDefi')) + '</button>' +
             '</div>' +
           '</div>' +
-          '<select class="swiss-select" id="burn-project-select" aria-label="Filter burn by single project">' +
-            '<option value="">' + escHtml(t('monetary.burnProjectPlaceholder')) + '</option>' +
-            projectDropdownItems.map(function (ent) {
-              const val = 'project:' + ent.id;
-              return '<option value="' + escHtml(val) + '"' + (selectedProjectVal === val ? ' selected' : '') + '>' + escHtml(ent.name) + ' (' + escHtml(fmtBurnIota(ent.gas_burned_all_iota)) + ')</option>';
-            }).join('') +
-          '</select>' +
+          '<div class="controls-row">' +
+            (!isSingleProjectBurn
+              ? '<div class="seg-toggle seg-toggle-sm" role="group" aria-label="Burn stacking mode" id="burn-stack-toggle">' +
+                  '<button type="button" class="seg-btn ' + (STATE.burnStacked ? 'active' : '') + '" data-burn-stacked="1">' + escHtml(t('wave4Addons.burnModeStacked')) + '</button>' +
+                  '<button type="button" class="seg-btn ' + (!STATE.burnStacked ? 'active' : '') + '" data-burn-stacked="0">' + escHtml(t('wave4Addons.burnModeTotal')) + '</button>' +
+                '</div>'
+              : '') +
+            '<select class="swiss-select" id="burn-project-select" aria-label="Filter burn by single project">' +
+              '<option value="">' + escHtml(t('monetary.burnProjectPlaceholder')) + '</option>' +
+              projectDropdownItems.map(function (ent) {
+                const val = 'project:' + ent.id;
+                return '<option value="' + escHtml(val) + '"' + (selectedProjectVal === val ? ' selected' : '') + '>' + escHtml(ent.name) + ' (' + escHtml(fmtBurnIota(ent.gas_burned_all_iota)) + ')</option>';
+              }).join('') +
+            '</select>' +
+          '</div>' +
         '</div>' +
+
+        (STATE.burnSource === 'fw'
+          ? '<div class="burn-fw-subbar" id="burn-fw-subbar">' +
+              '<div class="seg-toggle seg-toggle-sm" role="group" aria-label="IOTA Frameworks burn scope" id="burn-fw-mode-toggle">' +
+                '<button type="button" class="seg-btn ' + (STATE.burnFwMode !== 'full' ? 'active' : '') + '" data-burn-fw-mode="residual">' + escHtml(t('wave4Addons.burnFwModeResidual')) + '</button>' +
+                '<button type="button" class="seg-btn ' + (STATE.burnFwMode === 'full' ? 'active' : '') + '" data-burn-fw-mode="full">' + escHtml(t('wave4Addons.burnFwModeFull')) + '</button>' +
+              '</div>' +
+              '<span class="burn-fw-note">' + escHtml(t('wave4Addons.burnFwExplainer')) + '</span>' +
+            '</div>'
+          : '') +
 
         '<div class="win-kpi-grid-4" id="monetary-win-kpis">' + burnKpisHtml + '</div>' +
 
@@ -6613,7 +6987,8 @@
     const dlBase = df.defillama_reported_chain_tvl_usd;
     const rmVaults = vaults.total_unindexed_usdt0_usd;
     const adjL1 = df.adjusted_chain_tvl_usd;
-    const lstTvl = df.adjusted_total_defi_incl_lst_usd - adjL1;
+    const lstBreakdown = Array.isArray(df.lst_tvl_breakdown) ? df.lst_tvl_breakdown : [];
+    const lstTvl = df.direct_rpc_lst_total_usd != null ? Number(df.direct_rpc_lst_total_usd) : (df.adjusted_total_defi_incl_lst_usd - adjL1);
     const grossTotal = df.adjusted_total_defi_incl_lst_usd;
 
     const pctDl = (dlBase / grossTotal) * 100;
@@ -6749,6 +7124,7 @@
       let source = 'DEFILLAMA';
       let badgeCls = 'tag-watch';
 
+      let routeHash = null;
       if (p.slug === 'swirl') {
         const sw = rpcProtos.swirl || p;
         name = 'Swirl (stIOTA)';
@@ -6756,6 +7132,7 @@
         sub = rate + ' IOTA/stIOTA · ' + fmtCompactIota(sw.underlying_iota || 0, false);
         source = 'DIRECT RPC';
         badgeCls = 'tag-verified';
+        routeHash = '#defi/lst-staking';
       } else if (p.slug === 'tokenlabs') {
         const tl = rpcProtos.tokenlabs || p;
         name = 'TokenLabs (vIOTA)';
@@ -6763,6 +7140,7 @@
         sub = rate + ' IOTA/vIOTA · ' + fmtCompactIota(tl.underlying_iota || 0, false);
         source = 'DIRECT RPC';
         badgeCls = 'tag-verified';
+        routeHash = '#defi/lst-staking';
       } else if (p.slug === 'virtue') {
         const vt = rpcProtos.virtue || p;
         name = 'Virtue (VUSD)';
@@ -6772,10 +7150,12 @@
           : '4 live collateral vaults';
         source = 'DIRECT RPC';
         badgeCls = 'tag-verified';
+        routeHash = '#defi/vusd-peg';
       } else if (p.slug === 'pools-finance') {
         source = 'DEFILLAMA + RPC AUDIT';
         badgeCls = 'tag-pending';
         sub = 'RPC major pools ' + fmtCompactUsd(poolsAudit.direct_rpc_major_tvl_usd || 413641) + ' (+' + fmtCompactUsd(poolsAudit.omitted_major_pools_usd || 210566) + ')';
+        routeHash = '#defi/pools-finance';
       }
 
       return {
@@ -6785,9 +7165,30 @@
         source: source,
         badgeCls: badgeCls,
         tvl: p.tvl_usd,
-        clickableRm: false
+        clickableRm: false,
+        routeHash: routeHash
       };
     }));
+
+    // Add Idunn Staking (IDUNN + BALDUR) Direct-RPC row from lst_tvl_breakdown
+    const idunnItems = lstBreakdown.filter(function (x) { return x && String(x.id || '').indexOf('idunn') === 0; });
+    if (idunnItems.length) {
+      const idunnUsd = idunnItems.reduce(function (acc, x) { return acc + Number(x.tvl_usd || 0); }, 0);
+      const idunnSub = idunnItems.map(function (x) {
+        return x.symbol + ' ' + fmtCompactUsd(x.tvl_usd) + ' (' + fmtCompactIota(x.tvl_iota, false) + ')';
+      }).join(' · ');
+      protoRows.push({
+        name: 'Idunn Staking (IDUNN + BALDUR)',
+        sub: idunnSub,
+        category: 'Liquid Staking',
+        source: 'DIRECT RPC',
+        badgeCls: 'tag-verified',
+        tvl: idunnUsd,
+        clickableRm: false,
+        routeHash: '#defi/lst-staking'
+      });
+    }
+    protoRows.sort(function (a, b) { return Number(b.tvl || 0) - Number(a.tvl || 0); });
 
     const virtueRow = (df.defillama_protocols || []).find(function (p) { return p.slug === 'virtue'; });
     const virtueCdpTvl = virtueRow ? virtueRow.tvl_usd : 131702;
@@ -7329,10 +7730,18 @@
             '<div class="rec-val">' + escHtml(fmtUsd(adjL1, 0)) + '</div>' +
           '</div>' +
           '<div class="rec-row">' +
-            '<div class="rec-label c-teal">' + escHtml(t('defi.recLst')) + '</div>' +
+            '<div class="rec-label c-teal">' + escHtml(t('wave4Addons.recLstAll')) + '</div>' +
             '<div class="rec-bar-track"><div class="rec-bar-seg" style="left:' + pctAdj.toFixed(2) + '%;width:' + pctLst.toFixed(2) + '%;background:#0F766E;"></div></div>' +
             '<div class="rec-val c-teal">+' + escHtml(fmtUsd(lstTvl, 0)) + '</div>' +
           '</div>' +
+          (lstBreakdown.length
+            ? '<div class="rec-lst-breakdown" id="defi-rec-lst-breakdown">' +
+                '<span class="c-muted">' + escHtml(t('wave4Addons.lstAll4Note')) + '</span> ' +
+                lstBreakdown.map(function (item) {
+                  return '<strong>' + escHtml(item.symbol) + '</strong> ' + escHtml(fmtCompactUsd(item.tvl_usd));
+                }).join(' · ') +
+              '</div>'
+            : '') +
           '<div class="rec-row is-total">' +
             '<div class="rec-label">' + escHtml(t('defi.recGross')) + '</div>' +
             '<div class="rec-bar-track"><div class="rec-bar-seg" style="left:0;width:100%;background:#1E40AF;opacity:0.25;"></div><div class="rec-bar-seg" style="left:0;width:' + pctAdj.toFixed(2) + '%;background:#000000;"></div></div>' +
@@ -7355,11 +7764,16 @@
                 '</thead>' +
                 '<tbody>' +
                   protoRows.map(function (p) {
-                    const rowAttrs = p.clickableRm ? 'class="entity-row" tabindex="0" data-open-real-markets="defi"' : '';
+                    const rowAttrs = p.clickableRm
+                      ? 'class="entity-row" tabindex="0" data-open-real-markets="defi"'
+                      : (p.routeHash ? 'class="entity-row" tabindex="0" data-route-hash="' + escHtml(p.routeHash) + '" data-origin-tab="defi"' : '');
+                    const cueHtml = p.clickableRm
+                      ? '<span class="details-cue">' + escHtml(t('realworld.forensicsCue')) + '</span>'
+                      : (p.routeHash ? '<span class="details-cue">' + escHtml(t('realworld.detailsCue')) + '</span>' : '');
                     return (
                       '<tr ' + rowAttrs + '>' +
                         '<td>' +
-                          '<div class="proto-name" style="font-size:12.5px;"><span>' + escHtml(p.name) + '</span>' + (p.clickableRm ? '<span class="details-cue">' + escHtml(t('realworld.forensicsCue')) + '</span>' : '') + '</div>' +
+                          '<div class="proto-name" style="font-size:12.5px;"><span>' + escHtml(p.name) + '</span>' + cueHtml + '</div>' +
                           '<div class="proto-sub" style="font-size:10.5px;">' + escHtml(p.sub) + '</div>' +
                         '</td>' +
                         '<td class="c-sec nowrap" style="font-size:11.5px;">' + escHtml(p.category) + '</td>' +
@@ -8132,9 +8546,13 @@
       const idunn = lstA.idunn_staking || {};
       const pvp = lstA.pool_vs_provider || [];
       const lstMode = STATE.lstChartMode || 'rate';
+      const lstWin = STATE.lstFlowWin || 'all';
       const lstSvg = (window.IOTA_CHARTS && typeof window.IOTA_CHARTS.renderLstExchangeRateChart === 'function')
-        ? window.IOTA_CHARTS.renderLstExchangeRateChart(lstA, { lang: STATE.lang, mode: lstMode })
+        ? window.IOTA_CHARTS.renderLstExchangeRateChart(lstA, { lang: STATE.lang, mode: lstMode, window: lstWin })
         : '';
+      const lstChartTitle = lstMode === 'tvl'
+        ? t(lstWin === 'recent' ? 'wave4Addons.lstFlowTitleRecent' : 'wave4Addons.lstFlowTitleAll')
+        : t('deepdives.lst.chartTitleRate');
       const spotUsd = Number((STATE.data.market_and_derivatives && STATE.data.market_and_derivatives.spot_reference_price_usd) || 0.0242);
       const sz1k = Math.round(1000 / Math.max(0.001, spotUsd));
       const sz10k = Math.round(10000 / Math.max(0.001, spotUsd));
@@ -8209,15 +8627,24 @@
           /* [ 01 ] Historical Exchange Rate & Net Flow Chart */
           '<div class="section-block compact-gap">' +
             '<div class="sec-head">' +
-              '<div><div class="sec-kicker">' + escHtml(t('deepdives.lst.chartKicker')) + '</div><h2 class="sec-title">' + escHtml(t(lstMode === 'tvl' ? 'deepdives.lst.chartTitleTvl' : 'deepdives.lst.chartTitleRate')) + '</h2></div>' +
-              '<div class="sec-right">' +
+              '<div><div class="sec-kicker">' + escHtml(t('deepdives.lst.chartKicker')) + '</div><h2 class="sec-title">' + escHtml(lstChartTitle) + '</h2></div>' +
+              '<div class="sec-right controls-row">' +
+                (lstMode === 'tvl'
+                  ? '<div class="seg-toggle seg-toggle-sm" role="group" aria-label="LST net flow window" id="lst-flow-window-toggle">' +
+                      '<button type="button" class="seg-btn ' + (lstWin === 'all' ? 'active' : '') + '" data-lst-flow-win="all">' + escHtml(t('wave4Addons.lstFlowAll')) + '</button>' +
+                      '<button type="button" class="seg-btn ' + (lstWin === 'recent' ? 'active' : '') + '" data-lst-flow-win="recent">' + escHtml(t('wave4Addons.lstFlowRecent')) + '</button>' +
+                    '</div>'
+                  : '') +
                 '<div class="seg-toggle" role="group" aria-label="LST chart view" id="lst-chart-mode-toggle">' +
                   '<button type="button" class="seg-btn ' + (lstMode === 'rate' ? 'active' : '') + '" data-lst-mode="rate">' + escHtml(t('deepdives.lst.modeRate')) + '</button>' +
                   '<button type="button" class="seg-btn ' + (lstMode === 'tvl' ? 'active' : '') + '" data-lst-mode="tvl">' + escHtml(t('deepdives.lst.modeTvl')) + '</button>' +
                 '</div>' +
               '</div>' +
             '</div>' +
-            '<div class="chart-card">' + lstSvg + '</div>' +
+            '<div class="chart-card">' +
+              lstSvg +
+              '<div class="chart-footnote"><span>' + escHtml(t('wave4Addons.lstFlowFootNote')) + '</span></div>' +
+            '</div>' +
           '</div>' +
 
           /* [ 02 ] Interactive AMM vs Direct Provider Swap / Unstake Advisor */
@@ -8293,11 +8720,16 @@
     if (route === '#network/wallets-builders') {
       const as = na.active_senders || {};
       const md = na.move_deployments || {};
-      const te = (na.tx_economics && na.tx_economics.window_30d) || {};
       const gp = na.gas_percentiles || {};
       const aMode = STATE.adoptionChartMode === 'deploys' ? 'deploys' : 'wallets';
       const adoptSvg = (window.IOTA_CHARTS && typeof window.IOTA_CHARTS.renderAdoptionMomentumChart === 'function')
-        ? window.IOTA_CHARTS.renderAdoptionMomentumChart(STATE.data, { lang: STATE.lang, mode: aMode })
+        ? window.IOTA_CHARTS.renderAdoptionMomentumChart(STATE.data, {
+            lang: STATE.lang,
+            mode: aMode,
+            scope: STATE.dauScope || 'organic',
+            cadence: STATE.dauCadence || 'daily',
+            windowDays: Number(STATE.dauWinDays || 30)
+          })
         : '';
       const gasSvg = (window.IOTA_CHARTS && typeof window.IOTA_CHARTS.renderGasPercentilesChart === 'function')
         ? window.IOTA_CHARTS.renderGasPercentilesChart(gp, { lang: STATE.lang, scope: STATE.gasScope, gasType: STATE.gasType, unit: STATE.gasUnit, windowWeeks: STATE.gasWinWeeks })
@@ -8330,22 +8762,20 @@
           pageTopbar('NETWORK / WALLETS-BUILDERS · ADOPTION & GAS PERCENTILES') +
           '<div class="dossier-hero">' +
             '<div class="sec-kicker">' + escHtml(t('deepdives.wallets.kicker')) + '</div>' +
-            '<div class="dossier-title-row"><h1 class="dossier-title">' + escHtml(t('deepdives.wallets.title')) + '</h1><span class="tag-badge tag-verified">FLAT 0.001 IOTA GAS</span></div>' +
+            '<div class="dossier-title-row"><h1 class="dossier-title">' + escHtml(t('deepdives.wallets.title')) + '</h1><span class="tag-badge tag-verified">FLAT 0.001 IOTA GAS</span><span class="tag-badge tag-cobalt">' + fmtInt(md.total_packages_published_all_time) + ' MOVE PKGS</span></div>' +
             '<div class="dossier-usecase">' + escHtml(t('deepdives.wallets.sub')) + '</div>' +
           '</div>' +
-          '<div class="scorecard-grid-4" style="margin-bottom:18px;">' +
-            '<div class="score-card accent-cobalt"><div class="score-kicker">' + escHtml(t('overview.pulseCard1Label')) + '</div><div class="score-val c-cobalt">' + fmtInt(as.active_30d_non_hft) + '</div><div class="score-sub">' + escHtml(t('overview.pulseCard1Sub', { excl: fmtInt(as.active_30d_excl_turingcerts), a90: fmtInt(as.active_90d_non_hft) })) + '</div></div>' +
-            '<div class="score-card accent-teal"><div class="score-kicker">' + escHtml(t('overview.pulseCard3Label')) + '</div><div class="score-val">' + fmtInt(md.total_packages_published_all_time) + '<span class="score-unit">PKGS</span></div><div class="score-sub">Peak deployers: ' + fmtInt(md.peak_deployers_count) + ' (' + escHtml(md.peak_deployers_month_utc || '2026-05') + ') · ' + fmtDec(md.success_rate_pct, 1) + '% ok</div></div>' +
-            '<div class="score-card accent-emerald"><div class="score-kicker">ORGANIC COMP GAS (P50–P95)</div><div class="score-val c-emerald">0.0010<span class="score-unit">IOTA</span></div><div class="score-sub">Flat across 180D ($0.000024/TX)</div></div>' +
-            '<div class="score-card accent-ochre"><div class="score-kicker">' + escHtml(t('overview.pulseCard4Label')) + '</div><div class="score-val">' + fmtDec(te.ptb_success_rate_pct, 2) + '%</div><div class="score-sub">Peak ' + fmtDec(te.peak_daily_total_tps, 2) + ' TPS (' + fmtDec(te.peak_daily_ptb_tps, 2) + ' PTB TPS)</div></div>' +
-          '</div>' +
-          '<div class="honesty-callout"><strong>' + escHtml(t('overview.pulseHonestyTag')) + '</strong> ' + escHtml(t('overview.pulseHonestyBody', { tcShare: fmtDec(as.turingcerts_new_sender_share_30d_pct, 1), tcNew: fmtInt(as.new_30d_turingcerts_only), allNew: fmtInt(as.new_30d_all), exclActive: fmtInt(as.active_30d_excl_turingcerts), exclNew: fmtInt(as.new_30d_excl_turingcerts) })) + '</div>' +
+          buildOrganicDauCardsHtml(as) +
+          buildOrganicPeakCalloutHtml(as) +
           '<div class="section-block compact-gap">' +
             '<div class="sec-head">' +
-              '<div><div class="sec-kicker">' + escHtml(t('deepdives.wallets.chartKicker')) + '</div><h2 class="sec-title">' + escHtml(t(aMode === 'deploys' ? 'overview.pulseChartTitleDeploys' : 'overview.pulseChartTitleWallets')) + '</h2></div>' +
+              '<div><div class="sec-kicker">' + escHtml(t('deepdives.wallets.chartKicker')) + '</div><h2 class="sec-title">' + escHtml(aMode === 'deploys' ? t('overview.pulseChartTitleDeploys') : getDauChartTitle()) + '</h2></div>' +
               '<div class="sec-right"><div class="seg-toggle seg-toggle-sm" role="group"><button type="button" class="seg-btn ' + (aMode === 'wallets' ? 'active' : '') + '" data-adopt-mode="wallets">' + escHtml(t('overview.pulseModeWallets')) + '</button><button type="button" class="seg-btn ' + (aMode === 'deploys' ? 'active' : '') + '" data-adopt-mode="deploys">' + escHtml(t('overview.pulseModeDeploys')) + '</button></div></div>' +
             '</div>' +
-            '<div class="chart-card">' + adoptSvg + '</div>' +
+            '<div class="chart-card">' +
+              (aMode === 'wallets' ? buildDauControlsBarHtml() : '') +
+              adoptSvg +
+            '</div>' +
           '</div>' +
           '<div class="section-block compact-gap" id="wallets-gas-percentiles-section">' +
             '<div class="sec-head">' +
@@ -9220,10 +9650,40 @@
         return;
       }
 
-      // Overview & Wallets Deep-Dive Adoption Momentum Chart Mode Toggle
+      // Overview & Wallets Deep-Dive Adoption Momentum Chart Mode & Sustainable DAU Toggles
       const adoptModeBtn = e.target.closest('[data-adopt-mode]');
       if (adoptModeBtn) {
         STATE.adoptionChartMode = adoptModeBtn.getAttribute('data-adopt-mode');
+        if (STATE.activeDeepDive === '#network/wallets-builders') {
+          renderDeepDivePage();
+        } else {
+          renderOverview();
+        }
+        return;
+      }
+      const dauScopeBtn = e.target.closest('[data-dau-scope]');
+      if (dauScopeBtn) {
+        STATE.dauScope = dauScopeBtn.getAttribute('data-dau-scope');
+        if (STATE.activeDeepDive === '#network/wallets-builders') {
+          renderDeepDivePage();
+        } else {
+          renderOverview();
+        }
+        return;
+      }
+      const dauCadBtn = e.target.closest('[data-dau-cadence]');
+      if (dauCadBtn) {
+        STATE.dauCadence = dauCadBtn.getAttribute('data-dau-cadence');
+        if (STATE.activeDeepDive === '#network/wallets-builders') {
+          renderDeepDivePage();
+        } else {
+          renderOverview();
+        }
+        return;
+      }
+      const dauWinBtn = e.target.closest('[data-dau-win]');
+      if (dauWinBtn) {
+        STATE.dauWinDays = parseInt(dauWinBtn.getAttribute('data-dau-win'), 10) || 30;
         if (STATE.activeDeepDive === '#network/wallets-builders') {
           renderDeepDivePage();
         } else {
@@ -9278,6 +9738,12 @@
       const lstModeBtn = e.target.closest('[data-lst-mode]');
       if (lstModeBtn) {
         STATE.lstChartMode = lstModeBtn.getAttribute('data-lst-mode');
+        renderDeepDivePage();
+        return;
+      }
+      const lstFlowWinBtn = e.target.closest('[data-lst-flow-win]');
+      if (lstFlowWinBtn) {
+        STATE.lstFlowWin = lstFlowWinBtn.getAttribute('data-lst-flow-win');
         renderDeepDivePage();
         return;
       }
@@ -9470,6 +9936,18 @@
       const rwStageBtn = e.target.closest('[data-rw-stage]');
       if (rwStageBtn) {
         STATE.rwStageFilter = rwStageBtn.getAttribute('data-rw-stage');
+        renderRealWorld();
+        return;
+      }
+      const fwChartModeBtn = e.target.closest('[data-fw-chart-mode]');
+      if (fwChartModeBtn) {
+        STATE.fwChartMode = fwChartModeBtn.getAttribute('data-fw-chart-mode');
+        renderRealWorld();
+        return;
+      }
+      const fwChartWinBtn = e.target.closest('[data-fw-chart-win]');
+      if (fwChartWinBtn) {
+        STATE.fwChartWinDays = parseInt(fwChartWinBtn.getAttribute('data-fw-chart-win'), 10) || 90;
         renderRealWorld();
         return;
       }
@@ -9685,6 +10163,18 @@
         renderMonetary();
         return;
       }
+      const burnStackBtn = e.target.closest('[data-burn-stacked]');
+      if (burnStackBtn) {
+        STATE.burnStacked = burnStackBtn.getAttribute('data-burn-stacked') === '1';
+        renderMonetary();
+        return;
+      }
+      const burnFwBtn = e.target.closest('[data-burn-fw-mode]');
+      if (burnFwBtn) {
+        STATE.burnFwMode = burnFwBtn.getAttribute('data-burn-fw-mode');
+        renderMonetary();
+        return;
+      }
       const lbModeBtn = e.target.closest('[data-fealb-mode]');
       if (lbModeBtn) {
         STATE.feeLbMode = lbModeBtn.getAttribute('data-fealb-mode');
@@ -9823,6 +10313,18 @@
         if (rmEl) {
           e.preventDefault();
           openRealMarketsForensics(rmEl.getAttribute('data-open-real-markets'), true);
+          return;
+        }
+        const routeRow = e.target.closest('tr[data-route-hash]');
+        if (routeRow) {
+          e.preventDefault();
+          const rh = routeRow.getAttribute('data-route-hash');
+          const orig = routeRow.getAttribute('data-origin-tab') || STATE.activeTab || 'defi';
+          if (rh === '#real-markets') {
+            openRealMarketsForensics(orig, true);
+          } else if (DEEP_DIVE_ROUTES[rh]) {
+            openDeepDive(rh, orig, true);
+          }
           return;
         }
         const entityEl = e.target.closest('[data-entity-id]');

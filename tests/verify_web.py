@@ -236,7 +236,7 @@ def check_layout_and_invariants(page, view_id: str, lang: str = "en", mobile: bo
                     brokenSvgs.push({ idx, cls: svg.getAttribute('class') || '', w: r.width, h: r.height });
                     return;
                 }
-                if (!isMobile && /(nakamoto-trend|vusd-peg|dex-volume|lst-rate|iota-names|gas-percentiles|adoption-momentum|bridge-netflow)-svg/.test(svg.getAttribute('class') || '')) {
+                if (!isMobile && /(nakamoto-trend|vusd-peg|dex-volume|lst-rate|iota-names|gas-percentiles|adoption-momentum|bridge-netflow|frameworks-stacked)-svg/.test(svg.getAttribute('class') || '')) {
                     const xLabels = Array.from(svg.querySelectorAll('text')).filter(t => {
                         const tr = t.getBoundingClientRect();
                         return tr.top > r.bottom - 34 && tr.width > 0 && tr.height > 0 && tr.height < 22;
@@ -393,12 +393,49 @@ def verify_overview_and_signal_feed(page, snap: dict, lang: str = "en", capture_
     page.click("#btn-back-deepdive")
     page.wait_for_timeout(120)
 
-    # Return cleanly to Overview + check existing Narrative, ⓘ Popover, Coverage Meter, Adoption Pulse
+    # Return cleanly to Overview + check Narrative, ⓘ Popover, Coverage Meter & Wave-5 Sustainable DAU Overhaul
     page.click('#main-tabs .nav-tab[data-tab="overview"]')
     page.wait_for_timeout(120)
     assert_true(page.locator("#overview-narrative-strip .narrative-item").count() == 3, "Narrative bullets count != 3")
     assert_true(page.locator("#overview-coverage-meter").is_visible(), "Coverage meter missing")
     assert_true(page.locator("#overview-network-pulse").is_visible(), "Network pulse missing")
+
+    # Wave-5 Deliverable 1: Sustainable Organic DAU Overhaul on Overview
+    dau_kpis = page.locator("#overview-network-pulse #dau-organic-kpis")
+    assert_true(dau_kpis.is_visible(), f"Wave-5 #dau-organic-kpis missing on Overview ({lang})")
+    assert_true("$0.00/mo" not in page.inner_text("#overview-network-pulse"), f"Overview Network Pulse Gasless jump card still showing $0.00/mo subsidy ({lang})")
+    dau_txt = dau_kpis.inner_text()
+    so = snap["network_adoption"]["active_senders"]["summary_organic"]
+    assert_true(
+        f"{so['returning_share_30d_pct']:.1f}%" in dau_txt
+        and fmt_int(so["mau_organic_30d"]) in dau_txt
+        and fmt_int(so["turingcerts_30d_recipients"]) in dau_txt,
+        f"Overview #dau-organic-kpis missing organic summary metrics: {dau_txt[:350]}",
+    )
+    peak_box = page.locator("#overview-network-pulse #dau-peak-driver-callout")
+    assert_true(peak_box.is_visible() and "2026-12-10" in peak_box.inner_text() and "2,497" in peak_box.inner_text(), f"Overview #dau-peak-driver-callout incomplete")
+
+    # Toggle Organic Clean | Incl. TuringCerts, Daily | Weekly (WAU), 30D | 90D
+    for sel in (
+        '#overview-network-pulse #dau-scope-toggle [data-dau-scope="all_non_hft"]',
+        '#overview-network-pulse #dau-scope-toggle [data-dau-scope="organic"]',
+        '#overview-network-pulse #dau-win-toggle [data-dau-win="90"]',
+        '#overview-network-pulse #dau-cadence-toggle [data-dau-cadence="weekly"]',
+        '#overview-network-pulse #dau-cadence-toggle [data-dau-cadence="daily"]',
+        '#overview-network-pulse #dau-win-toggle [data-dau-win="30"]',
+    ):
+        page.click(sel)
+        page.wait_for_timeout(85)
+        svg_ok = page.evaluate("() => { const s = document.querySelector('#overview-network-pulse svg.adoption-momentum-svg'); return s && s.getBoundingClientRect().width > 400; }")
+        assert_true(svg_ok, f"Overview Adoption Momentum SVG invalid after clicking {sel} ({lang})")
+
+    if capture_shots:
+        page.mouse.move(0, 0)
+        y_np = page.evaluate("document.getElementById('overview-network-pulse').getBoundingClientRect().top + window.scrollY")
+        page.evaluate(f"window.scrollTo(0, {max(0, int(y_np) - 18)})")
+        page.wait_for_timeout(120)
+        page.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w5-01-overview-organic-dau.png"), full_page=False)
+
     check_layout_and_invariants(page, "overview", lang)
 
 
@@ -487,12 +524,32 @@ def verify_all_8_deepdive_subpages(page, snap: dict, lang: str = "en", capture_s
     lst_txt = page.inner_text("#deepdive-lst-staking")
     assert_true("IDUNN" in lst_txt and "BALDUR" in lst_txt and "97.92M" in lst_txt and "6.21M" in lst_txt, f"#defi/lst-staking missing Swirl/Idunn data: {lst_txt[:500]}")
 
-    # Toggle Exchange Rate <-> Net Flow chart
-    for m in ("tvl", "rate"):
-        page.click(f'#lst-chart-mode-toggle [data-lst-mode="{m}"]')
+    # Toggle Exchange Rate <-> Net Flow (All Time & Nov-Dec Zoom) covering ALL 4 LSTs!
+    page.click('#lst-chart-mode-toggle [data-lst-mode="tvl"]')
+    page.wait_for_timeout(110)
+    assert_true(page.locator("#lst-flow-window-toggle").is_visible(), f"Wave-5 #lst-flow-window-toggle missing in Net Flow mode ({lang})")
+    for fw in ("all", "recent"):
+        page.click(f'#lst-flow-window-toggle [data-lst-flow-win="{fw}"]')
         page.wait_for_timeout(100)
-        svg_ok = page.evaluate("() => { const s = document.querySelector('#deepdive-lst-staking svg.lst-rate-svg'); return s && s.getBoundingClientRect().width > 400; }")
-        assert_true(svg_ok, f"LST chart invalid for mode={m}")
+        lst_svg_info = page.evaluate(
+            """() => {
+                const s = document.querySelector('#deepdive-lst-staking svg.lst-rate-svg');
+                if (!s) return null;
+                const txt = s.textContent || '';
+                return { w: s.getBoundingClientRect().width, hasAll4: txt.includes('stIOTA') && txt.includes('vIOTA') && txt.includes('IDUNN') && txt.includes('BALDUR') };
+            }"""
+        )
+        assert_true(lst_svg_info and lst_svg_info["w"] > 400 and lst_svg_info["hasAll4"], f"4-LST Net Flow SVG missing one of 4 LSTs for window={fw} ({lang}): {lst_svg_info}")
+    if capture_shots:
+        page.mouse.move(0, 0)
+        y_lst_chart = page.evaluate("document.getElementById('lst-chart-mode-toggle').getBoundingClientRect().top + window.scrollY")
+        page.evaluate(f"window.scrollTo(0, {max(0, int(y_lst_chart) - 80)})")
+        page.wait_for_timeout(120)
+        page.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w5-03-lst-4pool-novdec-zoom.png"), full_page=False)
+    page.click('#lst-chart-mode-toggle [data-lst-mode="rate"]')
+    page.wait_for_timeout(100)
+    svg_ok = page.evaluate("() => { const s = document.querySelector('#deepdive-lst-staking svg.lst-rate-svg'); return s && s.getBoundingClientRect().width > 400; }")
+    assert_true(svg_ok, f"LST chart invalid for mode=rate")
 
     # Interactive Swap/Unstake Advisor (#lst-swap-advisor)
     assert_true(page.locator("#lst-swap-advisor").is_visible(), "LST Swap Advisor missing")
@@ -522,9 +579,23 @@ def verify_all_8_deepdive_subpages(page, snap: dict, lang: str = "en", capture_s
         page.wait_for_timeout(120)
         page.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w4-04-lst-staking-advisor.png"), full_page=False)
 
-    # 6. #network/wallets-builders
+    # 6. #network/wallets-builders (Wave-5 Sustainable DAU + 90D + WAU + Gas Percentiles)
     navigate_to_hash(page, "#network/wallets-builders")
     assert_true(page.locator("#deepdive-wallets-builders").is_visible(), f"#network/wallets-builders failed to render ({lang})")
+    assert_true(page.locator("#deepdive-wallets-builders #dau-organic-kpis").is_visible(), f"Wave-5 #dau-organic-kpis missing on #network/wallets-builders ({lang})")
+    assert_true(page.locator("#deepdive-wallets-builders #dau-peak-driver-callout").is_visible(), f"Wave-5 peak callout missing on #network/wallets-builders ({lang})")
+    page.click('#deepdive-wallets-builders #dau-win-toggle [data-dau-win="90"]')
+    page.wait_for_timeout(100)
+    if capture_shots:
+        page.mouse.move(0, 0)
+        y_wb = page.evaluate("document.getElementById('dau-organic-kpis').getBoundingClientRect().top + window.scrollY")
+        page.evaluate(f"window.scrollTo(0, {max(0, int(y_wb) - 40)})")
+        page.wait_for_timeout(120)
+        page.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w5-06-wallets-builders-dau-90d.png"), full_page=False)
+    page.click('#deepdive-wallets-builders #dau-cadence-toggle [data-dau-cadence="weekly"]')
+    page.wait_for_timeout(90)
+    page.click('#deepdive-wallets-builders #dau-cadence-toggle [data-dau-cadence="daily"]')
+    page.wait_for_timeout(90)
     assert_true(page.locator("#gas-percentiles-table tbody tr").count() >= 4, "Gas percentiles table incomplete")
     for sel in ('#gas-scope-toggle [data-gas-scope="all_ptb"]', '#gas-type-toggle [data-gas-type="net"]', '#gas-unit-toggle [data-gas-unit="usd"]', '#gas-weeks-toggle [data-gas-weeks="13"]', '#gas-scope-toggle [data-gas-scope="organic"]', '#gas-type-toggle [data-gas-type="comp"]', '#gas-unit-toggle [data-gas-unit="iota"]', '#gas-weeks-toggle [data-gas-weeks="27"]'):
         page.click(sel)
@@ -543,7 +614,8 @@ def verify_all_8_deepdive_subpages(page, snap: dict, lang: str = "en", capture_s
     navigate_to_hash(page, "#network/gasless-ux")
     assert_true(page.locator("#deepdive-gasless-ux").is_visible(), f"#network/gasless-ux failed to render ({lang})")
     g_txt = page.inner_text("#deepdive-gasless-ux")
-    assert_true("$40.26" in g_txt and "99.62%" in g_txt and "99.07%" in g_txt, f"#network/gasless-ux missing subsidy/rates: {g_txt[:350]}")
+    sub_usd = f"${float(snap['gas_sponsorship']['real_world_30d_subsidy_usd']):.2f}"
+    assert_true(sub_usd in g_txt and "99.62%" in g_txt and "99.07%" in g_txt, f"#network/gasless-ux missing subsidy ({sub_usd})/rates: {g_txt[:350]}")
     assert_true(page.locator("#gasless-top-sponsors-table tbody tr").count() == 20, "Expected 20 rows in #gasless-top-sponsors-table")
     for w in ("90d", "all", "30d"):
         page.click(f'#gasless-win-toggle [data-gasless-win="{w}"]')
@@ -612,19 +684,70 @@ def verify_existing_tabs_and_wave4_upgrades(page, snap: dict, lang: str = "en", 
     assert_true(page.locator("#genesis-whales-table tbody tr").count() == 11, "Expected 11 genesis wallets")
     check_layout_and_invariants(page, "whales", lang)
 
-    # 3. Monetary & Staking + Compact Gas Percentiles Strip (#monetary-gas-percentiles) + Staking Calc + Nakamoto
+    # 3. Monetary & Staking + Wave-5 Stacked Protocol Gas Burn + Compact Gas Percentiles + Staking Calc + Nakamoto
     page.click('#main-tabs .nav-tab[data-tab="monetary"]')
     page.wait_for_timeout(160)
     mgp = page.locator("#monetary-gas-percentiles")
     assert_true(mgp.is_visible(), f"Monetary Gas Percentiles strip missing ({lang})")
     assert_true("0.001" in mgp.inner_text(), "Monetary Gas Percentiles missing 0.001 IOTA organic median")
     assert_true(page.locator("#monetary-staking-calc").is_visible() and page.locator("#monetary-nakamoto-wrap").is_visible(), "Monetary calc/nakamoto missing")
+
+    # Wave-5 Deliverable 4: Stacked Protocol Gas Burn + Frameworks Residual vs Full Shared-Rail toggle
+    assert_true(page.locator("#burn-stack-toggle").is_visible(), f"Wave-5 #burn-stack-toggle missing on Monetary ({lang})")
+    assert_true(page.locator('#burn-stack-toggle [data-burn-stacked="1"].active').count() == 1, "Burn chart should default to Stacked mode")
+    page.click('#burn-stack-toggle [data-burn-stacked="0"]')
+    page.wait_for_timeout(90)
+    page.click('#burn-stack-toggle [data-burn-stacked="1"]')
+    page.wait_for_timeout(90)
+
+    # Test HFT, Real-World, DeFi, and IOTA Frameworks (Residual | Full Shared-Rail)
+    for src in ("hft", "rwp", "defi", "fw"):
+        page.click(f'#burn-sector-toggle [data-burn-src="{src}"]')
+        page.wait_for_timeout(100)
+        assert_true(page.locator("#monetary-burn-chart-card svg").count() >= 1, f"Monetary burn SVG missing for sector={src}")
+    assert_true(page.locator("#burn-fw-subbar").is_visible() and page.locator("#burn-fw-mode-toggle").is_visible(), f"Wave-5 #burn-fw-subbar missing when IOTA Frameworks active ({lang})")
+    page.click('#burn-fw-mode-toggle [data-burn-fw-mode="full"]')
+    page.wait_for_timeout(90)
+    page.click('#burn-fw-mode-toggle [data-burn-fw-mode="residual"]')
+    page.wait_for_timeout(90)
+    if capture_shots:
+        page.mouse.move(0, 0)
+        y_burn = page.evaluate("document.getElementById('section-burn').getBoundingClientRect().top + window.scrollY")
+        page.evaluate(f"window.scrollTo(0, {max(0, int(y_burn) - 20)})")
+        page.wait_for_timeout(120)
+        page.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w5-04-monetary-stacked-burn.png"), full_page=False)
+    page.click('#burn-sector-toggle [data-burn-src="all"]')
+    page.wait_for_timeout(90)
     check_layout_and_invariants(page, "monetary", lang)
 
-    # 4. Real World + Comparator + 2027 Simulator + New Wave-4 Dossiers
+    # 4. Real World + Wave-5 Shared Frameworks Stacked Chart + Comparator + 2027 Simulator + Dossiers
     page.click('#main-tabs .nav-tab[data-tab="realworld"]')
     page.wait_for_timeout(160)
     assert_true(page.locator("#rw-project-comparator").is_visible() and page.locator("#section-rw-outlook").is_visible(), "Real World comparator/simulator missing")
+
+    # Wave-5 Deliverable 5: Shared Frameworks Stacked Chart above [ B ] table
+    fw_card = page.locator("#rw-frameworks-chart-card")
+    assert_true(fw_card.is_visible(), f"Wave-5 #rw-frameworks-chart-card missing on Real World ({lang})")
+    assert_true(page.locator("#rw-fw-peak-banner").is_visible() and "2026-12-14" in page.inner_text("#rw-fw-peak-banner") and "WoT-ID" in page.inner_text("#rw-fw-peak-banner"), f"Wave-5 #rw-fw-peak-banner incomplete")
+    for fw_win in ("30", "180", "90"):
+        page.click(f'#rw-fw-win-toggle [data-fw-chart-win="{fw_win}"]')
+        page.wait_for_timeout(85)
+    for fw_mode in ("residual", "full_rail"):
+        page.click(f'#rw-fw-mode-toggle [data-fw-chart-mode="{fw_mode}"]')
+        page.wait_for_timeout(95)
+        svg_ok = page.evaluate("() => { const s = document.querySelector('#rw-frameworks-chart-card svg.frameworks-stacked-svg'); return s && s.getBoundingClientRect().width > 400; }")
+        assert_true(svg_ok, f"Frameworks stacked SVG invalid for mode={fw_mode} ({lang})")
+    if capture_shots:
+        page.click('#rw-fw-mode-toggle [data-fw-chart-mode="residual"]')
+        page.wait_for_timeout(90)
+        page.mouse.move(0, 0)
+        y_fw = page.evaluate("document.getElementById('rw-section-frameworks').getBoundingClientRect().top + window.scrollY")
+        page.evaluate(f"window.scrollTo(0, {max(0, int(y_fw) - 56)})")
+        page.wait_for_timeout(120)
+        page.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w5-05-realworld-frameworks-stacked.png"), full_page=False)
+        page.click('#rw-fw-mode-toggle [data-fw-chart-mode="full_rail"]')
+        page.wait_for_timeout(80)
+
     # Quick monotonicity check on 2027 simulator
     vals = {}
     for preset in ("conservative", "base", "ambitious"):
@@ -652,11 +775,34 @@ def verify_existing_tabs_and_wave4_upgrades(page, snap: dict, lang: str = "en", 
         assert_true(must_contain.lower() in d_txt.lower(), f"Dossier #project/{slug} missing '{must_contain}' ({lang})")
         check_layout_and_invariants(page, f"dossier-{slug}", lang)
 
-    # 5. DeFi & Market + Deep-Dive Hub Links + Updated 3,111 .iota
+    # 5. DeFi & Market + Wave-5 ALL 4 LSTs in TVL Reconciliation + Idunn Staking Clickable Row + Updated 3,111 .iota
     page.click('#main-tabs .nav-tab[data-tab="defi"]')
     page.wait_for_timeout(160)
+    defi_txt = page.inner_text("#panel-defi")
     assert_true("3,111" in page.inner_text("#defi-emerging-ecosystem"), f"DeFi Emerging Ecosystem missing updated 3,111 .iota ({lang})")
+    lst_rec = page.locator("#defi-rec-lst-breakdown")
+    assert_true(lst_rec.is_visible(), f"Wave-5 #defi-rec-lst-breakdown missing on DeFi tab ({lang})")
+    lst_rec_txt = lst_rec.inner_text()
+    assert_true("vIOTA" in lst_rec_txt and "stIOTA" in lst_rec_txt and "IDUNN" in lst_rec_txt and "BALDUR" in lst_rec_txt, f"DeFi TVL LST breakdown missing one of 4 LSTs: {lst_rec_txt}")
+    db = snap["defi_and_bridges"]
+    adj_incl_m = f"${db['adjusted_total_defi_incl_lst_usd'] / 1e6:.2f}M"
+    lst_tot_k = f"${db['direct_rpc_lst_total_usd'] / 1e3:.1f}K"
+    assert_true(adj_incl_m in defi_txt or lst_tot_k in defi_txt or fmt_int(db["direct_rpc_lst_total_usd"]) in defi_txt, f"DeFi TVL reconciliation missing updated 4-LST totals ({adj_incl_m} / {lst_tot_k})")
+
+    idunn_row = page.locator('#defi-protocols-table tr[data-route-hash="#defi/lst-staking"]').filter(has_text="Idunn")
+    assert_true(idunn_row.count() >= 1, f"Wave-5 clickable Idunn Staking row missing in #defi-protocols-table ({lang})")
+    if capture_shots:
+        page.mouse.move(0, 0)
+        page.evaluate("window.scrollTo(0, 120)")
+        page.wait_for_timeout(120)
+        page.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w5-02-defi-all4-lst-tvl.png"), full_page=False)
     check_layout_and_invariants(page, "defi", lang)
+    # Click Idunn Staking row -> verify routes directly to #defi/lst-staking!
+    idunn_row.first.click()
+    page.wait_for_timeout(160)
+    assert_true(page.locator("#deepdive-lst-staking").is_visible(), f"Clicking Idunn Staking row did not route to #defi/lst-staking ({lang})")
+    page.click("#btn-back-deepdive")
+    page.wait_for_timeout(100)
 
 
 def verify_quick_jump_search_wave4(page, lang: str = "en") -> None:

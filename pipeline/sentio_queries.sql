@@ -1908,3 +1908,135 @@ WHERE coin_type = '0x2::iota::IOTA'
 GROUP BY digest, from_cex
 HAVING delta_iota <= -5000000
 ORDER BY ts_utc DESC;
+
+
+-- ============================================================================
+-- QUERY 14 (Wave 5 Phase A): IDUNN/BALDUR Daily Net Flows, 90D Sustainable DAU
+-- + 13W WAU + Organic Peak Driver & Framework Residual Peak Drivers
+-- ============================================================================
+
+-- name: idunn_baldur_daily_flows
+-- Captures IDUNN (core + rules v1 0x59cd7bb4... + rules v2 0xd866a69c... + any future rules upgrades via type prefix)
+-- and BALDUR (core + rules 0xeb2d6ca9... + any future rules upgrades via type prefix) on complete UTC days.
+SELECT
+    toString(toDate(timestamp)) AS day_utc,
+    if(
+        startsWith(type, '0x96a8c7acc7e6d0c0273989df62ae45de67a26171edac92b76a2dd761202c470d::')
+        OR package_id IN (
+            '0x96a8c7acc7e6d0c0273989df62ae45de67a26171edac92b76a2dd761202c470d',
+            '0xeb2d6ca9d408aaa908227d21af0ebcfd6aea40540734b174f7fb8404b31e7177'
+        ),
+        'baldur',
+        'idunn'
+    ) AS pool_key,
+    countIf(type LIKE '%::Deposited') AS deposit_txs,
+    round(sumIf(toFloat64(toUInt64OrZero(trimBoth(JSONExtractRaw(fields, 'iota'), '"'))) / 1e9, type LIKE '%::Deposited'), 4) AS staked_iota,
+    countIf(type LIKE '%::Withdrawn' OR type LIKE '%::Exited') AS unstake_txs,
+    round(sumIf(toFloat64(toUInt64OrZero(trimBoth(JSONExtractRaw(fields, 'iota'), '"'))) / 1e9, type LIKE '%::Withdrawn' OR type LIKE '%::Exited'), 4) AS unstaked_iota,
+    countIf(type LIKE '%::RateUpdated') AS rate_events,
+    argMaxIf(
+        toFloat64(toUInt64OrZero(trimBoth(JSONExtractRaw(fields, 'total_iota'), '"')))
+        / nullIf(toFloat64(toUInt64OrZero(trimBoth(JSONExtractRaw(fields, 'total_supply'), '"'))), 0),
+        timestamp,
+        type LIKE '%::RateUpdated'
+    ) AS rate_from_event,
+    argMaxIf(
+        toFloat64(toUInt64OrZero(trimBoth(JSONExtractRaw(fields, 'iota'), '"')))
+        / nullIf(toFloat64(toUInt64OrZero(trimBoth(JSONExtractRaw(fields, if(
+            startsWith(type, '0x96a8c7acc7e6d0c0273989df62ae45de67a26171edac92b76a2dd761202c470d::')
+            OR package_id IN (
+                '0x96a8c7acc7e6d0c0273989df62ae45de67a26171edac92b76a2dd761202c470d',
+                '0xeb2d6ca9d408aaa908227d21af0ebcfd6aea40540734b174f7fb8404b31e7177'
+            ),
+            'baldur',
+            'idunn'
+        )), '"'))), 0),
+        timestamp,
+        type LIKE '%::Deposited'
+    ) AS rate_from_deposit,
+    count() AS total_events
+FROM iota.events
+WHERE timestamp >= toDateTime('2026-11-28 00:00:00')
+  AND toDate(timestamp) < toDate(now())
+  AND (
+      startsWith(type, '0xbaa2f96c9426803b50aa7a59038cf1ff1fd7435fdb8250690d57d015e700c9db::idunn::')
+      OR startsWith(type, '0x96a8c7acc7e6d0c0273989df62ae45de67a26171edac92b76a2dd761202c470d::baldur::')
+      OR package_id IN (
+          '0xbaa2f96c9426803b50aa7a59038cf1ff1fd7435fdb8250690d57d015e700c9db',
+          '0x59cd7bb468406c4fc9fd4fa92d3d30e523d5071f2b109ea14d6a0e4a3de39f16',
+          '0xd866a69c7cd2fa170b980f171a5b48cafd88899b7ad9ff2dde9ab385384ea769',
+          '0x96a8c7acc7e6d0c0273989df62ae45de67a26171edac92b76a2dd761202c470d',
+          '0xeb2d6ca9d408aaa908227d21af0ebcfd6aea40540734b174f7fb8404b31e7177'
+      )
+  )
+GROUP BY day_utc, pool_key
+ORDER BY day_utc ASC, pool_key ASC;
+
+-- name: sender_cohorts_90d_13w
+-- Single-scan unified GROUPING SETS query computing sender_cohort_summary + daily_90d + weekly_13w in ~29k SU
+-- (Dynamic HFT_PKGS_SQL + TuringCerts sponsors injected by fetch_snapshot.py)
+WITH per_sender AS (
+    SELECT
+        sender,
+        min(toDate(timestamp)) AS first_day,
+        minIf(toDate(timestamp), NOT hasAny(move_calls.package, ['0xe92eb206a2a10973e0f29a094d7264de3b80a866d860a85e6ad4927686f61bc8'])) AS first_non_hft_day,
+        max(toDate(timestamp)) AS last_day,
+        maxIf(toDate(timestamp), NOT hasAny(move_calls.package, ['0xe92eb206a2a10973e0f29a094d7264de3b80a866d860a85e6ad4927686f61bc8'])) AS last_non_hft_day,
+        maxIf(toDate(timestamp), NOT hasAny(move_calls.package, ['0xe92eb206a2a10973e0f29a094d7264de3b80a866d860a85e6ad4927686f61bc8']) AND gas_owner NOT IN (
+            '0x74b8312393d50952c9a90bad5c9098c7c5da20f0832a22ed1ce8265524ab3df4',
+            '0x6d5366a92ce0dcefc4aed9f5e7a76d391daaa3e508df6427639e0d87a32d4710'
+        )) AS last_organic_day,
+        countIf(gas_owner NOT IN (
+            '0x74b8312393d50952c9a90bad5c9098c7c5da20f0832a22ed1ce8265524ab3df4',
+            '0x6d5366a92ce0dcefc4aed9f5e7a76d391daaa3e508df6427639e0d87a32d4710'
+        )) AS non_tc_txs,
+        countIf(toDate(timestamp) >= toDate(now()) - INTERVAL 30 DAY AND gas_owner IN (
+            '0x74b8312393d50952c9a90bad5c9098c7c5da20f0832a22ed1ce8265524ab3df4',
+            '0x6d5366a92ce0dcefc4aed9f5e7a76d391daaa3e508df6427639e0d87a32d4710'
+        )) AS tc_txs_30d,
+        groupUniqArrayIf(
+            tuple(
+                toDate(timestamp),
+                toUInt8(
+                    if(NOT hasAny(move_calls.package, ['0xe92eb206a2a10973e0f29a094d7264de3b80a866d860a85e6ad4927686f61bc8']), 1, 0)
+                    + if(gas_owner NOT IN ('0x74b8312393d50952c9a90bad5c9098c7c5da20f0832a22ed1ce8265524ab3df4','0x6d5366a92ce0dcefc4aed9f5e7a76d391daaa3e508df6427639e0d87a32d4710'), 2, 0)
+                    + if(gas_owner IN ('0x74b8312393d50952c9a90bad5c9098c7c5da20f0832a22ed1ce8265524ab3df4','0x6d5366a92ce0dcefc4aed9f5e7a76d391daaa3e508df6427639e0d87a32d4710'), 4, 0)
+                    + if(NOT hasAny(move_calls.package, ['0xe92eb206a2a10973e0f29a094d7264de3b80a866d860a85e6ad4927686f61bc8']) AND gas_owner NOT IN ('0x74b8312393d50952c9a90bad5c9098c7c5da20f0832a22ed1ce8265524ab3df4','0x6d5366a92ce0dcefc4aed9f5e7a76d391daaa3e508df6427639e0d87a32d4710'), 8, 0)
+                )
+            ),
+            toDate(timestamp) >= toDate(now()) - INTERVAL 90 DAY
+        ) AS d90_events
+    FROM iota.transactions
+    WHERE is_system_tx = 0
+      AND toDate(timestamp) >= toDate('2025-05-05')
+      AND toDate(timestamp) < toDate(now())
+    GROUP BY sender
+),
+expanded AS (
+    SELECT
+        sender, first_day, first_non_hft_day, last_day, last_non_hft_day, last_organic_day,
+        non_tc_txs, tc_txs_30d, ev.1 AS act_day, ev.2 AS mask, toStartOfWeek(ev.1, 1) AS act_week
+    FROM per_sender
+    ARRAY JOIN if(empty(d90_events), [tuple(toDate('1970-01-01'), toUInt8(0))], d90_events) AS ev
+)
+SELECT
+    if(grouping(act_day) = 0, 'daily', if(grouping(act_week) = 0, 'weekly', 'summary')) AS row_type,
+    if(grouping(act_day) = 0, toString(act_day), if(grouping(act_week) = 0, toString(act_week), 'ALL')) AS bucket_utc,
+    uniqExactIf(act_day, act_day >= toDate(now()) - INTERVAL 90 DAY) AS days_covered,
+    uniqExact(sender) AS all_time_senders,
+    uniqExactIf(sender, last_organic_day >= toDate(now()) - INTERVAL 30 DAY) AS mau_organic_30d,
+    uniqExactIf(sender, last_organic_day >= toDate(now()) - INTERVAL 90 DAY) AS mau_organic_90d,
+    uniqExactIf(sender, tc_txs_30d > 0) AS turingcerts_30d_recipients,
+    uniqExactIf(sender, act_day >= toDate(now()) - INTERVAL 90 DAY) AS dau_all_ptb,
+    uniqExactIf(sender, act_day >= toDate(now()) - INTERVAL 90 DAY AND bitAnd(mask, 1) > 0) AS dau_non_hft,
+    uniqExactIf(sender, act_day >= toDate(now()) - INTERVAL 90 DAY AND bitAnd(mask, 8) > 0 AND first_day < act_day) AS dau_organic_returning,
+    uniqExactIf(sender, act_day >= toDate(now()) - INTERVAL 90 DAY AND bitAnd(mask, 8) > 0 AND first_day = act_day) AS dau_organic_new,
+    uniqExactIf(sender, act_day >= toDate(now()) - INTERVAL 90 DAY AND bitAnd(mask, 8) > 0 AND first_day < act_week) AS wau_organic_returning,
+    uniqExactIf(sender, act_day >= toDate(now()) - INTERVAL 90 DAY AND bitAnd(mask, 8) > 0 AND first_day >= act_week) AS wau_organic_new,
+    uniqExactIf(sender, act_day >= toDate(now()) - INTERVAL 90 DAY AND bitAnd(mask, 4) > 0) AS active_turingcerts
+FROM expanded
+GROUP BY GROUPING SETS ((), (act_day), (act_week))
+HAVING row_type = 'summary'
+    OR (row_type = 'daily' AND bucket_utc >= toString(toDate(now()) - INTERVAL 90 DAY))
+    OR (row_type = 'weekly' AND bucket_utc >= toString(toStartOfWeek(toDate(now()) - INTERVAL 90 DAY, 1)))
+ORDER BY row_type ASC, bucket_utc ASC;

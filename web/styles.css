@@ -5294,6 +5294,107 @@ body {
   color: var(--ink-3);
 }
 
+/* Wave 5: Sustainable DAU Controls, Peak-Driver Callouts, LST Sub-Line, Frameworks Chart */
+.dau-controls-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.dau-controls-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.peak-driver-callout {
+  margin: 12px 0 16px;
+  padding: 9px 14px;
+  border: 1px solid #BFCCF0;
+  border-left: 3px solid var(--cobalt);
+  background: #F5F7FC;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.peak-driver-callout strong {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  color: var(--cobalt);
+  margin-right: 6px;
+}
+
+.rec-lst-breakdown {
+  margin: -4px 0 8px 0;
+  padding: 6px 10px;
+  background: var(--surface);
+  border-left: 2px solid var(--teal);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--ink-2);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.fw-chart-panel {
+  border: 1px solid var(--line-strong);
+  background: var(--bg);
+  padding: 16px 18px 14px;
+  margin-bottom: 16px;
+}
+
+.fw-peak-banner {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border: 1px solid #E6C99E;
+  border-left: 3px solid var(--ochre);
+  background: #FDFBF7;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+
+.fw-peak-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 7px;
+}
+
+.fw-peak-pill {
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 3px 8px;
+  border: 1px solid #E6C99E;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.burn-fw-subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: -8px 0 16px;
+  padding: 10px 14px;
+  border: 1px solid #BFCCF0;
+  border-left: 3px solid var(--cobalt);
+  background: #F5F7FC;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
 /* --------------------------------------------------------------------------
    QUIET EDITORIAL FOOTER
    -------------------------------------------------------------------------- */
