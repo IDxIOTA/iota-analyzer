@@ -113,7 +113,8 @@
     salusV1Expanded: false,
     salusV1Filter: 'all',
     salusAlertsOpen: false,
-    salusPushEnabled: false
+    salusPushEnabled: false,
+    siteAlertFilter: 'all'
   };
 
   const DONUT_PALETTE = [
@@ -1214,6 +1215,8 @@
       return '';
     }
 
+    const siteAlertsTotal = getSiteAlertItems().length;
+
     return (
       '<div class="signal-feed-card" id="overview-signal-feed">' +
         '<div class="signal-feed-head">' +
@@ -1231,6 +1234,9 @@
               '<button type="button" class="seg-btn ' + (flt === 'risk' ? 'active' : '') + '" data-sig-filter="risk">' + escHtml(t('wave4Addons.sigFilterRisk', { n: cntRisk })) + '</button>' +
             '</div>' +
             (unreadCount > 0 ? '<button type="button" class="rail-action-btn" id="btn-signals-mark-read">' + escHtml(t('wave4Addons.sigMarkRead')) + '</button>' : '') +
+            (siteAlertsTotal > 0
+              ? '<button type="button" class="rail-action-btn" id="btn-signals-open-center">' + escHtml(t('siteAlerts.sigOpenCenterBtn', { n: siteAlertsTotal })) + '</button>'
+              : '') +
           '</div>' +
         '</div>' +
         '<div class="signal-list">' +
@@ -1268,15 +1274,16 @@
   }
 
   /* ------------------------------------------------------------------------
-     Salus Live Trade Alert Bell, localStorage Unread Tracker & Browser Push
+     Unified Site-Wide Notification Center, localStorage Tracker & Browser Push
      ------------------------------------------------------------------------ */
-  const SALUS_SEEN_STORAGE_KEY = 'iota_analyzer_seen_salus_events_v1';
-  const SALUS_PUSH_STORAGE_KEY = 'iota_analyzer_salus_push_v1';
+  const SITE_ALERTS_SEEN_KEY = 'iota_analyzer_seen_site_alerts_v1';
+  const SITE_ALERTS_PUSH_KEY = 'iota_analyzer_site_alerts_push_v1';
+  const LEGACY_SALUS_PUSH_KEY = 'iota_analyzer_salus_push_v1';
   let salusPollTimerId = null;
 
   function getSeenSalusEventSet() {
     try {
-      const raw = window.localStorage && window.localStorage.getItem(SALUS_SEEN_STORAGE_KEY);
+      const raw = window.localStorage && window.localStorage.getItem(SITE_ALERTS_SEEN_KEY);
       if (!raw) return new Set();
       const arr = JSON.parse(raw);
       return Array.isArray(arr) ? new Set(arr) : new Set();
@@ -1290,46 +1297,80 @@
       if (!window.localStorage) return;
       const cur = getSeenSalusEventSet();
       (ids || []).forEach(function (id) { if (id) cur.add(id); });
-      window.localStorage.setItem(SALUS_SEEN_STORAGE_KEY, JSON.stringify(Array.from(cur).slice(-200)));
+      window.localStorage.setItem(SITE_ALERTS_SEEN_KEY, JSON.stringify(Array.from(cur).slice(-300)));
     } catch (e) { /* safe on restricted file:/// origins */ }
   }
 
-  function getNonTestSalusEvents() {
+  function getSiteAlertItems() {
+    const sa = STATE.data && STATE.data.site_alerts;
+    if (sa && Array.isArray(sa.items) && sa.items.length) {
+      return sa.items;
+    }
+    // Graceful fallback if older snapshot lacks site_alerts
     const st = STATE.data && STATE.data.salus_trades;
     if (!st || !Array.isArray(st.events)) return [];
-    return st.events.filter(function (ev) { return ev && !ev.is_likely_test; });
+    return st.events
+      .filter(function (ev) { return ev && !ev.is_likely_test; })
+      .map(function (ev) {
+        const hasFhc = Array.isArray(ev.fhc_numbers) && ev.fhc_numbers.length > 0;
+        const shortRef = String(ev.dwr_uuid || ev.object_id || '').slice(0, 8);
+        return {
+          id: ev.event_id,
+          category: 'salus_trade',
+          severity: hasFhc ? 'high' : 'medium',
+          timestamp_utc: ev.timestamp_utc,
+          date_label_utc: fmtDateWd(ev.timestamp_utc),
+          badge_en: hasFhc ? 'SALUS FHC' : 'SALUS TRADE',
+          badge_de: hasFhc ? 'SALUS FHC' : 'SALUS-TRADE',
+          title_en: ev.headline || ((ev.material || 'Metal') + ' · ' + (ev.form_type || 'Concentrate') + ' (' + shortRef + ')'),
+          title_de: ev.headline || ((ev.material || 'Metal') + ' · ' + (ev.form_type || 'Concentrate') + ' (' + shortRef + ')'),
+          summary_en: ev.summary || '',
+          summary_de: ev.summary || '',
+          metric_text: fmtBurnIota(ev.comp_gas_iota),
+          route_hash: ev.route_hash || ('#project/salus-platform?trade=' + ev.object_id),
+          external_url: ev.dwr_url || null,
+          external_label_en: ev.dwr_url ? 'Salus App' : null,
+          external_label_de: ev.dwr_url ? 'Salus App' : null
+        };
+      });
+  }
+
+  function getNonTestSalusEvents() {
+    return getSiteAlertItems();
   }
 
   function getSalusFeedAbsoluteUrl(kind) {
-    const fu = (STATE.data && STATE.data.salus_trades && STATE.data.salus_trades.feed_urls) || {};
-    const rel = kind === 'json' ? (fu.json || '/feeds/salus-trades.json') : (fu.atom_xml || '/feeds/salus-trades.xml');
-    const fallbackAbs = kind === 'json'
-      ? (fu.absolute_json || 'https://iota-analyzer.idxiota.workers.dev/feeds/salus-trades.json')
-      : (fu.absolute_atom_xml || 'https://iota-analyzer.idxiota.workers.dev/feeds/salus-trades.xml');
+    const saFu = (STATE.data && STATE.data.site_alerts && STATE.data.site_alerts.feed_urls) || {};
+    const stFu = (STATE.data && STATE.data.salus_trades && STATE.data.salus_trades.feed_urls) || {};
+    let rel = '/feeds/salus-trades.xml';
+    let fallbackAbs = stFu.absolute_atom_xml || 'https://iota-analyzer.idxiota.workers.dev/feeds/salus-trades.xml';
+    if (kind === 'all_rss') {
+      rel = saFu.atom_xml || '/feeds/alerts.xml';
+      fallbackAbs = saFu.absolute_atom_xml || 'https://iota-analyzer.idxiota.workers.dev/feeds/alerts.xml';
+    } else if (kind === 'all_json') {
+      rel = saFu.json || '/feeds/alerts.json';
+      fallbackAbs = saFu.absolute_json || 'https://iota-analyzer.idxiota.workers.dev/feeds/alerts.json';
+    } else if (kind === 'json' || kind === 'salus_json') {
+      rel = stFu.json || saFu.salus_json || '/feeds/salus-trades.json';
+      fallbackAbs = stFu.absolute_json || 'https://iota-analyzer.idxiota.workers.dev/feeds/salus-trades.json';
+    } else {
+      rel = stFu.atom_xml || saFu.salus_atom_xml || '/feeds/salus-trades.xml';
+      fallbackAbs = stFu.absolute_atom_xml || 'https://iota-analyzer.idxiota.workers.dev/feeds/salus-trades.xml';
+    }
     if (window.location && (window.location.protocol === 'http:' || window.location.protocol === 'https:') && window.location.origin) {
       return window.location.origin.replace(/\/$/, '') + (rel.charAt(0) === '/' ? rel : '/' + rel);
     }
     return fallbackAbs;
   }
 
-  function salusEventActionLabel(ev) {
-    if (!ev) return '';
-    const act = String(ev.action || '');
-    const hasFhc = Array.isArray(ev.fhc_numbers) && ev.fhc_numbers.length > 0;
-    if (act === 'update_metadata' && hasFhc) return t('salus.evActionFhc') + ' (' + ev.fhc_numbers[0] + ')';
-    if (act === 'mint') return t('salus.evActionMint');
-    if (act === 'transfer' || act === 'transfer_with_metadata') return t('salus.evActionTransfer');
-    if (act === 'burn') return t('salus.evActionBurn');
-    return t('salus.evActionUpdate');
-  }
-
-  function salusEventBadgeCls(ev) {
-    const act = String((ev && ev.action) || '');
-    const hasFhc = Array.isArray(ev && ev.fhc_numbers) && ev.fhc_numbers.length > 0;
-    if (hasFhc) return 'tag-verified';
-    if (act === 'mint') return 'tag-cobalt';
-    if (act === 'burn') return 'tag-pending';
-    return 'tag-shared';
+  function siteAlertBadgeCls(item) {
+    if (!item) return 'tag-slate';
+    const cat = String(item.category || '');
+    const sev = String(item.severity || '');
+    if (cat === 'salus_trade' || cat === 'real_world') return 'tag-verified';
+    if (sev === 'high') return 'tag-risk-amber';
+    if (cat === 'defi_lst') return 'tag-cobalt';
+    return 'tag-slate';
   }
 
   function copyTextWithConfirm(text, statusElId) {
@@ -1351,33 +1392,45 @@
     );
   }
 
+  function navigateToRouteHash(routeHash) {
+    if (!routeHash) return;
+    const norm = routeHash.charAt(0) === '#' ? routeHash : ('#' + routeHash);
+    if (window.location.hash !== norm) {
+      window.location.hash = norm;
+    }
+    syncFromHash();
+  }
+
   function pollSalusTradesOnce() {
     if (!isBrowserPushSupportedHttp() || !STATE.salusPushEnabled) return;
     if (typeof window.fetch !== 'function') return;
     window.fetch('./data/snapshot.json', { cache: 'no-store' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (fresh) {
-        if (!fresh || !fresh.salus_trades || !Array.isArray(fresh.salus_trades.events)) return;
-        const prevEvents = getNonTestSalusEvents();
-        const prevIds = new Set(prevEvents.map(function (ev) { return ev.event_id; }));
+        if (!fresh) return;
+        const freshItems = (fresh.site_alerts && Array.isArray(fresh.site_alerts.items)) ? fresh.site_alerts.items : [];
+        const prevIds = new Set(getSiteAlertItems().map(function (it) { return it.id; }));
         const seen = getSeenSalusEventSet();
-        const freshNonTest = fresh.salus_trades.events.filter(function (ev) { return ev && !ev.is_likely_test; });
-        const brandNew = freshNonTest.filter(function (ev) { return ev.event_id && !prevIds.has(ev.event_id) && !seen.has(ev.event_id); });
+        const brandNew = freshItems.filter(function (it) { return it && it.id && !prevIds.has(it.id) && !seen.has(it.id); });
+        const isDe = STATE.lang === 'de';
         if (brandNew.length && window.Notification && window.Notification.permission === 'granted') {
-          brandNew.slice(0, 3).forEach(function (ev) {
+          brandNew.slice(0, 3).forEach(function (it) {
             try {
-              const notif = new window.Notification(ev.headline || 'New Salus Trade on IOTA Mainnet', {
-                body: (ev.material || 'Metal') + ' · ' + (ev.form_type || '') + ' · ' + fmtUtcWd(ev.timestamp_utc),
-                tag: ev.event_id
+              const title = (isDe && it.title_de) ? it.title_de : (it.title_en || 'IOTA Analyzer Live Alert');
+              const body = (isDe && it.summary_de) ? it.summary_de : (it.summary_en || it.metric_text || '');
+              const notif = new window.Notification(title, {
+                body: body,
+                tag: it.id
               });
               notif.onclick = function () {
                 try { window.focus(); } catch (e) {}
-                openEntityDossier('salus-platform', true, { tradeId: ev.object_id });
+                if (it.route_hash) navigateToRouteHash(it.route_hash);
               };
             } catch (e) { /* safe fallback */ }
           });
         }
-        STATE.data.salus_trades = fresh.salus_trades;
+        if (fresh.site_alerts) STATE.data.site_alerts = fresh.site_alerts;
+        if (fresh.salus_trades) STATE.data.salus_trades = fresh.salus_trades;
         renderSalusAlertBell();
         if (STATE.selectedEntityId === 'salus-platform') renderRealWorld();
       })
@@ -1396,7 +1449,7 @@
 
   function restoreSalusPushState() {
     try {
-      const saved = window.localStorage && window.localStorage.getItem(SALUS_PUSH_STORAGE_KEY);
+      const saved = window.localStorage && (window.localStorage.getItem(SITE_ALERTS_PUSH_KEY) || window.localStorage.getItem(LEGACY_SALUS_PUSH_KEY));
       STATE.salusPushEnabled = Boolean(saved === '1' && isBrowserPushSupportedHttp() && window.Notification.permission === 'granted');
       syncSalusPollTimer();
     } catch (e) {
@@ -1408,14 +1461,14 @@
     if (!isBrowserPushSupportedHttp()) return;
     if (STATE.salusPushEnabled) {
       STATE.salusPushEnabled = false;
-      try { if (window.localStorage) window.localStorage.setItem(SALUS_PUSH_STORAGE_KEY, '0'); } catch (e) {}
+      try { if (window.localStorage) window.localStorage.setItem(SITE_ALERTS_PUSH_KEY, '0'); } catch (e) {}
       syncSalusPollTimer();
       renderSalusAlertBell();
       return;
     }
     if (window.Notification.permission === 'granted') {
       STATE.salusPushEnabled = true;
-      try { if (window.localStorage) window.localStorage.setItem(SALUS_PUSH_STORAGE_KEY, '1'); } catch (e) {}
+      try { if (window.localStorage) window.localStorage.setItem(SITE_ALERTS_PUSH_KEY, '1'); } catch (e) {}
       syncSalusPollTimer();
       renderSalusAlertBell();
       return;
@@ -1429,7 +1482,7 @@
       if (res && typeof res.then === 'function') {
         res.then(function (perm) {
           STATE.salusPushEnabled = perm === 'granted';
-          try { if (window.localStorage) window.localStorage.setItem(SALUS_PUSH_STORAGE_KEY, STATE.salusPushEnabled ? '1' : '0'); } catch (e) {}
+          try { if (window.localStorage) window.localStorage.setItem(SITE_ALERTS_PUSH_KEY, STATE.salusPushEnabled ? '1' : '0'); } catch (e) {}
           syncSalusPollTimer();
           renderSalusAlertBell();
         });
@@ -1449,11 +1502,12 @@
     const pop = document.getElementById('salus-alert-popover');
     if (!btn || !badge || !pop) return;
 
-    const events = getNonTestSalusEvents();
+    const allItems = getSiteAlertItems();
     const seen = getSeenSalusEventSet();
-    const unread = events.filter(function (ev) { return !seen.has(ev.event_id); });
+    const unread = allItems.filter(function (it) { return !seen.has(it.id); });
+    const isDe = STATE.lang === 'de';
 
-    btn.setAttribute('title', t('salus.bellTitle'));
+    btn.setAttribute('title', t('siteAlerts.bellTitle'));
     btn.setAttribute('aria-expanded', STATE.salusAlertsOpen ? 'true' : 'false');
     btn.classList.toggle('is-open', Boolean(STATE.salusAlertsOpen));
 
@@ -1463,6 +1517,29 @@
 
     pop.hidden = !STATE.salusAlertsOpen;
     if (!STATE.salusAlertsOpen) return;
+
+    if (window.innerWidth <= 760 && typeof btn.getBoundingClientRect === 'function') {
+      const bRect = btn.getBoundingClientRect();
+      const topPx = Math.max(84, Math.min(220, Math.round(bRect.bottom + 6)));
+      pop.style.top = topPx + 'px';
+      pop.style.maxHeight = 'calc(100vh - ' + (topPx + 12) + 'px)';
+    } else {
+      pop.style.top = '';
+      pop.style.maxHeight = '';
+    }
+
+    const cntAll = allItems.length;
+    const cntSalus = allItems.filter(function (it) { return it.category === 'salus_trade'; }).length;
+    const cntRw = allItems.filter(function (it) { return it.category === 'real_world'; }).length;
+    const cntDefi = allItems.filter(function (it) { return it.category === 'defi_lst'; }).length;
+    const cntExNet = allItems.filter(function (it) { return it.category === 'exchanges' || it.category === 'network'; }).length;
+
+    const curFlt = STATE.siteAlertFilter || 'all';
+    const filtered = allItems.filter(function (it) {
+      if (curFlt === 'all') return true;
+      if (curFlt === 'ex_net') return it.category === 'exchanges' || it.category === 'network';
+      return it.category === curFlt;
+    });
 
     const httpOk = isBrowserPushSupportedHttp();
     const perm = (httpOk && window.Notification) ? window.Notification.permission : 'unsupported';
@@ -1478,50 +1555,76 @@
 
     pop.innerHTML =
       '<div class="alert-pop-head">' +
-        '<span class="alert-pop-title"><span class="live-square"></span>' + escHtml(t('salus.popTitle')) + '</span>' +
+        '<span class="alert-pop-title">' +
+          '<span class="live-square"></span>' +
+          escHtml(t('siteAlerts.popTitle')) +
+          '<span class="alert-pop-count-pill">' + fmtInt(cntAll) + '</span>' +
+        '</span>' +
         (unread.length > 0
-          ? '<button type="button" class="text-link-btn" id="btn-salus-alerts-mark-read">' + escHtml(t('salus.markAllRead')) + '</button>'
+          ? '<button type="button" class="text-link-btn" id="btn-salus-alerts-mark-read">' + escHtml(t('siteAlerts.markAllRead')) + '</button>'
           : '') +
       '</div>' +
+      '<div class="alert-pop-filters" id="site-alert-filter-bar" role="group" aria-label="Filter notifications">' +
+        '<button type="button" class="alert-filter-pill ' + (curFlt === 'all' ? 'active' : '') + '" data-site-alert-filter="all">' + escHtml(t('siteAlerts.filterAll', { n: cntAll })) + '</button>' +
+        '<button type="button" class="alert-filter-pill ' + (curFlt === 'salus_trade' ? 'active' : '') + '" data-site-alert-filter="salus_trade">' + escHtml(t('siteAlerts.filterSalus', { n: cntSalus })) + '</button>' +
+        '<button type="button" class="alert-filter-pill ' + (curFlt === 'real_world' ? 'active' : '') + '" data-site-alert-filter="real_world">' + escHtml(t('siteAlerts.filterRw', { n: cntRw })) + '</button>' +
+        '<button type="button" class="alert-filter-pill ' + (curFlt === 'defi_lst' ? 'active' : '') + '" data-site-alert-filter="defi_lst">' + escHtml(t('siteAlerts.filterDefi', { n: cntDefi })) + '</button>' +
+        '<button type="button" class="alert-filter-pill ' + (curFlt === 'ex_net' ? 'active' : '') + '" data-site-alert-filter="ex_net">' + escHtml(t('siteAlerts.filterExNet', { n: cntExNet })) + '</button>' +
+      '</div>' +
       '<div class="alert-pop-list">' +
-        (events.length
-          ? events.map(function (ev) {
-              const isUnr = !seen.has(ev.event_id);
-              const shortRef = String(ev.dwr_uuid || ev.object_id || '').slice(0, 8);
+        (filtered.length
+          ? filtered.map(function (it) {
+              const isUnr = !seen.has(it.id);
+              const bdgText = (isDe && it.badge_de) ? it.badge_de : (it.badge_en || it.category);
+              const titleText = (isDe && it.title_de) ? it.title_de : (it.title_en || '');
+              const sumText = (isDe && it.summary_de) ? it.summary_de : (it.summary_en || '');
+              const extLabel = (isDe && it.external_label_de) ? it.external_label_de : (it.external_label_en || '');
               return (
-                '<div class="alert-pop-item ' + (isUnr ? 'is-unread' : '') + '">' +
-                  '<button type="button" class="alert-pop-item-main" data-salus-alert-open="' + escHtml(ev.object_id) + '" data-salus-event-id="' + escHtml(ev.event_id) + '">' +
+                '<div class="alert-pop-item ' + (isUnr ? 'is-unread' : '') + '" data-alert-cat="' + escHtml(it.category) + '">' +
+                  '<button type="button" class="alert-pop-item-main" data-site-alert-route="' + escHtml(it.route_hash || '#overview') + '" data-site-alert-id="' + escHtml(it.id) + '">' +
                     '<div class="alert-pop-item-head">' +
-                      '<span class="tag-badge ' + salusEventBadgeCls(ev) + '">' + escHtml(salusEventActionLabel(ev)) + '</span>' +
-                      (isUnr ? '<span class="tag-badge tag-salus">' + escHtml(t('salus.unreadTag')) + '</span>' : '') +
+                      '<span class="tag-badge ' + siteAlertBadgeCls(it) + '">' + escHtml(bdgText) + '</span>' +
+                      (isUnr ? '<span class="tag-badge tag-salus">' + escHtml(t('siteAlerts.unreadTag')) + '</span>' : '') +
                     '</div>' +
-                    '<div class="alert-pop-item-title">' + escHtml((ev.material || 'Metal') + ' · ' + (ev.form_type || 'Concentrate') + ' (' + shortRef + ')') + '</div>' +
-                    '<div class="alert-pop-item-meta">' + escHtml(fmtUtcWd(ev.timestamp_utc)) + ' · ' + escHtml(fmtBurnIota(ev.comp_gas_iota)) + '</div>' +
+                    '<div class="alert-pop-item-title">' + escHtml(titleText) + '</div>' +
+                    (sumText ? '<div class="alert-pop-item-summary">' + escHtml(sumText) + '</div>' : '') +
+                    '<div class="alert-pop-item-meta">' +
+                      '<span>' + escHtml(it.date_label_utc || fmtDateWd(it.timestamp_utc)) + '</span>' +
+                      (it.metric_text ? '<span>·</span><strong>' + escHtml(it.metric_text) + '</strong>' : '') +
+                    '</div>' +
                   '</button>' +
-                  (ev.dwr_url
-                    ? '<a class="iotascan-pill alert-pop-item-ext" href="' + escHtml(ev.dwr_url) + '" target="_blank" rel="noopener noreferrer">' + escHtml(t('salus.openSalusApp')) + '</a>'
+                  (it.external_url
+                    ? '<a class="iotascan-pill alert-pop-item-ext" href="' + escHtml(it.external_url) + '" target="_blank" rel="noopener noreferrer">' + escHtml(extLabel || 'Link') + ' ↗</a>'
                     : '') +
                 '</div>'
               );
             }).join('')
-          : '<div class="mono c-muted" style="padding:14px;font-size:11px;">' + escHtml(t('salus.emptyEvents')) + '</div>') +
+          : '<div class="mono c-muted" style="padding:14px;font-size:11px;">' + escHtml(t('siteAlerts.emptyFilter')) + '</div>') +
       '</div>' +
       '<div class="alert-pop-push">' +
         '<div class="alert-pop-push-copy">' +
-          '<div class="alert-pop-push-lbl">' + escHtml(t('salus.pushLabel')) + '</div>' +
-          '<div class="alert-pop-push-sub">' + escHtml(httpOk ? t('salus.pushSubHttp') : t('salus.pushSubFile')) + '</div>' +
+          '<div class="alert-pop-push-lbl">' + escHtml(t('siteAlerts.pushLabel')) + '</div>' +
+          '<div class="alert-pop-push-sub">' + escHtml(httpOk ? t('siteAlerts.pushSubHttp') : t('siteAlerts.pushSubFile')) + '</div>' +
         '</div>' +
         '<button type="button" class="' + pushBtnCls + '" id="btn-salus-push-toggle"' + (pushDisabled ? ' disabled' : '') + '>' + escHtml(pushBtnLabel) + '</button>' +
       '</div>' +
       '<div class="alert-pop-feeds">' +
-        '<div class="alert-pop-feeds-title">' + escHtml(t('salus.feedsTitle')) + '</div>' +
-        '<div class="alert-pop-feeds-desc">' + escHtml(t('salus.feedsDesc')) + '</div>' +
-        '<div class="alert-pop-feeds-row">' +
-          '<a class="iotascan-pill" href="./feeds/salus-trades.xml" target="_blank" rel="noopener noreferrer">' + escHtml(t('salus.atomFeed')) + '</a>' +
-          '<a class="iotascan-pill" href="./feeds/salus-trades.json" target="_blank" rel="noopener noreferrer">' + escHtml(t('salus.jsonFeed')) + '</a>' +
-          '<button type="button" class="rail-action-btn" data-copy-feed="rss" data-copy-status-id="salus-pop-copy-status">' + escHtml(t('salus.copyRss')) + '</button>' +
-          '<button type="button" class="rail-action-btn" data-copy-feed="json" data-copy-status-id="salus-pop-copy-status">' + escHtml(t('salus.copyJson')) + '</button>' +
-          '<span class="copy-confirm-pill" id="salus-pop-copy-status" hidden>' + escHtml(t('salus.copied')) + '</span>' +
+        '<div class="alert-pop-feeds-title">' + escHtml(t('siteAlerts.feedsTitle')) + '</div>' +
+        '<div class="alert-pop-feeds-desc">' + escHtml(t('siteAlerts.feedsDesc')) + '</div>' +
+        '<div class="alert-pop-feeds-group">' +
+          '<div class="alert-pop-feeds-row">' +
+            '<span class="alert-pop-feeds-tag">' + escHtml(t('siteAlerts.feedsRowAll')) + '</span>' +
+            '<a class="iotascan-pill" href="./feeds/alerts.xml" target="_blank" rel="noopener noreferrer">' + escHtml(t('siteAlerts.allRss')) + '</a>' +
+            '<a class="iotascan-pill" href="./feeds/alerts.json" target="_blank" rel="noopener noreferrer">' + escHtml(t('siteAlerts.allJson')) + '</a>' +
+            '<button type="button" class="rail-action-btn" data-copy-feed="all_rss" data-copy-status-id="salus-pop-copy-status">' + escHtml(t('siteAlerts.copyAllRss')) + '</button>' +
+          '</div>' +
+          '<div class="alert-pop-feeds-row">' +
+            '<span class="alert-pop-feeds-tag">' + escHtml(t('siteAlerts.feedsRowSalus')) + '</span>' +
+            '<a class="iotascan-pill" href="./feeds/salus-trades.xml" target="_blank" rel="noopener noreferrer">' + escHtml(t('siteAlerts.salusRss')) + '</a>' +
+            '<a class="iotascan-pill" href="./feeds/salus-trades.json" target="_blank" rel="noopener noreferrer">' + escHtml(t('siteAlerts.salusJson')) + '</a>' +
+            '<button type="button" class="rail-action-btn" data-copy-feed="salus_rss" data-copy-status-id="salus-pop-copy-status">' + escHtml(t('siteAlerts.copySalusRss')) + '</button>' +
+            '<span class="copy-confirm-pill" id="salus-pop-copy-status" hidden>' + escHtml(t('salus.copied')) + '</span>' +
+          '</div>' +
         '</div>' +
       '</div>';
   }
@@ -10326,7 +10429,7 @@
       }
     });
 
-    // Global Salus Alert Bell, Copy Feed URL, & Inline ⓘ Popover Click Delegation
+    // Global Unified Notification Center, Copy Feed URL, & Inline ⓘ Popover Click Delegation
     document.addEventListener('click', function (e) {
       const bellBtn = e.target.closest('#btn-salus-alerts');
       if (bellBtn) {
@@ -10335,27 +10438,45 @@
         renderSalusAlertBell();
         return;
       }
+      if (e.target.closest('#btn-signals-open-center')) {
+        e.stopPropagation();
+        STATE.salusAlertsOpen = true;
+        renderSalusAlertBell();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      const alertFltBtn = e.target.closest('[data-site-alert-filter]');
+      if (alertFltBtn) {
+        e.stopPropagation();
+        STATE.siteAlertFilter = alertFltBtn.getAttribute('data-site-alert-filter') || 'all';
+        renderSalusAlertBell();
+        return;
+      }
       if (e.target.closest('#btn-salus-alerts-mark-read')) {
-        markSalusEventsRead(getNonTestSalusEvents().map(function (ev) { return ev.event_id; }));
+        e.stopPropagation();
+        markSalusEventsRead(getSiteAlertItems().map(function (it) { return it.id; }));
         renderSalusAlertBell();
         return;
       }
       if (e.target.closest('#btn-salus-push-toggle')) {
+        e.stopPropagation();
         toggleSalusPushAlerts();
         return;
       }
-      const alertOpenBtn = e.target.closest('[data-salus-alert-open]');
-      if (alertOpenBtn) {
-        const oid = alertOpenBtn.getAttribute('data-salus-alert-open');
-        const evId = alertOpenBtn.getAttribute('data-salus-event-id');
-        if (evId) markSalusEventsRead([evId]);
+      const siteAlertRow = e.target.closest('[data-site-alert-route]');
+      if (siteAlertRow) {
+        e.stopPropagation();
+        const rh = siteAlertRow.getAttribute('data-site-alert-route');
+        const aid = siteAlertRow.getAttribute('data-site-alert-id');
+        if (aid) markSalusEventsRead([aid]);
         STATE.salusAlertsOpen = false;
         renderSalusAlertBell();
-        openEntityDossier('salus-platform', true, { tradeId: oid });
+        navigateToRouteHash(rh);
         return;
       }
       const copyFeedBtn = e.target.closest('[data-copy-feed]');
       if (copyFeedBtn) {
+        e.stopPropagation();
         const kind = copyFeedBtn.getAttribute('data-copy-feed');
         const statusId = copyFeedBtn.getAttribute('data-copy-status-id');
         copyTextWithConfirm(getSalusFeedAbsoluteUrl(kind), statusId);

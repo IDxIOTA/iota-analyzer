@@ -12798,7 +12798,7 @@ def build_snapshot() -> dict[str, Any]:
     elif w3_patches.get("iota_names_stats"):
         ecosystem_directory_out["iota_names_stats"] = w3_patches["iota_names_stats"]
 
-    return {
+    snapshot_out: dict[str, Any] = {
         "meta": {
             "schema_version": "1.5.0",
             "generated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -12904,6 +12904,14 @@ def build_snapshot() -> dict[str, Any]:
         "salus_trades": salus_trades_data,
         "sentio_historical": sentio_data,
     }
+    try:
+        from alerts_feed import build_site_alerts
+    except ImportError:
+        from pipeline.alerts_feed import build_site_alerts
+    snapshot_out["site_alerts"] = build_site_alerts(
+        snapshot_out, generated_at_utc=snapshot_out["meta"]["generated_at_utc"]
+    )
+    return snapshot_out
 
 
 def sync_web_snapshot(serialized: str) -> list[Path]:
@@ -12919,7 +12927,57 @@ def sync_web_snapshot(serialized: str) -> list[Path]:
     return [WEB_SNAPSHOT_JSON_PATH, WEB_SNAPSHOT_JS_PATH]
 
 
+def rebuild_alerts_only() -> int:
+    """Fast 0-SU path: rebuild `snapshot.site_alerts` and `web/feeds/alerts.{xml,json}` from existing `data/snapshot.json`."""
+    t0 = time.perf_counter()
+    if not OUTPUT_PATH.is_file():
+        raise FileNotFoundError(f"Cannot rebuild alerts: missing {OUTPUT_PATH}")
+    load_dotenv_silent()
+    api_key = os.environ.get("SENTIO_API_KEY", "").strip()
+
+    snapshot = json.loads(OUTPUT_PATH.read_text(encoding="utf-8"))
+    now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    try:
+        from alerts_feed import build_site_alerts, write_site_alert_feeds
+    except ImportError:
+        from pipeline.alerts_feed import build_site_alerts, write_site_alert_feeds
+
+    site_alerts = build_site_alerts(snapshot, generated_at_utc=now_utc)
+    snapshot["site_alerts"] = site_alerts
+
+    serialized = json.dumps(snapshot, separators=(",", ":"), allow_nan=False) + "\n"
+    if api_key and api_key in serialized:
+        raise RuntimeError("SECURITY ABORT: SENTIO_API_KEY detected in snapshot payload!")
+    forbidden_hits = FORBIDDEN_UNIT_RE.findall(serialized)
+    if forbidden_hits:
+        raise RuntimeError(
+            f"UNIT INVARIANT ABORT: Forbidden unit strings detected: {sorted(set(forbidden_hits))}"
+        )
+
+    OUTPUT_PATH.write_text(serialized, encoding="utf-8")
+    synced_web_paths = sync_web_snapshot(serialized)
+    feed_paths = (
+        write_site_alert_feeds(site_alerts, WEB_FEEDS_DIR, generated_at_utc=now_utc)
+        if WEB_DIR.is_dir()
+        else []
+    )
+    elapsed_s = time.perf_counter() - t0
+    cnt = site_alerts.get("counts") or {}
+    print(
+        f"Rebuilt site_alerts in {elapsed_s:.2f}s (0 Sentio SU): "
+        f"{cnt.get('total', 0)} items {cnt.get('by_category', {})}"
+    )
+    print(f"Wrote {OUTPUT_PATH} ({OUTPUT_PATH.stat().st_size:,} bytes)")
+    for wp in synced_web_paths:
+        print(f"Synced {wp} ({wp.stat().st_size:,} bytes)")
+    for fp in feed_paths:
+        print(f"Synced {fp} ({fp.stat().st_size:,} bytes)")
+    return 0
+
+
 def main() -> int:
+    if "--rebuild-alerts-only" in sys.argv[1:]:
+        return rebuild_alerts_only()
     t_start_all = time.perf_counter()
     snapshot = build_snapshot()
     api_key = os.environ.get("SENTIO_API_KEY", "").strip()
@@ -13126,7 +13184,7 @@ def main() -> int:
     OUTPUT_PATH.write_text(serialized, encoding="utf-8")
     synced_web_paths = sync_web_snapshot(serialized)
 
-    # Generate €0/mo machine-readable Salus Trade Alert Feeds (Atom 1.0 XML + JSON)
+    # Generate €0/mo machine-readable Salus Trade Alert Feeds + Site-Wide Notification Feeds
     synced_feed_paths: list[Path] = []
     if WEB_DIR.is_dir() and isinstance(snapshot.get("salus_trades"), dict):
         try:
@@ -13134,10 +13192,25 @@ def main() -> int:
         except ImportError:
             from pipeline.salus_trades import write_salus_alert_feeds
 
-        synced_feed_paths = write_salus_alert_feeds(
-            snapshot["salus_trades"],
-            WEB_FEEDS_DIR,
-            generated_at_utc=snapshot["meta"]["generated_at_utc"],
+        synced_feed_paths.extend(
+            write_salus_alert_feeds(
+                snapshot["salus_trades"],
+                WEB_FEEDS_DIR,
+                generated_at_utc=snapshot["meta"]["generated_at_utc"],
+            )
+        )
+    if WEB_DIR.is_dir() and isinstance(snapshot.get("site_alerts"), dict):
+        try:
+            from alerts_feed import write_site_alert_feeds
+        except ImportError:
+            from pipeline.alerts_feed import write_site_alert_feeds
+
+        synced_feed_paths.extend(
+            write_site_alert_feeds(
+                snapshot["site_alerts"],
+                WEB_FEEDS_DIR,
+                generated_at_utc=snapshot["meta"]["generated_at_utc"],
+            )
         )
 
     # Compact run summary to stdout
@@ -13349,6 +13422,12 @@ def main() -> int:
                 f"TXs={st_sum.get('v2_total_txs', 0)}, comp={st_sum.get('v2_comp_gas_burned_iota', 0):.4f} IOTA) | "
                 f"v1 Legacy: {st_sum.get('v1_legacy_live_nfts', 0)} live NFTs / {st_sum.get('v1_legacy_packages', 0)} pkgs | "
                 f"DWR Enrichment={st_blk.get('dwr_enrichment_status', '-')} | Events={len(st_blk.get('events') or [])}"
+            )
+        sa_blk = snapshot.get("site_alerts") or {}
+        sa_cnt = sa_blk.get("counts") or {}
+        if sa_cnt:
+            print(
+                f"Site-Wide Alerts — {sa_cnt.get('total', 0)} items {sa_cnt.get('by_category', {})}"
             )
     else:
         print(f"Sentio SQL: {sh.get('status', 'unknown')}")

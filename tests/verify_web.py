@@ -831,9 +831,40 @@ def verify_existing_tabs_and_wave4_upgrades(page, snap: dict, lang: str = "en", 
     page.wait_for_timeout(100)
 
 
-def verify_salus_feeds_http(base_http_url: str) -> None:
-    """Verify /feeds/salus-trades.xml (Atom 1.0) & /feeds/salus-trades.json over HTTP."""
+def verify_salus_feeds_http(base_http_url: str, snap: dict) -> None:
+    """Verify BOTH feed pairs over HTTP: /feeds/alerts.{xml,json} AND /feeds/salus-trades.{xml,json}."""
     root_url = base_http_url.rsplit("/", 1)[0]
+    sa = snap["site_alerts"]
+    expected_total = sa["counts"]["total"]
+
+    # 1. Unified Site-Wide Alerts Atom 1.0 XML & JSON feeds
+    alerts_xml_url = f"{root_url}/feeds/alerts.xml"
+    alerts_json_url = f"{root_url}/feeds/alerts.json"
+
+    with urllib.request.urlopen(alerts_xml_url, timeout=10) as resp:
+        assert_true(resp.status == 200, f"GET {alerts_xml_url} returned {resp.status}")
+        axml_body = resp.read().decode("utf-8")
+    assert_true(not FORBIDDEN_UNIT_RE.findall(axml_body), f"Forbidden unit in {alerts_xml_url}")
+    aroot = ET.fromstring(axml_body)
+    assert_true(aroot.tag == "{http://www.w3.org/2005/Atom}feed", f"Invalid Atom root tag in alerts.xml: {aroot.tag}")
+    aentries = aroot.findall("{http://www.w3.org/2005/Atom}entry")
+    assert_true(
+        len(aentries) == expected_total,
+        f"Expected {expected_total} Atom entries in alerts.xml, got {len(aentries)}",
+    )
+
+    with urllib.request.urlopen(alerts_json_url, timeout=10) as resp:
+        assert_true(resp.status == 200, f"GET {alerts_json_url} returned {resp.status}")
+        ajson_body = resp.read().decode("utf-8")
+    assert_true(not FORBIDDEN_UNIT_RE.findall(ajson_body), f"Forbidden unit in {alerts_json_url}")
+    afeed_obj = json.loads(ajson_body)
+    assert_true(afeed_obj.get("schema_version") == "1.0.0", f"Unexpected alerts.json schema_version: {afeed_obj.get('schema_version')}")
+    assert_true(
+        len(afeed_obj.get("items", [])) == expected_total and afeed_obj.get("counts", {}).get("by_category") == sa["counts"]["by_category"],
+        f"alerts.json items/counts mismatch: got {len(afeed_obj.get('items', []))} vs {expected_total}",
+    )
+
+    # 2. Dedicated Salus Trades Atom 1.0 XML & JSON feeds
     xml_url = f"{root_url}/feeds/salus-trades.xml"
     json_url = f"{root_url}/feeds/salus-trades.json"
 
@@ -853,7 +884,69 @@ def verify_salus_feeds_http(base_http_url: str) -> None:
     feed_obj = json.loads(json_body)
     assert_true(feed_obj.get("schema_version") == "1.0.0", f"Unexpected JSON feed schema_version: {feed_obj.get('schema_version')}")
     assert_true(len(feed_obj.get("trades", [])) >= 3 and len(feed_obj.get("events", [])) >= 10, "Incomplete JSON feed trades/events")
-    print(f"[PASS] Machine-readable feeds verified over HTTP: salus-trades.xml ({len(entries)} Atom entries), salus-trades.json (schema 1.0.0, 0 forbidden units)")
+    print(
+        f"[PASS] Both machine-readable feed pairs verified over HTTP: "
+        f"alerts.xml ({len(aentries)} Atom entries) + alerts.json ({expected_total} items), "
+        f"salus-trades.xml ({len(entries)} Atom entries) + salus-trades.json (0 forbidden units)"
+    )
+
+
+def assert_notification_popover_bounds(page, label: str, lang: str) -> None:
+    """Assert popover fits inside viewport width/height and all 5 filter pills fit inside popover."""
+    metrics = page.evaluate(
+        """() => {
+            const vw = document.documentElement.clientWidth;
+            const vh = window.innerHeight;
+            const pop = document.getElementById('salus-alert-popover');
+            if (!pop || pop.hidden) return { ok: false, reason: 'popover missing or hidden' };
+            const pr = pop.getBoundingClientRect();
+            const btn = document.getElementById('btn-salus-alerts');
+            const brBtn = btn ? btn.getBoundingClientRect() : null;
+            const fbar = document.getElementById('site-alert-filter-bar');
+            const fbarOv = fbar ? (fbar.scrollWidth > fbar.clientWidth + 1) : true;
+            const badPills = [];
+            if (fbar) {
+                for (const b of fbar.querySelectorAll('button')) {
+                    const br = b.getBoundingClientRect();
+                    if (br.right > pr.right + 2 || br.left < pr.left - 2) {
+                        badPills.push(b.innerText.trim() + ':' + Math.round(br.right) + '>' + Math.round(pr.right));
+                    }
+                }
+            }
+            const footer = pop.querySelector('.alert-pop-feeds');
+            const fr = footer ? footer.getBoundingClientRect() : null;
+            return {
+                ok: true,
+                vw, vh,
+                btnBottom: brBtn ? Math.round(brBtn.bottom) : 0,
+                popTop: Math.round(pr.top),
+                popX: Math.round(pr.x),
+                popRight: Math.round(pr.right),
+                popBottom: Math.round(pr.bottom),
+                popH: Math.round(pr.height),
+                fbarOv,
+                badPills,
+                footerBottom: fr ? Math.round(fr.bottom) : 0,
+            };
+        }"""
+    )
+    assert_true(metrics and metrics.get("ok"), f"Notification popover not open on {label} ({lang}): {metrics}")
+    assert_true(
+        metrics["popTop"] >= metrics["btnBottom"] - 1,
+        f"Notification popover overlaps #btn-salus-alerts on {label} ({lang}): popTop={metrics['popTop']} < btnBottom={metrics['btnBottom']}",
+    )
+    assert_true(
+        metrics["popX"] >= -2 and metrics["popRight"] <= metrics["vw"] + 2,
+        f"Notification popover overflows viewport X on {label} ({lang}): {metrics}",
+    )
+    assert_true(
+        metrics["popBottom"] <= metrics["vh"] + 2 and metrics["footerBottom"] <= metrics["vh"] + 2,
+        f"Notification popover / Feeds footer overflows viewport height on {label} ({lang}): {metrics}",
+    )
+    assert_true(
+        not metrics["fbarOv"] and not metrics["badPills"],
+        f"Notification filter pills overflow popover on {label} ({lang}): {metrics}",
+    )
 
 
 def verify_salus_wave6(
@@ -864,9 +957,18 @@ def verify_salus_wave6(
     capture_shots: bool = False,
     check_reload_persist: bool = False,
 ) -> None:
-    """Comprehensive Wave-6 verification: Header Alert Bell, Signal Wire deep-link,
-    Salus Trade Ledger (#salus-trade-ledger), Timeline Chart, Lazy Iframe Guard & v1 Archive."""
+    """Comprehensive Wave-6 + Unified Site-Wide Notification Center verification:
+    Header Notification Center (#salus-alert-bell-wrap[data-role=site-notifications]), 5 filter pills,
+    non-Salus & Salus click-through routing, localStorage read persistence, dual feeds footer,
+    Signal Wire bridge (#btn-signals-open-center), Salus Trade Ledger, Timeline Chart, Lazy Iframe Guard & v1 Archive."""
     st = snap["salus_trades"]
+    sa = snap["site_alerts"]
+    by_cat = sa["counts"]["by_category"]
+    expected_total = sa["counts"]["total"]
+    expected_salus = by_cat["salus_trade"]
+    expected_rw = by_cat["real_world"]
+    expected_defi = by_cat["defi_lst"]
+    expected_ex_net = by_cat["exchanges"] + by_cat["network"]
     financed = next(t for t in st["v2_trades"] if t.get("funder_holding_certificates"))
     fin_id = financed["object_id"]
     fhc_num = financed["funder_holding_certificates"][0]["number"]
@@ -881,21 +983,21 @@ def verify_salus_wave6(
         ),
     )
 
-    # 1. Overview Signal Wire -> navigate cleanly to #overview so reloads stay on Overview
+    # 1. Overview tab active so reloads stay on Overview
     page.evaluate("window.location.hash = '#overview';")
     page.click('#main-tabs .nav-tab[data-tab="overview"]')
     page.wait_for_timeout(150)
 
-    # 2. Header Alert Bell (#salus-alert-bell-wrap, #btn-salus-alerts, #salus-alert-popover)
-    bell_wrap = page.locator("#salus-alert-bell-wrap")
-    assert_true(bell_wrap.is_visible(), f"Header Salus Alert Bell missing ({lang})")
+    # 2. Unified Site-Wide Notification Center (#salus-alert-bell-wrap[data-role="site-notifications"])
+    bell_wrap = page.locator('#salus-alert-bell-wrap[data-role="site-notifications"]')
+    assert_true(bell_wrap.is_visible(), f"Unified Notification Center bell wrap missing ({lang})")
     bell_box = bell_wrap.bounding_box()
     vw = page.evaluate("document.documentElement.clientWidth")
     assert_true(bell_box and bell_box["x"] + bell_box["width"] <= vw + 2, f"Alert bell clipped off right edge: {bell_box} vs vw={vw}")
 
-    if not is_file and check_reload_persist:
-        # Clear seen events to test fresh unread badge -> Mark all read -> reload persistence
-        page.evaluate("try { localStorage.removeItem('iota_analyzer_seen_salus_events_v1'); } catch (e) {}")
+    if not is_file and (check_reload_persist or capture_shots):
+        # Clear seen site alerts to test fresh unread badge == expected_total (16)
+        page.evaluate("try { localStorage.removeItem('iota_analyzer_seen_site_alerts_v1'); } catch (e) {}")
         page.reload(wait_until="networkidle")
         page.wait_for_timeout(350)
         if lang == "de":
@@ -904,38 +1006,122 @@ def verify_salus_wave6(
         badge = page.locator("#salus-unread-badge")
         assert_true(badge.is_visible(), f"Unread badge not visible on fresh localStorage ({lang})")
         unread_cnt = int(badge.get_attribute("data-unread-count") or "0")
-        assert_true(unread_cnt >= 1, f"Expected unread_cnt >= 1 on fresh localStorage, got {unread_cnt}")
+        assert_true(unread_cnt == expected_total, f"Expected unread_cnt == {expected_total} on fresh localStorage, got {unread_cnt} ({lang})")
 
-    page.click("#btn-salus-alerts")
+    # Open Notification Center via Overview Signal Wire bridge (#btn-signals-open-center)
+    open_center_btn = page.locator("#btn-signals-open-center")
+    assert_true(open_center_btn.is_visible(), f"#btn-signals-open-center missing in Overview Signal Wire ({lang})")
+    assert_true(str(expected_total) in open_center_btn.inner_text(), f"#btn-signals-open-center missing total count {expected_total}: {open_center_btn.inner_text()}")
+    if capture_shots and lang == "en":
+        y_sig = page.evaluate("document.getElementById('overview-signal-feed').getBoundingClientRect().top + window.scrollY")
+        page.evaluate(f"window.scrollTo(0, {max(0, int(y_sig) - 18)})")
+        page.wait_for_timeout(100)
+        page.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w6-01b-signal-wire-bridge-en.png"), full_page=False)
+    open_center_btn.click()
+    page.wait_for_timeout(200)
+    page.evaluate("window.scrollTo(0, 0)")
     page.wait_for_timeout(120)
+
     pop = page.locator("#salus-alert-popover")
-    assert_true(pop.is_visible(), f"#salus-alert-popover failed to open ({lang})")
-    pop_box = pop.bounding_box()
-    assert_true(
-        pop_box and pop_box["x"] >= -2 and pop_box["x"] + pop_box["width"] <= vw + 2,
-        f"#salus-alert-popover out of viewport bounds: {pop_box} vs vw={vw} ({lang})",
-    )
+    assert_true(pop.is_visible(), f"#btn-signals-open-center failed to open #salus-alert-popover ({lang})")
+    assert_notification_popover_bounds(page, f"desktop-1440-{lang}", lang)
+
     pop_txt = pop.inner_text()
-    assert_true(fhc_num in pop_txt and "salus-trades.xml" in pop.inner_html() and "salus-trades.json" in pop.inner_html(), f"Alert popover missing FHC or feed links: {pop_txt[:300]}")
+    pop_html = pop.inner_html()
+    expected_title = "IOTA LIVE-BENACHRICHTIGUNGEN" if lang == "de" else "IOTA LIVE NOTIFICATIONS"
+    assert_true(
+        expected_title in pop_txt.upper() and "SALUS TRADE ALERTS" not in pop_txt.upper(),
+        f"Popover header did not switch to unified title '{expected_title}': {pop_txt[:220]}",
+    )
+    assert_true(
+        fhc_num in pop_txt
+        and "alerts.xml" in pop_html
+        and "alerts.json" in pop_html
+        and "salus-trades.xml" in pop_html
+        and "salus-trades.json" in pop_html,
+        f"Notification popover missing FHC or dual feed links ({lang}): {pop_txt[:300]}",
+    )
+
+    # Verify Copy All-Alerts RSS button inside popover
+    page.click('#salus-alert-popover [data-copy-feed="all_rss"]')
+    page.wait_for_timeout(80)
+    assert_true(page.locator("#salus-pop-copy-status").is_visible(), f"Popover Copy All-Alerts RSS confirmation pill missing ({lang})")
 
     if is_file:
         # On file:/// the Live Tab Push button must gracefully show local-file unavailable state
         push_btn = page.locator("#btn-salus-push-toggle")
-        assert_true(push_btn.is_visible(), "Push toggle button missing on file:///")
-        push_txt = push_btn.inner_text().lower()
-        assert_true("file" in push_txt or "datei" in push_txt or push_btn.is_disabled(), f"Push button should indicate unavailable in file:/// mode: {push_txt}")
+        assert_true(push_btn.is_visible() and push_btn.is_disabled(), f"Push toggle button must be visible & disabled on file:/// ({lang})")
+        push_sub = page.inner_text("#salus-alert-popover .alert-pop-push-sub").lower()
+        assert_true("file" in push_sub or "datei" in push_sub, f"Push subtitle should explain local-file unavailability: {push_sub}")
 
-    if capture_shots and lang == "en":
+    # Verify all 5 filter pills & exact item counts
+    filter_expectations = (
+        ("all", expected_total),
+        ("salus_trade", expected_salus),
+        ("real_world", expected_rw),
+        ("defi_lst", expected_defi),
+        ("ex_net", expected_ex_net),
+    )
+    for flt_key, flt_cnt in filter_expectations:
+        pill = page.locator(f'#site-alert-filter-bar [data-site-alert-filter="{flt_key}"]')
+        assert_true(pill.is_visible(), f"Filter pill '{flt_key}' missing ({lang})")
+        pill.click()
+        page.wait_for_timeout(75)
+        actual_rows = pop.locator(".alert-pop-item").count()
+        assert_true(actual_rows == flt_cnt, f"Filter '{flt_key}' expected {flt_cnt} alerts, got {actual_rows} ({lang})")
+    # Reset back to 'all' for screenshot
+    page.click('#site-alert-filter-bar [data-site-alert-filter="all"]')
+    page.wait_for_timeout(80)
+
+    if capture_shots:
         page.mouse.move(0, 0)
         page.evaluate("window.scrollTo(0, 0)")
-        page.wait_for_timeout(100)
-        page.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w6-01-overview-alert-bell.png"), full_page=False)
+        page.wait_for_timeout(120)
+        shot_name = "qa-w6-01-overview-alert-bell-de.png" if lang == "de" else "qa-w6-01-overview-alert-bell-en.png"
+        page.screenshot(path=str(BRAIN_SHOT_DIR / shot_name), full_page=False)
 
     if not is_file and check_reload_persist:
+        # Click a non-Salus DeFi/LST alert -> verifies unread decrement (16 -> 15), popover closes, routes cleanly!
+        page.click('#site-alert-filter-bar [data-site-alert-filter="defi_lst"]')
+        page.wait_for_timeout(80)
+        first_defi_btn = pop.locator(".alert-pop-item-main").first
+        target_defi_route = first_defi_btn.get_attribute("data-site-alert-route") or "#defi/lst-staking"
+        first_defi_btn.click()
+        page.wait_for_timeout(200)
+        assert_true(not pop.is_visible(), "Clicking non-Salus alert did not close popover")
+        assert_true(
+            page.evaluate("window.location.hash") == target_defi_route,
+            f"Clicking DeFi alert did not navigate to {target_defi_route}, got {page.evaluate('window.location.hash')}",
+        )
+        cnt_after_1 = int(page.locator("#salus-unread-badge").get_attribute("data-unread-count") or "0")
+        assert_true(cnt_after_1 == expected_total - 1, f"Expected unread count {expected_total - 1} after 1 click, got {cnt_after_1}")
+
+        # Click a Salus alert from Notification Center -> verifies decrement (15 -> 14) + ?trade=<fin_id> highlight!
+        page.click("#btn-salus-alerts")
+        page.wait_for_timeout(120)
+        page.click('#site-alert-filter-bar [data-site-alert-filter="salus_trade"]')
+        page.wait_for_timeout(80)
+        salus_pop_btn = pop.locator(f'.alert-pop-item-main[data-site-alert-route*="{fin_id}"]').first
+        assert_true(salus_pop_btn.count() == 1, "Salus FHC alert row missing under Salus filter in popover")
+        salus_pop_btn.click()
+        page.wait_for_timeout(220)
+        assert_true(
+            fin_id in page.evaluate("window.location.hash") and page.locator(f'#salus-v2-trades [data-salus-trade-id="{fin_id}"].is-highlighted').is_visible(),
+            "Clicking Salus FHC alert in Notification Center did not jump & highlight financed trade",
+        )
+        cnt_after_2 = int(page.locator("#salus-unread-badge").get_attribute("data-unread-count") or "0")
+        assert_true(cnt_after_2 == expected_total - 2, f"Expected unread count {expected_total - 2} after 2 clicks, got {cnt_after_2}")
+
+        # Navigate back to #overview, open Notification Center -> Mark all read -> reload persistence
+        page.evaluate("window.location.hash = '#overview';")
+        page.click('#main-tabs .nav-tab[data-tab="overview"]')
+        page.wait_for_timeout(140)
+        page.click("#btn-salus-alerts")
+        page.wait_for_timeout(120)
         mark_btn = page.locator("#btn-salus-alerts-mark-read")
-        if mark_btn.is_visible():
-            mark_btn.click()
-            page.wait_for_timeout(100)
+        assert_true(mark_btn.is_visible(), "Mark all read button missing when unread > 0")
+        mark_btn.click()
+        page.wait_for_timeout(100)
         badge_after = page.locator("#salus-unread-badge")
         assert_true(not badge_after.is_visible() or (badge_after.get_attribute("data-unread-count") or "0") == "0", "Mark all read did not clear unread badge")
         page.reload(wait_until="networkidle")
@@ -1156,7 +1342,7 @@ def run_verification() -> None:
 
     snap = json.loads(SNAPSHOT_JSON.read_text(encoding="utf-8"))
     server, http_url = start_local_http_server(WEB_DIR)
-    verify_salus_feeds_http(http_url)
+    verify_salus_feeds_http(http_url, snap)
     file_url = INDEX_HTML.resolve().as_uri()
     console_errors: list[str] = []
     page_errors: list[str] = []
@@ -1269,7 +1455,15 @@ def run_verification() -> None:
             for h in deepdive_hashes + ["#project/salus-platform"]:
                 navigate_to_hash(lpage, h)
                 check_layout_and_invariants(lpage, f"1280-{h}", "en", mobile=False)
-            print("[PASS] Laptop 1280x800 verified across ALL 6 tabs + ALL 8 deep-dive subpages + Salus Ledger (0 overflow/clipping/overlaps)")
+            # Laptop 1280x800 Unified Notification Center bounds + filter pills check
+            lpage.click('#main-tabs .nav-tab[data-tab="overview"]')
+            lpage.wait_for_timeout(120)
+            lpage.evaluate("window.scrollTo(0, 0)")
+            lpage.click("#btn-salus-alerts")
+            lpage.wait_for_timeout(120)
+            assert_notification_popover_bounds(lpage, "laptop-1280", "en")
+            lpage.click("#btn-salus-alerts")
+            print("[PASS] Laptop 1280x800 verified across ALL 6 tabs + ALL 8 deep-dive subpages + Notification Center & Salus Ledger (0 overflow/clipping/overlaps)")
             l_ctx.close()
 
             # =====================================================================
@@ -1289,19 +1483,27 @@ def run_verification() -> None:
                 navigate_to_hash(mpage, h)
                 check_layout_and_invariants(mpage, f"mobile-{h}", "en", mobile=True)
 
-            # Mobile Alert Bell Popover bounds + screenshot
+            # Mobile Unified Notification Center Popover bounds + 5 filter pills (EN & DE) + fresh DE screenshot
             mpage.click('#main-tabs .nav-tab[data-tab="overview"]')
             mpage.wait_for_timeout(120)
             mpage.evaluate("window.scrollTo(0, 0)")
             mpage.click("#btn-salus-alerts")
             mpage.wait_for_timeout(120)
-            mpop = mpage.locator("#salus-alert-popover")
-            assert_true(mpop.is_visible(), "Mobile Salus Alert Popover failed to open")
-            mpop_box = mpop.bounding_box()
-            assert_true(mpop_box and mpop_box["x"] >= -2 and mpop_box["x"] + mpop_box["width"] <= 392, f"Mobile Alert Popover overflows 390px: {mpop_box}")
+            assert_notification_popover_bounds(mpage, "mobile-390-en", "en")
             mpage.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w6-06-mobile-390-salus-bell.png"), full_page=False)
             mpage.click("#btn-salus-alerts")
             mpage.wait_for_timeout(80)
+            mpage.click('#lang-toggle .seg-btn[data-lang="de"]')
+            mpage.wait_for_timeout(120)
+            mpage.click("#btn-salus-alerts")
+            mpage.wait_for_timeout(120)
+            assert_notification_popover_bounds(mpage, "mobile-390-de", "de")
+            assert_true("IOTA LIVE-BENACHRICHTIGUNGEN" in mpage.inner_text("#salus-alert-popover").upper(), "Mobile DE Notification Center header missing")
+            mpage.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w6-06-mobile-390-salus-bell-de.png"), full_page=False)
+            mpage.click("#btn-salus-alerts")
+            mpage.wait_for_timeout(80)
+            mpage.click('#lang-toggle .seg-btn[data-lang="en"]')
+            mpage.wait_for_timeout(100)
 
             # Mobile Salus Trade Ledger + Expanded Card screenshot + strict child-bounds guard (EN & DE)
             fin_trade_id = next(t["object_id"] for t in snap["salus_trades"]["v2_trades"] if t.get("funder_holding_certificates"))

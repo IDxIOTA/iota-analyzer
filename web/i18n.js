@@ -1451,6 +1451,32 @@
         evActionUpdate: 'Metadata Updated',
         evActionFhc: 'FHC Issued',
         evActionBurn: 'DWR Burned'
+      },
+      siteAlerts: {
+        bellTitle: 'IOTA Live Notifications & Alert Feeds',
+        popTitle: 'IOTA LIVE NOTIFICATIONS',
+        markAllRead: 'Mark all read',
+        unreadTag: 'NEW',
+        emptyFilter: 'No notifications in this category.',
+        filterAll: 'All ({n})',
+        filterSalus: 'Salus ({n})',
+        filterRw: 'Real World ({n})',
+        filterDefi: 'DeFi & LST ({n})',
+        filterExNet: 'Exchanges & Net ({n})',
+        pushLabel: 'Live Tab Alerts (Browser Push)',
+        pushSubHttp: 'Polls live snapshot every 15 min while open and fires a browser notification on any new website alert.',
+        pushSubFile: 'Unavailable in local file mode (open via HTTPS / Cloudflare Pages to enable browser push).',
+        feedsTitle: '€0/mo Automated Alert Feeds (Mobile / Telegram / Webhooks)',
+        feedsDesc: 'Refreshed automatically every 2 hours — subscribe in any RSS app, Telegram/Discord bot, or n8n/IFTTT workflow for instant alerts even when this tab is closed.',
+        feedsRowAll: 'ALL WEBSITE ALERTS:',
+        feedsRowSalus: 'SALUS TRADES ONLY:',
+        allRss: 'All Alerts RSS ↗',
+        allJson: 'JSON ↗',
+        copyAllRss: 'Copy All-Alerts RSS',
+        salusRss: 'Salus RSS ↗',
+        salusJson: 'JSON ↗',
+        copySalusRss: 'Copy Salus RSS',
+        sigOpenCenterBtn: 'Open All {n} Alerts →'
       }
     },
     de: {
@@ -2897,6 +2923,32 @@
         evActionUpdate: 'Metadaten aktualisiert',
         evActionFhc: 'FHC ausgestellt',
         evActionBurn: 'DWR verbrannt'
+      },
+      siteAlerts: {
+        bellTitle: 'IOTA Live-Benachrichtigungen & Alert-Feeds',
+        popTitle: 'IOTA LIVE-BENACHRICHTIGUNGEN',
+        markAllRead: 'Alle gelesen',
+        unreadTag: 'NEU',
+        emptyFilter: 'Keine Benachrichtigungen in dieser Kategorie.',
+        filterAll: 'Alle ({n})',
+        filterSalus: 'Salus ({n})',
+        filterRw: 'Realwirtschaft ({n})',
+        filterDefi: 'DeFi & LST ({n})',
+        filterExNet: 'Börsen & Netz ({n})',
+        pushLabel: 'Live-Tab-Alerts (Browser-Push)',
+        pushSubHttp: 'Prüft den Live-Snapshot alle 15 Min. bei geöffnetem Tab und sendet bei jedem neuen Website-Event eine Browser-Benachrichtigung.',
+        pushSubFile: 'Im lokalen Dateimodus nicht verfügbar (über HTTPS / Cloudflare Pages öffnen für Browser-Push).',
+        feedsTitle: '€0/Monat Automatische Alert-Feeds (Handy / Telegram / Webhooks)',
+        feedsDesc: 'Wird alle 2 Stunden automatisch aktualisiert — in jeder RSS-App, einem Telegram-/Discord-Bot oder n8n/IFTTT-Workflow abonnierbar für sofortige Alerts auch bei geschlossenem Browser.',
+        feedsRowAll: 'ALLE WEBSITE-ALERTS:',
+        feedsRowSalus: 'NUR SALUS-TRADES:',
+        allRss: 'Alle Alerts RSS ↗',
+        allJson: 'JSON ↗',
+        copyAllRss: 'Alle-Alerts RSS kopieren',
+        salusRss: 'Salus RSS ↗',
+        salusJson: 'JSON ↗',
+        copySalusRss: 'Salus RSS kopieren',
+        sigOpenCenterBtn: 'Alle {n} Benachrichtigungen →'
       }
     }
   };

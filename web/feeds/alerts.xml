@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <id>urn:iota-analyzer:feeds:alerts</id>
+  <title>IOTA Analyzer — Live On-Chain Notifications</title>
+  <subtitle>Unified site-wide IOTA Mainnet notifications: Salus critical-minerals trades, real-world IoT &amp; shared-rail shifts, DeFi/LST rotations, exchange &amp; whale flows, and network milestones.</subtitle>
+  <updated>2026-12-25T08:22:04Z</updated>
+  <link rel="self" type="application/atom+xml" href="https://iota-analyzer.idxiota.workers.dev/feeds/alerts.xml" />
+  <link rel="alternate" type="text/html" href="https://iota-analyzer.idxiota.workers.dev/" />
+  <author>
+    <name>IOTA Analyzer</name>
+    <uri>https://iota-analyzer.idxiota.workers.dev/</uri>
+  </author>
+  <entry>
+    <id>urn:iota-analyzer:alert:salus:v2:0x7f8c6c6f5f213f68369034e1add1f393cc17ed16762be11845ff9dc0a69d10ba:8vd4R3nsiBVDY2XyQ1Vve2wZveEJUzKhbCW6ZR2bCQoV</id>
+    <title>[SALUS FHC] Salus v2 Financed Trade: FHC-261219-001 Issued (Metal Concentrate)</title>
+    <updated>2026-12-19T10:17:24Z</updated>
+    <link rel="alternate" type="text/html" href="https://iota-analyzer.idxiota.workers.dev/#project/salus-platform?trade=0x7f8c6c6f5f213f68369034e1add1f393cc17ed16762be11845ff9dc0a69d10ba" />
+    <link rel="related" type="text/html" href="https://app.salusplatform.com/dwr/a37f5c1c-e610-437e-9948-d11b648014e3" />
+    <category term="salus_trade" />
+    <summary type="text">Parcel a37f5c1c updated on-chain with Custody 'Storage' and Funder Holding Certificate FHC-261219-001 (6 Salus App milestones; 0.0010 IOTA gas burned, 100% sponsored). | Key Metric: FHC-261219-001 · Storage | Date: 2026-12-19 (SA) | Inspect on IOTA Analyzer: https://iota-analyzer.idxiota.workers.dev/#project/salus-platform?trade=0x7f8c6c6f5f213f68369034e1add1f393cc17ed16762be11845ff9dc0a69d10ba | Salus App: https://app.salusplatform.com/dwr/a37f5c1c-e610-437e-9948-d11b648014e3</summary>
+  </entry>
+  <entry>
+    <id>urn:iota-analyzer:alert:defi:lst:swirl-rotation:2026-12-24</id>
+    <title>[LST ROTATION] Swirl Outflow (-98.85M IOTA) vs. Idunn/BALDUR (3.62M IOTA)</title>
+    <updated>2026-12-24T23:59:59Z</updated>
+    <link rel="alternate" type="text/html" href="https://iota-analyzer.idxiota.workers.dev/#defi/lst-staking" />
+    <category term="defi_lst" />
+    <summary type="text">Only 5.32M IOTA remains in Swirl (contract still paused=false), while TokenLabs captured +8.45M IOTA and Idunn + BALDUR reached 68.0% of Swirl TVL. | Key Metric: Idunn 3.62M IOTA | Date: 2026-12-24 (TH) | Inspect on IOTA Analyzer: https://iota-analyzer.idxiota.workers.dev/#defi/lst-staking</summary>
+  </entry>
+  <entry>
+    <id>urn:iota-analyzer:alert:defi:real-markets:v7-gap:2026-12-17</id>
+    <title>[DEFI &amp; PERPS] REAL Markets: $1.73M Unindexed Vaults &amp; 11.3x v7 Fee Yield</title>
+    <updated>2026-12-24T23:59:59Z</updated>
+    <link rel="alternate" type="text/html" href="https://iota-analyzer.idxiota.workers.dev/#real-markets" />
+    <category term="defi_lst" />
+    <summary type="text">84.1% DefiLlama TVL blind spot (Gross DeFi incl. all 4 LSTs: $2.58M). Post-v7 fees jumped 11.3x and NVDA-USDT launched at $616.5K Day-1 volume. | Key Metric: $2.58M DeFi+LST | Date: 2026-12-24 (TH) | Inspect on IOTA Analyzer: https://iota-analyzer.idxiota.workers.dev/#real-markets</summary>
+  </entry>
+  <entry>
+    <id>urn:iota-analyzer:alert:defi:vusd:peg:2026-12-24</id>
+    <title>[STABLECOIN PEG] VUSD Peg Watch: $0.6268 on Pools Finance (-37.3%)</title>
+    <updated>2026-12-24T23:59:59Z</updated>
+    <link rel="alternate" type="text/html" href="https://iota-analyzer.idxiota.workers.dev/#defi/vusd-peg" />
+    <category term="defi_lst" />
+    <summary type="text">Secondary AMM price stands at $0.6268 (pre-incident avg $0.3469, Aug 29 trough $0.0798) following the Aug 28 Switchboard oracle key compromise. | Key Metric: $0.6268 VUSD | Date: 2026-12-24 (TH) | Inspect on IOTA Analyzer: https://iota-analyzer.idxiota.workers.dev/#defi/vusd-peg</summary>
+  </entry>
+  <entry>
+    <id>urn:iota-analyzer:alert:salus:v2:0x7f8c6c6f5f213f68369034e1add1f393cc17ed16762be11845ff9dc0a69d10ba:7KFz2STu1EDbsToVwNC2XyhXQihFRm5wQrfrQZwkkCmR</id>
+    <title>[SALUS DWR MINT] Salus v2 DWR Minted: Metal Concentrate (a37f5c1c)</title>
+    <updated>2026-12-19T09:53:36Z</updated>
+    <link rel="alternate" type="text/html" href="https://iota-analyzer.idxiota.workers.dev/#project/salus-platform?trade=0x7f8c6c6f5f213f68369034e1add1f393cc17ed16762be11845ff9dc0a69d10ba" />
+    <link rel="related" type="text/html" href="https://app.salusplatform.com/dwr/a37f5c1c-e610-437e-9948-d11b648014e3" />
+    <category term="salus_trade" />
+    <summary type="text">Financed &amp; Marketplace Listed on Salus App (6 operational timeline milestones; 0.0010 IOTA gas burned, 100% sponsored on single-package v2). | Key Metric: Financed · 6 stages | Date: 2026-12-19 (SA) | Inspect on IOTA Analyzer: https://iota-analyzer.idxiota.workers.dev/#project/salus-platform?trade=0x7f8c6c6f5f213f68369034e1add1f393cc17ed16762be11845ff9dc0a69d10ba | Salus App: https://app.salusplatform.com/dwr/a37f5c1c-e610-437e-9948-d11b648014e3</summary>
+  </entry>
+  <entry>
+    <id>urn:iota-analyzer:alert:net:names:cliff-2027q1</id>
+    <title>[.IOTA NAMES] .iota Renewal Cliff: 2,693 Names (87.3%) Expire Q1 2027</title>
+    <updated>2026-12-24T23:59:59Z</updated>
+    <link rel="alternate" type="text/html" href="https://iota-analyzer.idxiota.workers.dev/#ecosystem/iota-names" />
+    <category term="network" />
+    <summary type="text">3,111 active .iota records (483.1K IOTA primary revenue) face their first annual renewal wave in Q1 2027. | Key Metric: 87.3% Q1 2027 | Date: 2026-12-24 (TH) | Inspect on IOTA Analyzer: https://iota-analyzer.idxiota.workers.dev/#ecosystem/iota-names</summary>
+  </entry>
+  <entry>
+    <id>urn:iota-analyzer:alert:salus:v2:0x97bea177d17a6ee32406f924268a28021db0f95920f99655cee22f734094e797:AvpCYTQwUnWnJcMR25U4UY2HhFUmvn7gCntKHHnfF3fu</id>
+    <title>[SALUS DWR MINT] Salus v2 DWR Minted: Metal Concentrate (a37f5b10)</title>
+    <updated>2026-12-19T09:50:40Z</updated>
+    <link rel="alternate" type="text/html" href="https://iota-analyzer.idxiota.workers.dev/#project/salus-platform?trade=0x97bea177d17a6ee32406f924268a28021db0f95920f99655cee22f734094e797" />
+    <link rel="related" type="text/html" href="https://app.salusplatform.com/dwr/a37f5b10-61bf-4de8-b0a1-4410520fdecb" />
+    <category term="salus_trade" />
+    <summary type="text">Verified Live on Salus App (3 operational timeline milestones; 0.0010 IOTA gas burned, 100% sponsored on single-package v2). | Key Metric: 3 stages | Date: 2026-12-19 (SA) | Inspect on IOTA Analyzer: https://iota-analyzer.idxiota.workers.dev/#project/salus-platform?trade=0x97bea177d17a6ee32406f924268a28021db0f95920f99655cee22f734094e797 | Salus App: https://app.salusplatform.com/dwr/a37f5b10-61bf-4de8-b0a1-4410520fdecb</summary>
+  </entry>
+  <entry>
+    <id>urn:iota-analyzer:alert:rw:jumboblock:uptime:2026-12-24</id>
+    <title>[REAL WORLD IOT] JUMBO BLOCK Live Plant: 100.0% Uptime (33/33d)</title>
+    <updated>2026-12-24T23:59:59Z</updated>
+    <link rel="alternate" type="text/html" href="https://iota-analyzer.idxiota.workers.dev/#project/jumbo-block" />
+    <category term="real_world" />
+    <summary type="text">1 verified German stormwater plant anchored 1,606 production batches (10,840 IoT sensor records) on complete UTC days with 0 spoofed contracts. | Key Metric: 100.0% · 10,840 IoT | Date: 2026-12-24 (TH) | Inspect on IOTA Analyzer: https://iota-analyzer.idxiota.workers.dev/#project/jumbo-block</summary>
+  </entry>
+  <entry>
+    <id>urn:iota-analyzer:alert:exchanges:cex:netflow-14d:2026-12-24</id>
+    <title>[EXCHANGE FLOWS] 14D Exchange Flows: +13.90M IOTA Tracked Net Inflow</title>
+    <updated>2026-12-24T23:59:59Z</updated>
+    <link rel="alternate" type="text/html" href="https://iota-analyzer.idxiota.workers.dev/#exchanges" />
+    <category term="exchanges" />
+    <summary type="text">Named exchanges: -2.45M IOTA vs. Unattributed Clusters U1–U5: +16.35M IOTA. Total tracked exchange custody: 1.42B IOTA (29.6% of circulating supply). | Key Metric: +13.90M IOTA | Date: 2026-12-24 (TH) | Inspect on IOTA Analyzer: https://iota-analyzer.idxiota.workers.dev/#exchanges</summary>
+  </entry>
+  <entry>
+    <id>urn:iota-analyzer:alert:rw:frameworks:peak:2026-12-23</id>
+    <title>[SHARED RAILS] IOTA Frameworks Residual Peak: 498 TX (94.4% WoT-ID)</title>
+    <updated>2026-12-23T23:59:59Z</updated>
+    <link rel="alternate" type="text/html" href="https://iota-analyzer.idxiota.workers.dev/#realworld" />
+    <category term="real_world" />
+    <summary type="text">Top unattributed shared-rail day in trailing 60D (2026-12-23 (WE)): WoT-ID (Sponsored Decentralized Identity) drove 94.4% of 498 TXs (0.56 IOTA gas burned). | Key Metric: 498 TX · 0.56 IOTA | Date: 2026-12-23 (WE) | Inspect on IOTA Analyzer: https://iota-analyzer.idxiota.workers.dev/#realworld</summary>
+  </entry>
+  <entry>
+    <id>urn:iota-analyzer:alert:exchanges:whales:verdict:2026-12-24</id>
+    <title>[WHALE WATCH] Whale Flows: -7.20M IOTA (30D) vs. +243.08M IOTA (90D)</title>
+    <updated>2026-12-24T23:59:59Z</updated>
+    <link rel="alternate" type="text/html" href="https://iota-analyzer.idxiota.workers.dev/#whales" />
+    <category term="exchanges" />
+    <summary type="text">30D stance is Mixed Balanced; 94.8% of 230 large CEX transfers are verified internal cold rotations. 11 Genesis whales hold 832.87M IOTA (16.5% of supply). | Key Metric: 90D +243.08M IOTA | Date: 2026-12-24 (TH) | Inspect on IOTA Analyzer: https://iota-analyzer.idxiota.workers.dev/#whales</summary>
+  </entry>
+  <entry>
+    <id>urn:iota-analyzer:alert:net:dau:peak:2026-12-10</id>
+    <title>[ORGANIC DAU] Organic DAU Peak (2,497 Wallets): 97.7% Timelock Unlocks</title>
+    <updated>2026-12-10T23:59:59Z</updated>
+    <link rel="alternate" type="text/html" href="https://iota-analyzer.idxiota.workers.dev/#network/wallets-builders" />
+    <category term="network" />
+    <summary type="text">One-off Stardust vesting unlock wave on 2026-12-10 (TH) (0x2::timelock::unlock). Steady 7D organic baseline: 275/day (59.9% returning, 6,139 30D MAU). | Key Metric: 275/d Base · 2,497 Peak | Date: 2026-12-10 (TH) | Inspect on IOTA Analyzer: https://iota-analyzer.idxiota.workers.dev/#network/wallets-builders</summary>
+  </entry>
+  <entry>
+    <id>urn:iota-analyzer:alert:defi:bridge:usdt0:2026-12-24</id>
+    <title>[BRIDGES] USDT0 Bridge Supply: $1.75M (+$780.8K 30D Net)</title>
+    <updated>2026-12-24T23:59:59Z</updated>
+    <link rel="alternate" type="text/html" href="https://iota-analyzer.idxiota.workers.dev/#bridge/usdt0" />
+    <category term="defi_lst" />
+    <summary type="text">98.4% of mainnet USDT0 sits in REAL Markets vaults across 405 unique LayerZero bridgers. Echo iBTC bridge remains frozen since 2026-05-21. | Key Metric: $1.75M USDT0 | Date: 2026-12-24 (TH) | Inspect on IOTA Analyzer: https://iota-analyzer.idxiota.workers.dev/#bridge/usdt0</summary>
+  </entry>
+  <entry>
+    <id>urn:iota-analyzer:alert:rw:twin:cadence:2026-12-24</id>
+    <title>[TRADE &amp; ID] TWIN Live Cadence: 16,542 Total TXs (2,025 in 30D)</title>
+    <updated>2026-12-24T18:07:23Z</updated>
+    <link rel="alternate" type="text/html" href="https://iota-analyzer.idxiota.workers.dev/#project/twin-immutable-proof" />
+    <category term="real_world" />
+    <summary type="text">Zero double-counting across dedicated + shared rails. Active peers: TuringCerts (160,693 30D TXs) and IOTA Trade Finance pilot (569 TXs). | Key Metric: 2,025 30D TX | Date: 2026-12-24 (TH) | Inspect on IOTA Analyzer: https://iota-analyzer.idxiota.workers.dev/#project/twin-immutable-proof</summary>
+  </entry>
+  <entry>
+    <id>urn:iota-analyzer:alert:net:monetary:burn:2026-12-23</id>
+    <title>[MONETARY &amp; BURN] 7-Epoch Gas Burn: 20.5K IOTA (0.38% of Issuance)</title>
+    <updated>2026-12-23T23:59:59Z</updated>
+    <link rel="alternate" type="text/html" href="https://iota-analyzer.idxiota.workers.dev/#monetary" />
+    <category term="network" />
+    <summary type="text">Through Epoch 597: net inflation 5.51%, Fisher real staking yield 5.65% across 60 validators (Nakamoto Stake 6 / VP 7). | Key Metric: 0.38% Burn · 5.65% Real APY | Date: 2026-12-23 (WE) | Inspect on IOTA Analyzer: https://iota-analyzer.idxiota.workers.dev/#monetary</summary>
+  </entry>
+  <entry>
+    <id>urn:iota-analyzer:alert:net:gasless:subsidy:2026-12-24</id>
+    <title>[GASLESS UX] Gasless Mainnet UX: 99.1% of Real-World TXs Sponsored ($42.07/mo)</title>
+    <updated>2026-12-24T23:59:59Z</updated>
+    <link rel="alternate" type="text/html" href="https://iota-analyzer.idxiota.workers.dev/#network/gasless-ux" />
+    <category term="network" />
+    <summary type="text">99.65% of all 30D PTBs ran gas-sponsored. All real-world operators combined spent just 1,691 IOTA ($42.07) in 30D gas subsidies. | Key Metric: $42.07/mo RW Gas | Date: 2026-12-24 (TH) | Inspect on IOTA Analyzer: https://iota-analyzer.idxiota.workers.dev/#network/gasless-ux</summary>
+  </entry>
+</feed>

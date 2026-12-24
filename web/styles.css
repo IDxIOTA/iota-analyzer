@@ -5457,8 +5457,11 @@ body {
   position: absolute;
   top: calc(100% + 6px);
   right: 0;
-  width: 400px;
+  width: 440px;
   max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 64px);
+  display: flex;
+  flex-direction: column;
   background: var(--bg);
   border: 1px solid var(--line-strong);
   z-index: 960;
@@ -5476,6 +5479,7 @@ body {
   padding: 10px 14px;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
 }
 
 .alert-pop-title {
@@ -5490,8 +5494,59 @@ body {
   color: var(--ink);
 }
 
+.alert-pop-count-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink-2);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 600;
+}
+
+.alert-pop-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 8px 14px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+}
+
+.alert-filter-pill {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  padding: 3px 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 110ms ease, color 110ms ease, border-color 110ms ease;
+}
+
+.alert-filter-pill:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.alert-filter-pill.active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #FFFFFF;
+}
+
 .alert-pop-list {
-  max-height: 280px;
+  flex: 1 1 auto;
+  min-height: 120px;
+  max-height: 300px;
   overflow-y: auto;
   border-bottom: 1px solid var(--line);
 }
@@ -5538,8 +5593,8 @@ body {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 3px;
+  gap: 5px;
+  margin-bottom: 4px;
 }
 
 .alert-pop-item-title {
@@ -5549,11 +5604,26 @@ body {
   line-height: 1.35;
 }
 
+.alert-pop-item-summary {
+  font-size: 11px;
+  color: var(--ink-2);
+  line-height: 1.4;
+  margin-top: 2px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 .alert-pop-item-meta {
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: 9.5px;
   color: var(--ink-3);
-  margin-top: 2px;
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .alert-pop-item-ext {
@@ -5562,13 +5632,14 @@ body {
 }
 
 .alert-pop-push {
-  padding: 10px 14px;
+  padding: 9px 14px;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  flex-shrink: 0;
 }
 
 .alert-pop-push-copy {
@@ -5584,15 +5655,16 @@ body {
 }
 
 .alert-pop-push-sub {
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--ink-3);
   line-height: 1.35;
   margin-top: 2px;
 }
 
 .alert-pop-feeds {
-  padding: 10px 14px;
+  padding: 9px 14px 11px;
   background: var(--bg);
+  flex-shrink: 0;
 }
 
 .alert-pop-feeds-title {
@@ -5602,21 +5674,48 @@ body {
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ink-3);
-  margin-bottom: 4px;
+  margin-bottom: 3px;
 }
 
 .alert-pop-feeds-desc {
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--ink-2);
-  line-height: 1.45;
-  margin-bottom: 8px;
+  line-height: 1.4;
+  margin-bottom: 7px;
+}
+
+.alert-pop-feeds-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .alert-pop-feeds-row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px;
+}
+
+.alert-pop-feeds-tag {
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--ink-3);
+  min-width: 112px;
+}
+
+.tag-badge.tag-risk-amber {
+  border-color: var(--ochre);
+  color: var(--ochre);
+  background: #FDFBF7;
+}
+
+.tag-badge.tag-slate {
+  border-color: #CBD5E1;
+  color: #475569;
+  background: #F8FAFC;
 }
 
 /* Signal Wire Salus Category Accent */
@@ -6064,7 +6163,9 @@ body {
   .v7-kpi-row { grid-template-columns: 1fr; }
   .signal-row { grid-template-columns: 1fr; gap: 8px; padding: 12px 14px; }
   .signal-act-col { justify-self: start; }
-  .alert-popover { position: fixed; top: 82px; left: 12px; right: 12px; width: auto; max-width: none; max-height: calc(100vh - 104px); overflow-y: auto; }
+  .alert-popover { position: fixed; top: 104px; left: 12px; right: 12px; width: auto; max-width: none; max-height: calc(100vh - 116px); overflow-y: auto; }
+  .alert-pop-list { max-height: 34vh; }
+  .alert-pop-feeds-tag { min-width: auto; width: 100%; }
   .salus-trade-head { padding: 12px; }
   .salus-trade-body { padding: 12px; }
   .salus-v1-box { padding: 12px; }
