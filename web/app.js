@@ -105,7 +105,15 @@
     burnStacked: true,
     burnFwMode: 'residual',
     fwChartMode: 'full_rail',
-    fwChartWinDays: 90
+    fwChartWinDays: 90,
+    selectedSalusTradeId: null,
+    salusShowTest: false,
+    salusExpandedTrades: {},
+    salusPreviewIframes: {},
+    salusV1Expanded: false,
+    salusV1Filter: 'all',
+    salusAlertsOpen: false,
+    salusPushEnabled: false
   };
 
   const DONUT_PALETTE = [
@@ -231,7 +239,40 @@
 
   function fmtDateWd(iso) {
     if (!iso) return '—';
-    return window.IOTA_CHARTS.formatDateWithWeekdayShort(String(iso).slice(0, 10), STATE.lang);
+    const dStr = String(iso).slice(0, 10);
+    if (window.IOTA_CHARTS && typeof window.IOTA_CHARTS.formatDateWithWeekdayShort === 'function') {
+      return window.IOTA_CHARTS.formatDateWithWeekdayShort(dStr, STATE.lang);
+    }
+    const dt = new Date(dStr + 'T00:00:00Z');
+    if (Number.isNaN(dt.getTime())) return dStr;
+    const codes = STATE.lang === 'de' ? ['SO', 'MO', 'DI', 'MI', 'DO', 'FR', 'SA'] : ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+    return dStr + ' (' + codes[dt.getUTCDay()] + ')';
+  }
+
+  function fmtUtcWd(iso) {
+    if (!iso) return '—';
+    const s = String(iso);
+    const dPart = fmtDateWd(s.slice(0, 10));
+    const tPart = s.length >= 16 ? s.slice(11, 16) : '';
+    return tPart ? (dPart + ' · ' + tPart + ' UTC') : dPart;
+  }
+
+  function parseHashRoute(rawHash) {
+    const h = String(rawHash || '');
+    const qIdx = h.indexOf('?');
+    const path = qIdx === -1 ? h : h.slice(0, qIdx);
+    const queryStr = qIdx === -1 ? '' : h.slice(qIdx + 1);
+    const params = {};
+    if (queryStr) {
+      queryStr.split('&').forEach(function (pair) {
+        if (!pair) return;
+        const eq = pair.indexOf('=');
+        const k = decodeURIComponent(eq === -1 ? pair : pair.slice(0, eq));
+        const v = eq === -1 ? '' : decodeURIComponent(pair.slice(eq + 1));
+        if (k) params[k] = v;
+      });
+    }
+    return { path: path, params: params };
   }
 
   function getPartialTodayUtc() {
@@ -886,6 +927,49 @@
       });
     }
 
+    // 1B. SALUS TRADE: Live Salus v2 On-Chain Trades (max 2 high-signal cards)
+    const salusObj = snapshot.salus_trades || null;
+    if (salusObj && Array.isArray(salusObj.v2_trades)) {
+      const liveSalus = salusObj.v2_trades.filter(function (tr) {
+        return tr && !tr.is_likely_test && tr.status === 'live';
+      });
+      liveSalus.slice(0, 2).forEach(function (tr, idx) {
+        const fhcs = Array.isArray(tr.funder_holding_certificates) ? tr.funder_holding_certificates : [];
+        const hasFhc = fhcs.length > 0;
+        const fhcNum = hasFhc ? fhcs[0].number : '';
+        const matForm = (tr.material || 'Metal') + ' · ' + (tr.form_type || 'Concentrate');
+        const shortRef = String(tr.dwr_uuid || tr.object_id || '').slice(0, 8);
+        const dateIso = String(tr.last_updated_utc || tr.minted_at_utc || cutoffDay).slice(0, 10);
+        const dateWd = fmtDateWd(dateIso);
+        const dp = tr.dwr_page || {};
+        const opSteps = Array.isArray(dp.operational_timeline) ? dp.operational_timeline.length : 0;
+        const headline = hasFhc
+          ? (isDe
+              ? ('Salus v2 Finanzierter Trade: ' + fhcNum + ' ausgestellt (' + matForm + ')')
+              : ('Salus v2 Financed Trade: ' + fhcNum + ' Issued (' + matForm + ')'))
+          : (isDe
+              ? ('Salus v2 DWR geprägt: ' + matForm + ' (' + shortRef + ')')
+              : ('Salus v2 DWR Minted: ' + matForm + ' (' + shortRef + ')'));
+        const takeaway = hasFhc
+          ? (isDe
+              ? ('Verwahrung: ' + (tr.custody_stage || 'Storage') + ' · ' + opSteps + ' App-Meilensteine · ' + dateWd + ' · 100% gas-gesponsert (' + fmtBurnIota(tr.comp_gas_burned_iota) + ' verbrannt).')
+              : ('Custody: ' + (tr.custody_stage || 'Storage') + ' · ' + opSteps + ' operational milestones · ' + dateWd + ' · 100% gas-sponsored (' + fmtBurnIota(tr.comp_gas_burned_iota) + ' burned).'))
+          : (isDe
+              ? ('Verifizierter Live-DWR auf Einzelpaket v2 · ' + opSteps + ' App-Meilensteine · ' + dateWd + ' · ' + fmtBurnIota(tr.comp_gas_burned_iota) + ' Gas verbrannt.')
+              : ('Verified live DWR on single-package v2 · ' + opSteps + ' operational milestones · ' + dateWd + ' · ' + fmtBurnIota(tr.comp_gas_burned_iota) + ' gas burned.'));
+        signals.push({
+          id: 'salus-v2-' + tr.object_id + '-' + String(tr.last_updated_utc || ''),
+          priority: hasFhc ? 94 : (89 - idx),
+          cat: 'salus',
+          cssCat: 'cat-salus',
+          date: dateWd,
+          headline: headline,
+          takeaway: takeaway,
+          action: { type: 'salus_trade', objectId: tr.object_id }
+        });
+      });
+    }
+
     // 2. NEW LAUNCH: Newly launched REAL Markets coins (first_seen within 14d)
     (rmf.markets_breakdown || []).forEach(function (m) {
       if (m.instance === 'secondary_staging') return;
@@ -1099,19 +1183,20 @@
     const unreadCount = allSignals.filter(function (s) { return !seenSet.has(s.id); }).length;
 
     const cntAll = allSignals.length;
-    const cntLaunch = allSignals.filter(function (s) { return s.cat === 'launch' || s.cat === 'tool'; }).length;
+    const cntLaunch = allSignals.filter(function (s) { return s.cat === 'launch' || s.cat === 'tool' || s.cat === 'salus'; }).length;
     const cntShift = allSignals.filter(function (s) { return s.cat === 'shift'; }).length;
     const cntRisk = allSignals.filter(function (s) { return s.cat === 'risk'; }).length;
 
     const flt = STATE.signalFilter || 'all';
     const filtered = allSignals.filter(function (s) {
       if (flt === 'all') return true;
-      if (flt === 'launch') return s.cat === 'launch' || s.cat === 'tool';
+      if (flt === 'launch') return s.cat === 'launch' || s.cat === 'tool' || s.cat === 'salus';
       return s.cat === flt;
     });
     const visible = STATE.signalExpanded ? filtered : filtered.slice(0, 4);
 
     function sigTagHtml(cat) {
+      if (cat === 'salus') return '<span class="tag-badge tag-salus">' + escHtml(t('salus.sigTagSalus')) + '</span>';
       if (cat === 'launch') return '<span class="tag-badge tag-verified">' + escHtml(t('wave4Addons.sigTagLaunch')) + '</span>';
       if (cat === 'shift') return '<span class="tag-badge tag-cobalt">' + escHtml(t('wave4Addons.sigTagShift')) + '</span>';
       if (cat === 'tool') return '<span class="tag-badge tag-shared">' + escHtml(t('wave4Addons.sigTagTool')) + '</span>';
@@ -1120,6 +1205,7 @@
 
     function sigActionAttrs(act) {
       if (!act) return '';
+      if (act.type === 'salus_trade') return 'data-salus-trade-target="' + escHtml(act.objectId) + '"';
       if (act.type === 'real_markets') return 'data-open-real-markets="' + escHtml(act.origin || 'overview') + '"';
       if (act.type === 'deepdive') return 'data-route-hash="' + escHtml(act.hash) + '" data-origin-tab="' + escHtml(act.origin || 'overview') + '"';
       if (act.type === 'entity') return 'data-entity-id="' + escHtml(act.id) + '"';
@@ -1182,6 +1268,265 @@
   }
 
   /* ------------------------------------------------------------------------
+     Salus Live Trade Alert Bell, localStorage Unread Tracker & Browser Push
+     ------------------------------------------------------------------------ */
+  const SALUS_SEEN_STORAGE_KEY = 'iota_analyzer_seen_salus_events_v1';
+  const SALUS_PUSH_STORAGE_KEY = 'iota_analyzer_salus_push_v1';
+  let salusPollTimerId = null;
+
+  function getSeenSalusEventSet() {
+    try {
+      const raw = window.localStorage && window.localStorage.getItem(SALUS_SEEN_STORAGE_KEY);
+      if (!raw) return new Set();
+      const arr = JSON.parse(raw);
+      return Array.isArray(arr) ? new Set(arr) : new Set();
+    } catch (e) {
+      return new Set();
+    }
+  }
+
+  function markSalusEventsRead(ids) {
+    try {
+      if (!window.localStorage) return;
+      const cur = getSeenSalusEventSet();
+      (ids || []).forEach(function (id) { if (id) cur.add(id); });
+      window.localStorage.setItem(SALUS_SEEN_STORAGE_KEY, JSON.stringify(Array.from(cur).slice(-200)));
+    } catch (e) { /* safe on restricted file:/// origins */ }
+  }
+
+  function getNonTestSalusEvents() {
+    const st = STATE.data && STATE.data.salus_trades;
+    if (!st || !Array.isArray(st.events)) return [];
+    return st.events.filter(function (ev) { return ev && !ev.is_likely_test; });
+  }
+
+  function getSalusFeedAbsoluteUrl(kind) {
+    const fu = (STATE.data && STATE.data.salus_trades && STATE.data.salus_trades.feed_urls) || {};
+    const rel = kind === 'json' ? (fu.json || '/feeds/salus-trades.json') : (fu.atom_xml || '/feeds/salus-trades.xml');
+    const fallbackAbs = kind === 'json'
+      ? (fu.absolute_json || 'https://iota-analyzer.idxiota.workers.dev/feeds/salus-trades.json')
+      : (fu.absolute_atom_xml || 'https://iota-analyzer.idxiota.workers.dev/feeds/salus-trades.xml');
+    if (window.location && (window.location.protocol === 'http:' || window.location.protocol === 'https:') && window.location.origin) {
+      return window.location.origin.replace(/\/$/, '') + (rel.charAt(0) === '/' ? rel : '/' + rel);
+    }
+    return fallbackAbs;
+  }
+
+  function salusEventActionLabel(ev) {
+    if (!ev) return '';
+    const act = String(ev.action || '');
+    const hasFhc = Array.isArray(ev.fhc_numbers) && ev.fhc_numbers.length > 0;
+    if (act === 'update_metadata' && hasFhc) return t('salus.evActionFhc') + ' (' + ev.fhc_numbers[0] + ')';
+    if (act === 'mint') return t('salus.evActionMint');
+    if (act === 'transfer' || act === 'transfer_with_metadata') return t('salus.evActionTransfer');
+    if (act === 'burn') return t('salus.evActionBurn');
+    return t('salus.evActionUpdate');
+  }
+
+  function salusEventBadgeCls(ev) {
+    const act = String((ev && ev.action) || '');
+    const hasFhc = Array.isArray(ev && ev.fhc_numbers) && ev.fhc_numbers.length > 0;
+    if (hasFhc) return 'tag-verified';
+    if (act === 'mint') return 'tag-cobalt';
+    if (act === 'burn') return 'tag-pending';
+    return 'tag-shared';
+  }
+
+  function copyTextWithConfirm(text, statusElId) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(text).catch(function () {});
+    }
+    const el = statusElId ? document.getElementById(statusElId) : null;
+    if (el) {
+      el.hidden = false;
+      setTimeout(function () { if (el) el.hidden = true; }, 2200);
+    }
+  }
+
+  function isBrowserPushSupportedHttp() {
+    return Boolean(
+      window.location &&
+      (window.location.protocol === 'http:' || window.location.protocol === 'https:') &&
+      typeof window.Notification !== 'undefined'
+    );
+  }
+
+  function pollSalusTradesOnce() {
+    if (!isBrowserPushSupportedHttp() || !STATE.salusPushEnabled) return;
+    if (typeof window.fetch !== 'function') return;
+    window.fetch('./data/snapshot.json', { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (fresh) {
+        if (!fresh || !fresh.salus_trades || !Array.isArray(fresh.salus_trades.events)) return;
+        const prevEvents = getNonTestSalusEvents();
+        const prevIds = new Set(prevEvents.map(function (ev) { return ev.event_id; }));
+        const seen = getSeenSalusEventSet();
+        const freshNonTest = fresh.salus_trades.events.filter(function (ev) { return ev && !ev.is_likely_test; });
+        const brandNew = freshNonTest.filter(function (ev) { return ev.event_id && !prevIds.has(ev.event_id) && !seen.has(ev.event_id); });
+        if (brandNew.length && window.Notification && window.Notification.permission === 'granted') {
+          brandNew.slice(0, 3).forEach(function (ev) {
+            try {
+              const notif = new window.Notification(ev.headline || 'New Salus Trade on IOTA Mainnet', {
+                body: (ev.material || 'Metal') + ' · ' + (ev.form_type || '') + ' · ' + fmtUtcWd(ev.timestamp_utc),
+                tag: ev.event_id
+              });
+              notif.onclick = function () {
+                try { window.focus(); } catch (e) {}
+                openEntityDossier('salus-platform', true, { tradeId: ev.object_id });
+              };
+            } catch (e) { /* safe fallback */ }
+          });
+        }
+        STATE.data.salus_trades = fresh.salus_trades;
+        renderSalusAlertBell();
+        if (STATE.selectedEntityId === 'salus-platform') renderRealWorld();
+      })
+      .catch(function () {});
+  }
+
+  function syncSalusPollTimer() {
+    if (salusPollTimerId) {
+      clearInterval(salusPollTimerId);
+      salusPollTimerId = null;
+    }
+    if (STATE.salusPushEnabled && isBrowserPushSupportedHttp() && window.Notification.permission === 'granted') {
+      salusPollTimerId = setInterval(pollSalusTradesOnce, 15 * 60 * 1000);
+    }
+  }
+
+  function restoreSalusPushState() {
+    try {
+      const saved = window.localStorage && window.localStorage.getItem(SALUS_PUSH_STORAGE_KEY);
+      STATE.salusPushEnabled = Boolean(saved === '1' && isBrowserPushSupportedHttp() && window.Notification.permission === 'granted');
+      syncSalusPollTimer();
+    } catch (e) {
+      STATE.salusPushEnabled = false;
+    }
+  }
+
+  function toggleSalusPushAlerts() {
+    if (!isBrowserPushSupportedHttp()) return;
+    if (STATE.salusPushEnabled) {
+      STATE.salusPushEnabled = false;
+      try { if (window.localStorage) window.localStorage.setItem(SALUS_PUSH_STORAGE_KEY, '0'); } catch (e) {}
+      syncSalusPollTimer();
+      renderSalusAlertBell();
+      return;
+    }
+    if (window.Notification.permission === 'granted') {
+      STATE.salusPushEnabled = true;
+      try { if (window.localStorage) window.localStorage.setItem(SALUS_PUSH_STORAGE_KEY, '1'); } catch (e) {}
+      syncSalusPollTimer();
+      renderSalusAlertBell();
+      return;
+    }
+    if (window.Notification.permission === 'denied') {
+      renderSalusAlertBell();
+      return;
+    }
+    try {
+      const res = window.Notification.requestPermission();
+      if (res && typeof res.then === 'function') {
+        res.then(function (perm) {
+          STATE.salusPushEnabled = perm === 'granted';
+          try { if (window.localStorage) window.localStorage.setItem(SALUS_PUSH_STORAGE_KEY, STATE.salusPushEnabled ? '1' : '0'); } catch (e) {}
+          syncSalusPollTimer();
+          renderSalusAlertBell();
+        });
+      }
+    } catch (e) { /* safe fallback */ }
+  }
+
+  function closeSalusAlertPopover() {
+    if (!STATE.salusAlertsOpen) return;
+    STATE.salusAlertsOpen = false;
+    renderSalusAlertBell();
+  }
+
+  function renderSalusAlertBell() {
+    const btn = document.getElementById('btn-salus-alerts');
+    const badge = document.getElementById('salus-unread-badge');
+    const pop = document.getElementById('salus-alert-popover');
+    if (!btn || !badge || !pop) return;
+
+    const events = getNonTestSalusEvents();
+    const seen = getSeenSalusEventSet();
+    const unread = events.filter(function (ev) { return !seen.has(ev.event_id); });
+
+    btn.setAttribute('title', t('salus.bellTitle'));
+    btn.setAttribute('aria-expanded', STATE.salusAlertsOpen ? 'true' : 'false');
+    btn.classList.toggle('is-open', Boolean(STATE.salusAlertsOpen));
+
+    badge.textContent = String(unread.length);
+    badge.setAttribute('data-unread-count', String(unread.length));
+    badge.hidden = unread.length === 0;
+
+    pop.hidden = !STATE.salusAlertsOpen;
+    if (!STATE.salusAlertsOpen) return;
+
+    const httpOk = isBrowserPushSupportedHttp();
+    const perm = (httpOk && window.Notification) ? window.Notification.permission : 'unsupported';
+    const pushBtnLabel = !httpOk
+      ? t('salus.pushUnavailable')
+      : perm === 'denied'
+        ? t('salus.pushDenied')
+        : STATE.salusPushEnabled
+          ? t('salus.pushEnabled')
+          : t('salus.pushEnable');
+    const pushDisabled = !httpOk || perm === 'denied';
+    const pushBtnCls = STATE.salusPushEnabled ? 'rail-action-btn is-active-emerald' : 'rail-action-btn';
+
+    pop.innerHTML =
+      '<div class="alert-pop-head">' +
+        '<span class="alert-pop-title"><span class="live-square"></span>' + escHtml(t('salus.popTitle')) + '</span>' +
+        (unread.length > 0
+          ? '<button type="button" class="text-link-btn" id="btn-salus-alerts-mark-read">' + escHtml(t('salus.markAllRead')) + '</button>'
+          : '') +
+      '</div>' +
+      '<div class="alert-pop-list">' +
+        (events.length
+          ? events.map(function (ev) {
+              const isUnr = !seen.has(ev.event_id);
+              const shortRef = String(ev.dwr_uuid || ev.object_id || '').slice(0, 8);
+              return (
+                '<div class="alert-pop-item ' + (isUnr ? 'is-unread' : '') + '">' +
+                  '<button type="button" class="alert-pop-item-main" data-salus-alert-open="' + escHtml(ev.object_id) + '" data-salus-event-id="' + escHtml(ev.event_id) + '">' +
+                    '<div class="alert-pop-item-head">' +
+                      '<span class="tag-badge ' + salusEventBadgeCls(ev) + '">' + escHtml(salusEventActionLabel(ev)) + '</span>' +
+                      (isUnr ? '<span class="tag-badge tag-salus">' + escHtml(t('salus.unreadTag')) + '</span>' : '') +
+                    '</div>' +
+                    '<div class="alert-pop-item-title">' + escHtml((ev.material || 'Metal') + ' · ' + (ev.form_type || 'Concentrate') + ' (' + shortRef + ')') + '</div>' +
+                    '<div class="alert-pop-item-meta">' + escHtml(fmtUtcWd(ev.timestamp_utc)) + ' · ' + escHtml(fmtBurnIota(ev.comp_gas_iota)) + '</div>' +
+                  '</button>' +
+                  (ev.dwr_url
+                    ? '<a class="iotascan-pill alert-pop-item-ext" href="' + escHtml(ev.dwr_url) + '" target="_blank" rel="noopener noreferrer">' + escHtml(t('salus.openSalusApp')) + '</a>'
+                    : '') +
+                '</div>'
+              );
+            }).join('')
+          : '<div class="mono c-muted" style="padding:14px;font-size:11px;">' + escHtml(t('salus.emptyEvents')) + '</div>') +
+      '</div>' +
+      '<div class="alert-pop-push">' +
+        '<div class="alert-pop-push-copy">' +
+          '<div class="alert-pop-push-lbl">' + escHtml(t('salus.pushLabel')) + '</div>' +
+          '<div class="alert-pop-push-sub">' + escHtml(httpOk ? t('salus.pushSubHttp') : t('salus.pushSubFile')) + '</div>' +
+        '</div>' +
+        '<button type="button" class="' + pushBtnCls + '" id="btn-salus-push-toggle"' + (pushDisabled ? ' disabled' : '') + '>' + escHtml(pushBtnLabel) + '</button>' +
+      '</div>' +
+      '<div class="alert-pop-feeds">' +
+        '<div class="alert-pop-feeds-title">' + escHtml(t('salus.feedsTitle')) + '</div>' +
+        '<div class="alert-pop-feeds-desc">' + escHtml(t('salus.feedsDesc')) + '</div>' +
+        '<div class="alert-pop-feeds-row">' +
+          '<a class="iotascan-pill" href="./feeds/salus-trades.xml" target="_blank" rel="noopener noreferrer">' + escHtml(t('salus.atomFeed')) + '</a>' +
+          '<a class="iotascan-pill" href="./feeds/salus-trades.json" target="_blank" rel="noopener noreferrer">' + escHtml(t('salus.jsonFeed')) + '</a>' +
+          '<button type="button" class="rail-action-btn" data-copy-feed="rss" data-copy-status-id="salus-pop-copy-status">' + escHtml(t('salus.copyRss')) + '</button>' +
+          '<button type="button" class="rail-action-btn" data-copy-feed="json" data-copy-status-id="salus-pop-copy-status">' + escHtml(t('salus.copyJson')) + '</button>' +
+          '<span class="copy-confirm-pill" id="salus-pop-copy-status" hidden>' + escHtml(t('salus.copied')) + '</span>' +
+        '</div>' +
+      '</div>';
+  }
+
+  /* ------------------------------------------------------------------------
      Header Telemetry & Static Labels
      ------------------------------------------------------------------------ */
   function renderHeader() {
@@ -1220,6 +1565,8 @@
 
     const qInp = document.getElementById('quick-search-input');
     if (qInp) qInp.setAttribute('placeholder', t('search.placeholder'));
+
+    renderSalusAlertBell();
   }
 
   /* ------------------------------------------------------------------------
@@ -2507,6 +2854,408 @@
         '</div>';
     }
 
+    /* [ 02A ] SALUS DIGITAL WAREHOUSE RECEIPTS & LIVE TRADE LEDGER (salus-platform) */
+    let salusLedgerSectionHtml = '';
+    if (e.id === 'salus-platform' && STATE.data && STATE.data.salus_trades) {
+      const st = STATE.data.salus_trades;
+      const sum = st.summary || {};
+      const ctx = st.company_reported_context || {};
+      const allV2 = Array.isArray(st.v2_trades) ? st.v2_trades : [];
+      const liveV2 = allV2.filter(function (tr) { return tr && !tr.is_likely_test; });
+      const shownV2 = STATE.salusShowTest ? allV2 : liveV2;
+      const v1 = st.v1_legacy || {};
+      const v1Parcels = Array.isArray(v1.parcels) ? v1.parcels : [];
+      const genP = v1.genesis_parcel_highlight || null;
+
+      // Default expanded trade: ?trade=<id> target, else first live financed trade (or first live trade)
+      const defaultExpandId = STATE.selectedSalusTradeId || (
+        (liveV2.find(function (tr) { return (tr.funder_holding_certificates || []).length > 0; }) || liveV2[0] || {}).object_id
+      ) || null;
+
+      const fhcSample = (liveV2.find(function (tr) { return (tr.funder_holding_certificates || []).length > 0; }) || {});
+      const firstFhcNum = (fhcSample.funder_holding_certificates && fhcSample.funder_holding_certificates[0] && fhcSample.funder_holding_certificates[0].number) || 'FHC';
+
+      const salusChartsApi = (window.IOTA_CHARTS && typeof window.IOTA_CHARTS.renderSalusTradeTimelineChart === 'function')
+        ? window.IOTA_CHARTS
+        : ((window.IotaCharts && typeof window.IotaCharts.renderSalusTradeTimelineChart === 'function') ? window.IotaCharts : null);
+      const salusChartSvg = salusChartsApi ? salusChartsApi.renderSalusTradeTimelineChart(st, { lang: STATE.lang }) : '';
+
+      // Helper to merge Salus App operational_timeline + IOTA L1 lifecycle_events chronologically
+      function buildUnifiedTimelineRows(tr) {
+        const rows = [];
+        const dp = tr.dwr_page || {};
+        (dp.operational_timeline || []).forEach(function (op) {
+          if (!op || !op.timestamp_utc) return;
+          rows.push({
+            ts: op.timestamp_utc,
+            orderBias: 0,
+            src: 'app',
+            label: op.event || 'Operational Event',
+            gasStr: '—',
+            linkUrl: tr.dwr_url || '',
+            linkLabel: t('salus.openSalusApp')
+          });
+        });
+        (tr.lifecycle_events || []).forEach(function (ev) {
+          if (!ev || !ev.timestamp_utc) return;
+          let lbl = 'nft::' + (ev.action || 'call');
+          if (ev.action === 'transfer' || ev.action === 'transfer_with_metadata') {
+            lbl += ev.owner_identity ? (' → ' + ev.owner_identity) : (ev.recipient ? (' → ' + tinyAddr(ev.recipient)) : '');
+          } else if (ev.action === 'update_metadata' && ev.metadata_snapshot) {
+            const ms = ev.metadata_snapshot;
+            const bits = [];
+            if (ms.custody && ms.custody.stage) bits.push('Custody: ' + ms.custody.stage);
+            if (Array.isArray(ms.funderHoldingCertificates) && ms.funderHoldingCertificates.length) {
+              bits.push(ms.funderHoldingCertificates.map(function (c) { return c.number; }).join(', '));
+            }
+            if (bits.length) lbl += ' · ' + bits.join(' · ');
+          }
+          const compVal = Number(ev.comp_gas_iota || 0);
+          const netVal = Number(ev.net_gas_iota || 0);
+          rows.push({
+            ts: ev.timestamp_utc,
+            orderBias: 1,
+            src: 'chain',
+            label: lbl,
+            gasStr: fmtDec(compVal, 3) + ' / ' + fmtDec(netVal, 4) + ' IOTA',
+            linkUrl: ev.explorer_url || ('https://iotascan.com/mainnet/tx/' + ev.tx_digest),
+            linkLabel: 'tx ↗'
+          });
+        });
+        rows.sort(function (a, b) {
+          const cmp = String(a.ts).localeCompare(String(b.ts));
+          return cmp !== 0 ? cmp : (a.orderBias - b.orderBias);
+        });
+        return rows;
+      }
+
+      const v2CardsHtml = shownV2.map(function (tr) {
+        const oid = tr.object_id || '';
+        const isLive = tr.status === 'live';
+        const isTest = Boolean(tr.is_likely_test || tr.status === 'burned');
+        const fhcs = Array.isArray(tr.funder_holding_certificates) ? tr.funder_holding_certificates : [];
+        const isFinanced = Boolean(fhcs.length > 0 || (tr.dwr_page && tr.dwr_page.financing_accepted));
+        const isListed = Boolean(tr.dwr_page && tr.dwr_page.listed_on_marketplace);
+        const isHighlighted = Boolean(STATE.selectedSalusTradeId && STATE.selectedSalusTradeId === oid);
+        const isExpanded = Object.prototype.hasOwnProperty.call(STATE.salusExpandedTrades, oid)
+          ? Boolean(STATE.salusExpandedTrades[oid])
+          : (oid === defaultExpandId);
+        const showPreview = Boolean(isLive && !isTest && STATE.salusPreviewIframes[oid]);
+        const shortUuid = String(tr.dwr_uuid || oid).slice(0, 8);
+        const cardCls = 'salus-trade-card' + (isFinanced ? ' is-financed' : '') + (isTest ? ' is-test' : '') + (isHighlighted ? ' is-highlighted' : '');
+
+        const badgesHtml = [
+          isTest
+            ? '<span class="tag-badge tag-pending">' + escHtml(t('salus.badgeTest')) + '</span>'
+            : '<span class="tag-badge tag-cobalt">' + escHtml(t('salus.badgeLive')) + '</span>',
+          isFinanced
+            ? '<span class="tag-badge tag-verified">' + escHtml(t('salus.badgeFinanced', { fhc: fhcs.length ? fhcs[0].number : 'FINANCED' })) + '</span>'
+            : '',
+          isListed
+            ? '<span class="tag-badge tag-shared">' + escHtml(t('salus.badgeMarketplace')) + '</span>'
+            : '',
+          tr.custody_stage
+            ? '<span class="tag-badge tag-watch">' + escHtml(t('salus.badgeCustody', { stage: tr.custody_stage })) + '</span>'
+            : ''
+        ].join('');
+
+        let bodyHtml = '';
+        if (isExpanded) {
+          const tlRows = buildUnifiedTimelineRows(tr);
+          const fhcHtml = (fhcs.length || tr.custody_stage)
+            ? '<div class="salus-fhc-card">' +
+                '<div class="salus-sub-label c-emerald" style="margin-bottom:4px;">' + escHtml(t('salus.fhcTitle')) + '</div>' +
+                '<div class="salus-fhc-grid">' +
+                  '<div><div class="salus-fhc-cell-k">' + escHtml(t('salus.fhcNumber')) + '</div><div class="salus-fhc-cell-v c-emerald">' + escHtml(fhcs.length ? fhcs[0].number : '—') + '</div></div>' +
+                  '<div><div class="salus-fhc-cell-k">' + escHtml(t('salus.fhcIssued')) + '</div><div class="salus-fhc-cell-v">' + escHtml(fhcs.length && fhcs[0].issued ? fmtDateWd(fhcs[0].issued) : '—') + '</div></div>' +
+                  '<div><div class="salus-fhc-cell-k">' + escHtml(t('salus.fhcStage')) + '</div><div class="salus-fhc-cell-v">' + escHtml(tr.custody_stage || '—') + '</div></div>' +
+                  '<div><div class="salus-fhc-cell-k">' + escHtml(t('salus.fhcDigest')) + '</div><div class="salus-fhc-cell-v" style="font-size:10.5px;">' + escHtml(fhcs.length && fhcs[0].digest ? (fhcs[0].digest.slice(0, 24) + '…') : '—') + '</div></div>' +
+                '</div>' +
+              '</div>'
+            : '';
+
+          const iframeHtml = showPreview && tr.dwr_url
+            ? '<div class="salus-iframe-wrap" id="salus-preview-' + escHtml(shortUuid) + '">' +
+                '<div class="salus-iframe-bar">' +
+                  '<span>' + escHtml(t('salus.previewBarNote')) + ' <strong>' + escHtml(tr.dwr_url) + '</strong></span>' +
+                  '<div class="controls-row">' +
+                    '<a class="iotascan-pill" href="' + escHtml(tr.dwr_url) + '" target="_blank" rel="noopener noreferrer">' + escHtml(t('salus.previewPopout')) + '</a>' +
+                    '<button type="button" class="rail-action-btn" data-salus-toggle-preview="' + escHtml(oid) + '">' + escHtml(t('salus.btnHidePreview')) + '</button>' +
+                  '</div>' +
+                '</div>' +
+                '<iframe class="salus-iframe" src="' + escHtml(tr.dwr_url) + '" loading="lazy" referrerpolicy="no-referrer" title="Salus DWR Verification Page ' + escHtml(shortUuid) + '"></iframe>' +
+              '</div>'
+            : '';
+
+          bodyHtml =
+            '<div class="salus-trade-body">' +
+              iframeHtml +
+              fhcHtml +
+              '<div class="salus-sub-block">' +
+                '<div class="salus-sub-label">' + escHtml(t('salus.tlTitle')) + '</div>' +
+                '<div class="table-wrap">' +
+                  '<table class="swiss-table compact-table">' +
+                    '<thead><tr>' +
+                      '<th>' + escHtml(t('salus.tlColTime')) + '</th>' +
+                      '<th>' + escHtml(t('salus.tlColSrc')) + '</th>' +
+                      '<th>' + escHtml(t('salus.tlColEvent')) + '</th>' +
+                      '<th class="num-col">' + escHtml(t('salus.tlColGas')) + '</th>' +
+                      '<th class="num-col">' + escHtml(t('salus.tlColLink')) + '</th>' +
+                    '</tr></thead>' +
+                    '<tbody>' +
+                      tlRows.map(function (row) {
+                        return (
+                          '<tr>' +
+                            '<td class="mono nowrap c-sec">' + escHtml(fmtUtcWd(row.ts)) + '</td>' +
+                            '<td class="nowrap"><span class="tag-badge ' + (row.src === 'chain' ? 'tag-verified' : 'tag-cobalt') + '">' + escHtml(row.src === 'chain' ? t('salus.tlSrcChain') : t('salus.tlSrcApp')) + '</span></td>' +
+                            '<td style="font-weight:500;">' + escHtml(row.label) + '</td>' +
+                            '<td class="num-col mono nowrap c-sec">' + escHtml(row.gasStr) + '</td>' +
+                            '<td class="num-col nowrap">' + (row.linkUrl ? '<a class="iotascan-pill" href="' + escHtml(row.linkUrl) + '" target="_blank" rel="noopener noreferrer">' + escHtml(row.linkLabel) + '</a>' : '—') + '</td>' +
+                          '</tr>'
+                        );
+                      }).join('') +
+                    '</tbody>' +
+                  '</table>' +
+                '</div>' +
+              '</div>' +
+              '<div class="salus-sub-block">' +
+                '<div class="salus-sub-label">' + escHtml(t('salus.proofTitle')) + '</div>' +
+                '<div class="salus-proof-grid">' +
+                  '<div class="salus-proof-cell">' +
+                    '<div class="salus-proof-k">' + escHtml(t('salus.proofObjId')) + '</div>' +
+                    '<div class="salus-proof-v"><a class="iotascan-link" href="' + escHtml(tr.explorer_object_url || ('https://iotascan.com/mainnet/object/' + oid)) + '" target="_blank" rel="noopener noreferrer">' + escHtml(oid) + ' ↗</a></div>' +
+                  '</div>' +
+                  '<div class="salus-proof-cell">' +
+                    '<div class="salus-proof-k">' + escHtml(t('salus.proofUuid')) + '</div>' +
+                    '<div class="salus-proof-v">' + escHtml(tr.dwr_uuid || '—') + '</div>' +
+                  '</div>' +
+                  '<div class="salus-proof-cell">' +
+                    '<div class="salus-proof-k">' + escHtml(t('salus.proofDoc')) + '</div>' +
+                    '<div class="salus-proof-v">' + escHtml(tr.encoding_format || 'application/pdf') + ' · ' + escHtml(tr.document_digest_sri || '—') + '</div>' +
+                  '</div>' +
+                  '<div class="salus-proof-cell">' +
+                    '<div class="salus-proof-k">' + escHtml(t('salus.proofIssuer')) + '</div>' +
+                    '<div class="salus-proof-v"><a class="iotascan-link" href="https://iotascan.com/mainnet/account/' + escHtml(tr.issuer || '') + '" target="_blank" rel="noopener noreferrer">' + escHtml(shortAddr(tr.issuer)) + ' ↗</a> · <strong>' + escHtml(tr.issuer_identity || 'salus-system') + '</strong></div>' +
+                  '</div>' +
+                  '<div class="salus-proof-cell">' +
+                    '<div class="salus-proof-k">' + escHtml(t('salus.proofHolder')) + '</div>' +
+                    '<div class="salus-proof-v">' +
+                      (tr.current_owner
+                        ? '<a class="iotascan-link" href="https://iotascan.com/mainnet/account/' + escHtml(tr.current_owner) + '" target="_blank" rel="noopener noreferrer">' + escHtml(shortAddr(tr.current_owner)) + ' ↗</a> · '
+                        : '') +
+                      '<strong>' + escHtml(tr.current_owner_identity || (isTest ? 'Burned' : '—')) + '</strong>' +
+                      '<div class="c-muted" style="font-size:9.5px;margin-top:3px;">' + escHtml(t('salus.proofHolderNote')) + '</div>' +
+                    '</div>' +
+                  '</div>' +
+                  '<div class="salus-proof-cell">' +
+                    '<div class="salus-proof-k">' + escHtml(t('salus.proofSponsor')) + ' &amp; ' + escHtml(t('salus.proofGas')) + '</div>' +
+                    '<div class="salus-proof-v"><a class="iotascan-link" href="https://iotascan.com/mainnet/account/' + escHtml(st.v2_gas_sponsor || '') + '" target="_blank" rel="noopener noreferrer">' + escHtml(shortAddr(st.v2_gas_sponsor)) + ' ↗</a> · ' + escHtml(fmtDec(tr.comp_gas_burned_iota, 3) + ' IOTA burned / ' + fmtDec(tr.net_gas_iota, 4) + ' IOTA net') + '</div>' +
+                  '</div>' +
+                '</div>' +
+              '</div>' +
+            '</div>';
+        }
+
+        return (
+          '<div class="' + cardCls + '" data-salus-trade-id="' + escHtml(oid) + '">' +
+            '<div class="salus-trade-head">' +
+              '<div class="salus-trade-id-col">' +
+                '<div class="salus-trade-title-row">' +
+                  '<span class="salus-trade-material">' + escHtml((tr.material || 'Metal') + ' · ' + (tr.form_type || 'Concentrate')) + '</span>' +
+                  badgesHtml +
+                '</div>' +
+                '<div class="salus-trade-meta">' +
+                  '<span>DWR <strong>' + escHtml(shortUuid) + '</strong></span>' +
+                  '<span>·</span>' +
+                  '<span>' + escHtml(fmtUtcWd(tr.last_updated_utc || tr.minted_at_utc)) + '</span>' +
+                  '<span>·</span>' +
+                  '<span>' + fmtInt(tr.tx_count) + ' TX</span>' +
+                  '<span>·</span>' +
+                  '<span class="c-ochre">' + escHtml(fmtDec(tr.comp_gas_burned_iota, 3) + ' IOTA') + '</span>' +
+                '</div>' +
+              '</div>' +
+              '<div class="salus-trade-actions">' +
+                '<button type="button" class="cta-btn cta-btn-sm" data-salus-toggle-trade="' + escHtml(oid) + '" aria-expanded="' + (isExpanded ? 'true' : 'false') + '">' + escHtml(isExpanded ? t('salus.btnHide') : t('salus.btnInspect')) + '</button>' +
+                (isLive && !isTest && tr.dwr_url
+                  ? '<a class="dossier-ext-link" href="' + escHtml(tr.dwr_url) + '" target="_blank" rel="noopener noreferrer">' + escHtml(t('salus.btnOpenApp')) + '</a>' +
+                    '<button type="button" class="rail-action-btn" data-salus-toggle-preview="' + escHtml(oid) + '" aria-expanded="' + (showPreview ? 'true' : 'false') + '">' + escHtml(showPreview ? t('salus.btnHidePreview') : t('salus.btnPreviewApp')) + '</button>'
+                  : '') +
+              '</div>' +
+            '</div>' +
+            bodyHtml +
+          '</div>'
+        );
+      }).join('');
+
+      // v1 Legacy Archive table filter counts & rows
+      const v1OreCnt = v1Parcels.filter(function (p) { return p.form_type === 'Ore'; }).length;
+      const v1ConcCnt = v1Parcels.filter(function (p) { return p.form_type === 'Concentrate'; }).length;
+      const v1TfCnt = v1Parcels.filter(function (p) { return String(p.current_owner_identity || '').indexOf('tfcapital-') === 0; }).length;
+      const v1PriCnt = v1Parcels.filter(function (p) { return String(p.current_owner_identity || '').indexOf('pri-') === 0; }).length;
+      const v1Flt = STATE.salusV1Filter || 'all';
+      const filteredV1 = v1Parcels.filter(function (p) {
+        if (v1Flt === 'ore') return p.form_type === 'Ore';
+        if (v1Flt === 'conc') return p.form_type === 'Concentrate';
+        if (v1Flt === 'tf') return String(p.current_owner_identity || '').indexOf('tfcapital-') === 0;
+        if (v1Flt === 'pri') return String(p.current_owner_identity || '').indexOf('pri-') === 0;
+        return true;
+      });
+
+      salusLedgerSectionHtml =
+        '<div class="salus-ledger-section" id="salus-trade-ledger">' +
+          '<div class="sec-head" style="margin-bottom:16px;">' +
+            '<div>' +
+              '<div class="sec-kicker">' + escHtml(t('salus.kicker')) + '</div>' +
+              '<h2 class="sec-title" style="font-size:21px;">' + escHtml(t('salus.title')) + '</h2>' +
+              '<div class="rw-sub-desc" style="margin-top:4px;">' + escHtml(t('salus.sub')) + '</div>' +
+            '</div>' +
+            '<div class="salus-subscribe-bar">' +
+              '<a class="dossier-ext-link" href="./feeds/salus-trades.xml" target="_blank" rel="noopener noreferrer">' + escHtml(t('salus.atomFeed')) + '</a>' +
+              '<a class="dossier-ext-link" href="./feeds/salus-trades.json" target="_blank" rel="noopener noreferrer">' + escHtml(t('salus.jsonFeed')) + '</a>' +
+              '<button type="button" class="rail-action-btn" id="btn-salus-copy-rss" data-copy-feed="rss" data-copy-status-id="salus-ledger-copy-status">' + escHtml(t('salus.copyRss')) + '</button>' +
+              '<span class="copy-confirm-pill" id="salus-ledger-copy-status" hidden>' + escHtml(t('salus.copied')) + '</span>' +
+            '</div>' +
+          '</div>' +
+
+          /* 4-Cell Verified On-Chain KPI Strip */
+          '<div class="scorecard-grid-4" id="salus-kpi-strip">' +
+            '<div class="score-card accent-cobalt">' +
+              '<div class="score-kicker">' + escHtml(t('salus.kpi1Lbl')) + '</div>' +
+              '<div class="score-val c-cobalt">' + fmtInt(sum.total_mainnet_nfts_all_time || 33) + '<span class="score-unit">NFTS</span></div>' +
+              '<div class="score-sub">' + escHtml(t('salus.kpi1Sub', { v2Live: fmtInt(sum.v2_live_nfts), v1Live: fmtInt(sum.v1_legacy_live_nfts), v2Burned: fmtInt(sum.v2_burned_nfts) })) + '</div>' +
+            '</div>' +
+            '<div class="score-card accent-emerald">' +
+              '<div class="score-kicker">' + escHtml(t('salus.kpi2Lbl')) + '</div>' +
+              '<div class="score-val c-emerald">' + fmtInt(sum.v2_fhc_issued_count || 0) + '<span class="score-unit">FHC</span></div>' +
+              '<div class="score-sub">' + escHtml(t('salus.kpi2Sub', { fin: fmtInt(sum.v2_financed_count), fhc: firstFhcNum })) + '</div>' +
+            '</div>' +
+            '<div class="score-card accent-ochre">' +
+              '<div class="score-kicker">' + escHtml(t('salus.kpi3Lbl')) + '</div>' +
+              '<div class="score-val c-ochre">100%</div>' +
+              '<div class="score-sub">' + escHtml(t('salus.kpi3Sub', { comp: fmtDec(sum.v2_comp_gas_burned_iota || 0, 3) + ' IOTA', net: fmtDec(sum.v2_net_gas_iota || 0, 4) + ' IOTA', tx: fmtInt(sum.v2_total_txs) })) + '</div>' +
+            '</div>' +
+            '<div class="score-card accent-teal">' +
+              '<div class="score-kicker">' + escHtml(t('salus.kpi4Lbl')) + '</div>' +
+              '<div class="score-val" style="font-size:17px;">' + escHtml(fmtUtcWd(sum.v2_last_activity_utc)) + '</div>' +
+              '<div class="score-sub">' + escHtml(t('salus.kpi4Sub')) + '</div>' +
+            '</div>' +
+          '</div>' +
+
+          /* Honest Company-Reported Context Strip */
+          '<div class="salus-context-box" id="salus-company-context">' +
+            '<div class="salus-context-head">' +
+              '<span class="mono c-cobalt" style="font-size:10px;font-weight:600;letter-spacing:0.06em;">' + escHtml(t('salus.ctxBadge')) + '</span>' +
+              (ctx.source_url ? '<a class="iotascan-pill" href="' + escHtml(ctx.source_url) + '" target="_blank" rel="noopener noreferrer">' + escHtml(t('salus.ctxSourceLink')) + '</a>' : '') +
+            '</div>' +
+            '<div>' + escHtml(t('salus.ctxBody', {
+              vol: fmtCompactUsd(ctx.reported_volume_usd_min || 5000000),
+              commodities: (ctx.commodities || ['Tantalum', 'Tin', 'Niobium']).join(', '),
+              trades: fmtInt(ctx.reported_trades_count || 80),
+              total: fmtInt(sum.total_mainnet_nfts_all_time || 33),
+              v1: fmtInt(sum.v1_legacy_live_nfts || 30),
+              v2: fmtInt(sum.v2_total_nfts || 3)
+            })) + '</div>' +
+            '<div class="salus-context-privacy">' + escHtml(t('salus.ctxPrivacyNote')) + '</div>' +
+          '</div>' +
+
+          /* Trade History Chart Container */
+          (salusChartSvg
+            ? '<div class="salus-timeline-chart-card">' +
+                '<div class="tier2-top" style="margin-bottom:8px;">' +
+                  '<div>' +
+                    '<div class="sec-kicker" style="margin-bottom:2px;">' + escHtml(t('salus.chartKicker')) + '</div>' +
+                    '<div class="mono" style="font-size:11px;font-weight:500;color:#000000;">' + escHtml(t('salus.chartTitle', { total: fmtInt(sum.total_mainnet_nfts_all_time || 33) })) + '</div>' +
+                  '</div>' +
+                '</div>' +
+                '<div id="salus-trade-timeline-chart">' + salusChartSvg + '</div>' +
+                '<div class="chart-footnote"><span>' + escHtml(t('salus.chartNote')) + '</span></div>' +
+              '</div>'
+            : '<div id="salus-trade-timeline-chart"></div>') +
+
+          /* Live Salus v2 Trade Cards & Deep Inspector */
+          '<div id="salus-v2-trades">' +
+            '<div class="salus-v2-toolbar">' +
+              '<div class="salus-v2-title">' + escHtml(t('salus.v2Title')) + '</div>' +
+              '<div class="seg-toggle seg-toggle-sm" role="group" aria-label="Salus v2 trade filter" id="salus-v2-filter-toggle">' +
+                '<button type="button" class="seg-btn ' + (!STATE.salusShowTest ? 'active' : '') + '" data-salus-v2-filter="live">' + escHtml(t('salus.filterLive', { n: liveV2.length })) + '</button>' +
+                '<button type="button" class="seg-btn ' + (STATE.salusShowTest ? 'active' : '') + '" data-salus-v2-filter="all">' + escHtml(t('salus.filterAll', { n: allV2.length })) + '</button>' +
+              '</div>' +
+            '</div>' +
+            v2CardsHtml +
+          '</div>' +
+
+          /* Salus v1 Legacy Archive */
+          '<div class="salus-v1-box" id="salus-v1-archive">' +
+            '<div class="salus-v2-title" style="margin-bottom:4px;">' + escHtml(t('salus.v1Title', { n: fmtInt(v1.live_nfts || v1Parcels.length) })) + '</div>' +
+            '<div style="font-size:12px;color:#4A4A4A;line-height:1.5;">' + escHtml(t('salus.v1Sub', {
+              start: fmtDateOnly(v1.first_mint_utc || '2025-09-26'),
+              end: (v1.date_range_utc && v1.date_range_utc[1]) || '2026-04-14',
+              pkgs: fmtInt(v1.packages_by_deployer || 60),
+              lastTx: fmtDateOnly(v1.last_transfer_utc || '2026-07-22'),
+              n: fmtInt(v1.live_nfts || v1Parcels.length)
+            })) + '</div>' +
+            (genP
+              ? '<div class="salus-genesis-card">' +
+                  '<div>' +
+                    '<div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:4px;">' +
+                      '<span class="tag-badge tag-hft">' + escHtml(t('salus.v1GenesisBadge')) + '</span>' +
+                      '<strong style="font-size:13.5px;">' + escHtml(t('salus.v1GenesisTitle', { ref: genP.ref_code || 'TA-250530-PRI.001', mat: genP.material || 'Tantalum', form: genP.form_type || 'Concentrate', weight: fmtDec(genP.net_weight_kg || 474.5, 1) })) + '</strong>' +
+                    '</div>' +
+                    '<div class="mono c-sec" style="font-size:10.5px;">' + escHtml(t('salus.v1GenesisMeta', { date: fmtDateWd(genP.date_created_utc || '2025-09-25') })) + '</div>' +
+                  '</div>' +
+                  '<a class="iotascan-pill" href="' + escHtml(genP.explorer_object_url || ('https://iotascan.com/mainnet/object/' + genP.object_id)) + '" target="_blank" rel="noopener noreferrer">iotascan ↗</a>' +
+                '</div>'
+              : '') +
+            '<div class="salus-v1-pills">' +
+              '<span class="salus-v1-pill"><strong>' + fmtInt(v1.live_nfts || 30) + '</strong> Live v1 NFTs</span>' +
+              '<span class="salus-v1-pill"><strong>' + fmtInt(v1OreCnt) + '</strong> Metal Ore · <strong>' + fmtInt(v1ConcCnt - 1) + '</strong> Metal Concentrate · <strong>1</strong> Tantalum Concentrate</span>' +
+              '<span class="salus-v1-pill"><strong>' + fmtInt(v1TfCnt) + '</strong> tfcapital-… · <strong>' + fmtInt(v1PriCnt) + '</strong> pri-…</span>' +
+            '</div>' +
+            '<div class="salus-v1-toolbar">' +
+              '<button type="button" class="rail-action-btn" id="btn-salus-v1-toggle" aria-expanded="' + (STATE.salusV1Expanded ? 'true' : 'false') + '">' + escHtml(STATE.salusV1Expanded ? t('salus.v1BtnHide') : t('salus.v1BtnShow', { n: v1Parcels.length })) + '</button>' +
+              (STATE.salusV1Expanded
+                ? '<div class="seg-toggle seg-toggle-sm" role="group" aria-label="Salus v1 parcel filter" id="salus-v1-filter-toggle">' +
+                    '<button type="button" class="seg-btn ' + (v1Flt === 'all' ? 'active' : '') + '" data-salus-v1-filter="all">' + escHtml(t('salus.v1FilterAll', { n: v1Parcels.length })) + '</button>' +
+                    '<button type="button" class="seg-btn ' + (v1Flt === 'ore' ? 'active' : '') + '" data-salus-v1-filter="ore">' + escHtml(t('salus.v1FilterOre', { n: v1OreCnt })) + '</button>' +
+                    '<button type="button" class="seg-btn ' + (v1Flt === 'conc' ? 'active' : '') + '" data-salus-v1-filter="conc">' + escHtml(t('salus.v1FilterConc', { n: v1ConcCnt })) + '</button>' +
+                    '<button type="button" class="seg-btn ' + (v1Flt === 'tf' ? 'active' : '') + '" data-salus-v1-filter="tf">' + escHtml(t('salus.v1FilterTf', { n: v1TfCnt })) + '</button>' +
+                    '<button type="button" class="seg-btn ' + (v1Flt === 'pri' ? 'active' : '') + '" data-salus-v1-filter="pri">' + escHtml(t('salus.v1FilterPri', { n: v1PriCnt })) + '</button>' +
+                  '</div>'
+                : '') +
+            '</div>' +
+            (STATE.salusV1Expanded
+              ? '<div class="table-wrap" style="margin-top:12px;">' +
+                  '<table class="swiss-table compact-table" id="salus-v1-parcels-table">' +
+                    '<thead><tr>' +
+                      '<th>' + escHtml(t('salus.v1ColIdx')) + '</th>' +
+                      '<th>' + escHtml(t('salus.v1ColRef')) + '</th>' +
+                      '<th>' + escHtml(t('salus.v1ColMat')) + '</th>' +
+                      '<th>' + escHtml(t('salus.v1ColDate')) + '</th>' +
+                      '<th>' + escHtml(t('salus.v1ColHolder')) + '</th>' +
+                      '<th class="num-col">' + escHtml(t('salus.v1ColExplorer')) + '</th>' +
+                    '</tr></thead>' +
+                    '<tbody>' +
+                      filteredV1.map(function (vp) {
+                        const isGen = vp.parcel_index === 1;
+                        return (
+                          '<tr>' +
+                            '<td class="mono c-muted">#' + fmtInt(vp.parcel_index) + '</td>' +
+                            '<td class="mono nowrap" style="font-weight:' + (isGen ? '600' : '400') + ';">' + escHtml(vp.ref_code || (vp.dwr_uuid ? vp.dwr_uuid.slice(0, 13) + '…' : tinyAddr(vp.object_id))) + '</td>' +
+                            '<td class="nowrap">' + escHtml((vp.material || 'Metal') + ' · ' + (vp.form_type || 'Ore')) + (vp.net_weight_kg != null ? ' <strong class="mono c-ochre">(' + fmtDec(vp.net_weight_kg, 1) + ' kg)</strong>' : '') + '</td>' +
+                            '<td class="mono nowrap c-sec">' + escHtml(fmtDateWd(vp.date_created_utc)) + '</td>' +
+                            '<td class="mono nowrap c-sec" style="font-size:10.5px;">' + escHtml(String(vp.current_owner_identity || '—').slice(0, 18) + '…') + '</td>' +
+                            '<td class="num-col nowrap"><a class="iotascan-pill" href="' + escHtml(vp.explorer_object_url || ('https://iotascan.com/mainnet/object/' + vp.object_id)) + '" target="_blank" rel="noopener noreferrer">nft ↗</a></td>' +
+                          '</tr>'
+                        );
+                      }).join('') +
+                    '</tbody>' +
+                  '</table>' +
+                '</div>'
+              : '') +
+          '</div>' +
+        '</div>';
+    }
+
     panel.innerHTML =
       '<div class="section-block" id="entity-dossier-view" data-dossier-id="' + escHtml(e.id) + '">' +
         '<div class="dossier-topbar">' +
@@ -2578,6 +3327,9 @@
             '<div class="win-kpi-sub">30D: ' + escHtml(senders30Str) + ' · ' + escHtml(t('realworld.dossier.kpiSendersSub', { last: fmtDateOnly(e.last_active_utc) })) + '</div>' +
           '</div>' +
         '</div>' +
+
+        /* [ 02A ] SALUS DIGITAL WAREHOUSE RECEIPTS & LIVE TRADE LEDGER (Salus Platform) */
+        salusLedgerSectionHtml +
 
         /* [ 02A ] PILOT CASE STUDY & 2027 ON-CHAIN WATCHLIST (IOTA Trade Finance) */
         tradeFinanceSectionHtml +
@@ -9129,26 +9881,51 @@
     closeInfoPopover();
   }
 
-  function openEntityDossier(entityId, updateHash) {
+  function openEntityDossier(entityId, updateHash, opts) {
     if (!findEntityRecord(entityId)) return;
+    const tradeId = (opts && opts.tradeId) ? String(opts.tradeId) : null;
     STATE.realMarketsOpen = false;
     STATE.activeDeepDive = null;
     STATE.selectedEntityId = entityId;
     STATE.dossierShowAllPkgs = false;
     STATE.activeTab = 'realworld';
+
+    if (entityId === 'salus-platform' && tradeId) {
+      STATE.selectedSalusTradeId = tradeId;
+      STATE.salusExpandedTrades[tradeId] = true;
+      const st = STATE.data && STATE.data.salus_trades;
+      if (st && Array.isArray(st.v2_trades)) {
+        const hit = st.v2_trades.find(function (tr) { return tr && tr.object_id === tradeId; });
+        if (hit && hit.is_likely_test) STATE.salusShowTest = true;
+      }
+    } else {
+      STATE.selectedSalusTradeId = null;
+    }
+
     renderRealWorld();
     syncPanelVisibility();
     if (updateHash !== false) {
-      const nextHash = '#project/' + encodeURIComponent(entityId);
+      const nextHash = '#project/' + encodeURIComponent(entityId) + (tradeId ? ('?trade=' + encodeURIComponent(tradeId)) : '');
       if (window.location.hash !== nextHash) window.location.hash = nextHash;
     }
-    window.scrollTo({ top: 0, behavior: 'auto' });
+    if (entityId === 'salus-platform' && tradeId) {
+      const card = document.querySelector('[data-salus-trade-id="' + tradeId.replace(/"/g, '') + '"]');
+      if (card && typeof card.scrollIntoView === 'function') {
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } else {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+    } else {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
     hideTooltip();
     closeInfoPopover();
+    closeSalusAlertPopover();
   }
 
   function closeEntityDossier(updateHash) {
     STATE.selectedEntityId = null;
+    STATE.selectedSalusTradeId = null;
     STATE.dossierShowAllPkgs = false;
     renderRealWorld();
     syncPanelVisibility();
@@ -9249,18 +10026,21 @@
   function syncFromHash() {
     if (!STATE.data) return;
     const h = window.location.hash || '';
-    if (h === '#real-markets') {
+    const parsed = parseHashRoute(h);
+    const hPath = parsed.path;
+    if (hPath === '#real-markets') {
       openRealMarketsForensics(STATE.rmOriginTab || 'defi', false);
       return;
     }
-    if (DEEP_DIVE_ROUTES[h]) {
-      openDeepDive(h, DEEP_DIVE_ROUTES[h].origin, false);
+    if (DEEP_DIVE_ROUTES[hPath]) {
+      openDeepDive(hPath, DEEP_DIVE_ROUTES[hPath].origin, false);
       return;
     }
-    if (h.indexOf('#project/') === 0) {
-      const id = decodeURIComponent(h.slice('#project/'.length));
+    if (hPath.indexOf('#project/') === 0) {
+      const id = decodeURIComponent(hPath.slice('#project/'.length));
+      const tradeId = parsed.params.trade || null;
       if (id && findEntityRecord(id)) {
-        openEntityDossier(id, false);
+        openEntityDossier(id, false, tradeId ? { tradeId: tradeId } : null);
         return;
       }
     }
@@ -9533,6 +10313,7 @@
       if (e.key === 'Escape') {
         if (STATE.quickSearchOpen) closeQuickSearch();
         if (STATE.activeExplainerKey) closeInfoPopover();
+        if (STATE.salusAlertsOpen) closeSalusAlertPopover();
         return;
       }
       if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -9545,8 +10326,45 @@
       }
     });
 
-    // Inline ⓘ Popover Global Click Delegation & Outside-Click Close
+    // Global Salus Alert Bell, Copy Feed URL, & Inline ⓘ Popover Click Delegation
     document.addEventListener('click', function (e) {
+      const bellBtn = e.target.closest('#btn-salus-alerts');
+      if (bellBtn) {
+        e.stopPropagation();
+        STATE.salusAlertsOpen = !STATE.salusAlertsOpen;
+        renderSalusAlertBell();
+        return;
+      }
+      if (e.target.closest('#btn-salus-alerts-mark-read')) {
+        markSalusEventsRead(getNonTestSalusEvents().map(function (ev) { return ev.event_id; }));
+        renderSalusAlertBell();
+        return;
+      }
+      if (e.target.closest('#btn-salus-push-toggle')) {
+        toggleSalusPushAlerts();
+        return;
+      }
+      const alertOpenBtn = e.target.closest('[data-salus-alert-open]');
+      if (alertOpenBtn) {
+        const oid = alertOpenBtn.getAttribute('data-salus-alert-open');
+        const evId = alertOpenBtn.getAttribute('data-salus-event-id');
+        if (evId) markSalusEventsRead([evId]);
+        STATE.salusAlertsOpen = false;
+        renderSalusAlertBell();
+        openEntityDossier('salus-platform', true, { tradeId: oid });
+        return;
+      }
+      const copyFeedBtn = e.target.closest('[data-copy-feed]');
+      if (copyFeedBtn) {
+        const kind = copyFeedBtn.getAttribute('data-copy-feed');
+        const statusId = copyFeedBtn.getAttribute('data-copy-status-id');
+        copyTextWithConfirm(getSalusFeedAbsoluteUrl(kind), statusId);
+        return;
+      }
+      if (STATE.salusAlertsOpen && !e.target.closest('#salus-alert-bell-wrap')) {
+        closeSalusAlertPopover();
+      }
+
       const closePopBtn = e.target.closest('#info-popover-close');
       if (closePopBtn) {
         closeInfoPopover();
@@ -9630,7 +10448,49 @@
         return;
       }
 
-      // Live On-Chain Signal Feed Controls (Overview)
+      // Live On-Chain Signal Feed & Salus Trade Ledger Controls
+      const salusTradeTargetBtn = e.target.closest('[data-salus-trade-target]');
+      if (salusTradeTargetBtn) {
+        openEntityDossier('salus-platform', true, { tradeId: salusTradeTargetBtn.getAttribute('data-salus-trade-target') });
+        return;
+      }
+      const salusV2FltBtn = e.target.closest('[data-salus-v2-filter]');
+      if (salusV2FltBtn) {
+        STATE.salusShowTest = salusV2FltBtn.getAttribute('data-salus-v2-filter') === 'all';
+        renderRealWorld();
+        return;
+      }
+      const salusToggleTradeBtn = e.target.closest('[data-salus-toggle-trade]');
+      if (salusToggleTradeBtn) {
+        const oid = salusToggleTradeBtn.getAttribute('data-salus-toggle-trade');
+        if (oid) {
+          const curOpen = salusToggleTradeBtn.getAttribute('aria-expanded') === 'true';
+          STATE.salusExpandedTrades[oid] = !curOpen;
+          renderRealWorld();
+        }
+        return;
+      }
+      const salusTogglePrevBtn = e.target.closest('[data-salus-toggle-preview]');
+      if (salusTogglePrevBtn) {
+        const oid = salusTogglePrevBtn.getAttribute('data-salus-toggle-preview');
+        if (oid) {
+          STATE.salusPreviewIframes[oid] = !STATE.salusPreviewIframes[oid];
+          if (STATE.salusPreviewIframes[oid]) STATE.salusExpandedTrades[oid] = true;
+          renderRealWorld();
+        }
+        return;
+      }
+      if (e.target.closest('#btn-salus-v1-toggle')) {
+        STATE.salusV1Expanded = !STATE.salusV1Expanded;
+        renderRealWorld();
+        return;
+      }
+      const salusV1FltBtn = e.target.closest('[data-salus-v1-filter]');
+      if (salusV1FltBtn) {
+        STATE.salusV1Filter = salusV1FltBtn.getAttribute('data-salus-v1-filter') || 'all';
+        renderRealWorld();
+        return;
+      }
       const sigFltBtn = e.target.closest('[data-sig-filter]');
       if (sigFltBtn) {
         STATE.signalFilter = sigFltBtn.getAttribute('data-sig-filter');
@@ -10442,6 +11302,7 @@
         return;
       }
       STATE.data = data;
+      restoreSalusPushState();
       renderAll();
       if (window.location.hash && window.location.hash.length > 1) {
         syncFromHash();

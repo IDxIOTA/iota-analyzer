@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <id>urn:iota-analyzer:feeds:salus-trades</id>
+  <title>IOTA Analyzer — Salus Critical Minerals Trade Ledger (v2 Mainnet)</title>
+  <subtitle>Live on-chain Salus v2 Digital Warehouse Receipt (DWR) NFT mints, custody transfers, and Funder Holding Certificates (FHCs) on IOTA Mainnet.</subtitle>
+  <updated>2026-12-25T05:59:32Z</updated>
+  <link rel="self" type="application/atom+xml" href="https://iota-analyzer.idxiota.workers.dev/feeds/salus-trades.xml" />
+  <link rel="alternate" type="text/html" href="https://iota-analyzer.idxiota.workers.dev/#project/salus-platform" />
+  <author>
+    <name>IOTA Analyzer</name>
+    <uri>https://iota-analyzer.idxiota.workers.dev/</uri>
+  </author>
+  <entry>
+    <id>urn:iota-analyzer:salus:v2:0x7f8c6c6f5f213f68369034e1add1f393cc17ed16762be11845ff9dc0a69d10ba:8vd4R3nsiBVDY2XyQ1Vve2wZveEJUzKhbCW6ZR2bCQoV</id>
+    <title>[Salus v2] FHC Issued (FHC-261219-001) — Metal Concentrate (a37f5c1c)</title>
+    <updated>2026-12-19T10:17:24Z</updated>
+    <link rel="alternate" type="text/html" href="https://app.salusplatform.com/dwr/a37f5c1c-e610-437e-9948-d11b648014e3" />
+    <link rel="related" type="text/html" href="https://iota-analyzer.idxiota.workers.dev/#project/salus-platform?trade=0x7f8c6c6f5f213f68369034e1add1f393cc17ed16762be11845ff9dc0a69d10ba" />
+    <category term="update_metadata" />
+    <summary type="text">Action: update_metadata on Salus v2 DWR NFT 0x7f8c6c6f5f21... (UUID a37f5c1c-e610-437e-9948-d11b648014e3). | Commodity: Metal Concentrate | Trade Status: LIVE | FHC: FHC-261219-001 | Financing Accepted | Listed on Marketplace | Custody: Storage | Operational Timeline: Material Arrived (2026-12-13) -&gt; Inspection Completed (2026-12-13) -&gt; Transaction Created (2026-12-13) -&gt; Listed on Marketplace (2026-12-13) -&gt; Financing Accepted (2026-12-13) -&gt; DWR Tokenized (2026-12-19) | Gas: 0.0010 IOTA computation burned / +0.0029 IOTA net (sponsored by 0x2cbd3628...) | Salus DWR: https://app.salusplatform.com/dwr/a37f5c1c-e610-437e-9948-d11b648014e3 | IOTA Explorer: https://iotascan.com/mainnet/tx/8vd4R3nsiBVDY2XyQ1Vve2wZveEJUzKhbCW6ZR2bCQoV | IOTA Analyzer: https://iota-analyzer.idxiota.workers.dev/#project/salus-platform?trade=0x7f8c6c6f5f213f68369034e1add1f393cc17ed16762be11845ff9dc0a69d10ba</summary>
+  </entry>
+  <entry>
+    <id>urn:iota-analyzer:salus:v2:0x7f8c6c6f5f213f68369034e1add1f393cc17ed16762be11845ff9dc0a69d10ba:AFDRZTXQUuadaPniE3AdhGxDDEQMjJkMTWFoLJ2wb959</id>
+    <title>[Salus v2] DWR Transferred — Metal Concentrate (a37f5c1c)</title>
+    <updated>2026-12-19T09:53:38Z</updated>
+    <link rel="alternate" type="text/html" href="https://app.salusplatform.com/dwr/a37f5c1c-e610-437e-9948-d11b648014e3" />
+    <link rel="related" type="text/html" href="https://iota-analyzer.idxiota.workers.dev/#project/salus-platform?trade=0x7f8c6c6f5f213f68369034e1add1f393cc17ed16762be11845ff9dc0a69d10ba" />
+    <category term="transfer" />
+    <summary type="text">Action: transfer on Salus v2 DWR NFT 0x7f8c6c6f5f21... (UUID a37f5c1c-e610-437e-9948-d11b648014e3). | Commodity: Metal Concentrate | Trade Status: LIVE | FHC: FHC-261219-001 | Financing Accepted | Listed on Marketplace | Custody: Storage | Operational Timeline: Material Arrived (2026-12-13) -&gt; Inspection Completed (2026-12-13) -&gt; Transaction Created (2026-12-13) -&gt; Listed on Marketplace (2026-12-13) -&gt; Financing Accepted (2026-12-13) -&gt; DWR Tokenized (2026-12-19) | Gas: 0.0010 IOTA computation burned / +0.0013 IOTA net (sponsored by 0x2cbd3628...) | Salus DWR: https://app.salusplatform.com/dwr/a37f5c1c-e610-437e-9948-d11b648014e3 | IOTA Explorer: https://iotascan.com/mainnet/tx/AFDRZTXQUuadaPniE3AdhGxDDEQMjJkMTWFoLJ2wb959 | IOTA Analyzer: https://iota-analyzer.idxiota.workers.dev/#project/salus-platform?trade=0x7f8c6c6f5f213f68369034e1add1f393cc17ed16762be11845ff9dc0a69d10ba</summary>
+  </entry>
+  <entry>
+    <id>urn:iota-analyzer:salus:v2:0x7f8c6c6f5f213f68369034e1add1f393cc17ed16762be11845ff9dc0a69d10ba:7KFz2STu1EDbsToVwNC2XyhXQihFRm5wQrfrQZwkkCmR</id>
+    <title>[Salus v2] DWR Minted — Metal Concentrate (a37f5c1c)</title>
+    <updated>2026-12-19T09:53:36Z</updated>
+    <link rel="alternate" type="text/html" href="https://app.salusplatform.com/dwr/a37f5c1c-e610-437e-9948-d11b648014e3" />
+    <link rel="related" type="text/html" href="https://iota-analyzer.idxiota.workers.dev/#project/salus-platform?trade=0x7f8c6c6f5f213f68369034e1add1f393cc17ed16762be11845ff9dc0a69d10ba" />
+    <category term="mint" />
+    <summary type="text">Action: mint on Salus v2 DWR NFT 0x7f8c6c6f5f21... (UUID a37f5c1c-e610-437e-9948-d11b648014e3). | Commodity: Metal Concentrate | Trade Status: LIVE | FHC: FHC-261219-001 | Financing Accepted | Listed on Marketplace | Custody: Storage | Operational Timeline: Material Arrived (2026-12-13) -&gt; Inspection Completed (2026-12-13) -&gt; Transaction Created (2026-12-13) -&gt; Listed on Marketplace (2026-12-13) -&gt; Financing Accepted (2026-12-13) -&gt; DWR Tokenized (2026-12-19) | Gas: 0.0010 IOTA computation burned / +0.0068 IOTA net (sponsored by 0x2cbd3628...) | Salus DWR: https://app.salusplatform.com/dwr/a37f5c1c-e610-437e-9948-d11b648014e3 | IOTA Explorer: https://iotascan.com/mainnet/tx/7KFz2STu1EDbsToVwNC2XyhXQihFRm5wQrfrQZwkkCmR | IOTA Analyzer: https://iota-analyzer.idxiota.workers.dev/#project/salus-platform?trade=0x7f8c6c6f5f213f68369034e1add1f393cc17ed16762be11845ff9dc0a69d10ba</summary>
+  </entry>
+  <entry>
+    <id>urn:iota-analyzer:salus:v2:0x97bea177d17a6ee32406f924268a28021db0f95920f99655cee22f734094e797:Hnzp7sAoLGhMpiYXuJHwfnSw3Tg3ULwUmHAsfgHVgTed</id>
+    <title>[Salus v2] DWR Transferred — Metal Concentrate (a37f5b10)</title>
+    <updated>2026-12-19T09:50:42Z</updated>
+    <link rel="alternate" type="text/html" href="https://app.salusplatform.com/dwr/a37f5b10-61bf-4de8-b0a1-4410520fdecb" />
+    <link rel="related" type="text/html" href="https://iota-analyzer.idxiota.workers.dev/#project/salus-platform?trade=0x97bea177d17a6ee32406f924268a28021db0f95920f99655cee22f734094e797" />
+    <category term="transfer" />
+    <summary type="text">Action: transfer on Salus v2 DWR NFT 0x97bea177d17a... (UUID a37f5b10-61bf-4de8-b0a1-4410520fdecb). | Commodity: Metal Concentrate | Trade Status: LIVE | Operational Timeline: Material Arrived (2026-12-16) -&gt; Inspection Completed (2026-12-16) -&gt; DWR Tokenized (2026-12-19) | Gas: 0.0010 IOTA computation burned / +0.0013 IOTA net (sponsored by 0x2cbd3628...) | Salus DWR: https://app.salusplatform.com/dwr/a37f5b10-61bf-4de8-b0a1-4410520fdecb | IOTA Explorer: https://iotascan.com/mainnet/tx/Hnzp7sAoLGhMpiYXuJHwfnSw3Tg3ULwUmHAsfgHVgTed | IOTA Analyzer: https://iota-analyzer.idxiota.workers.dev/#project/salus-platform?trade=0x97bea177d17a6ee32406f924268a28021db0f95920f99655cee22f734094e797</summary>
+  </entry>
+  <entry>
+    <id>urn:iota-analyzer:salus:v2:0x97bea177d17a6ee32406f924268a28021db0f95920f99655cee22f734094e797:AvpCYTQwUnWnJcMR25U4UY2HhFUmvn7gCntKHHnfF3fu</id>
+    <title>[Salus v2] DWR Minted — Metal Concentrate (a37f5b10)</title>
+    <updated>2026-12-19T09:50:40Z</updated>
+    <link rel="alternate" type="text/html" href="https://app.salusplatform.com/dwr/a37f5b10-61bf-4de8-b0a1-4410520fdecb" />
+    <link rel="related" type="text/html" href="https://iota-analyzer.idxiota.workers.dev/#project/salus-platform?trade=0x97bea177d17a6ee32406f924268a28021db0f95920f99655cee22f734094e797" />
+    <category term="mint" />
+    <summary type="text">Action: mint on Salus v2 DWR NFT 0x97bea177d17a... (UUID a37f5b10-61bf-4de8-b0a1-4410520fdecb). | Commodity: Metal Concentrate | Trade Status: LIVE | Operational Timeline: Material Arrived (2026-12-16) -&gt; Inspection Completed (2026-12-16) -&gt; DWR Tokenized (2026-12-19) | Gas: 0.0010 IOTA computation burned / +0.0068 IOTA net (sponsored by 0x2cbd3628...) | Salus DWR: https://app.salusplatform.com/dwr/a37f5b10-61bf-4de8-b0a1-4410520fdecb | IOTA Explorer: https://iotascan.com/mainnet/tx/AvpCYTQwUnWnJcMR25U4UY2HhFUmvn7gCntKHHnfF3fu | IOTA Analyzer: https://iota-analyzer.idxiota.workers.dev/#project/salus-platform?trade=0x97bea177d17a6ee32406f924268a28021db0f95920f99655cee22f734094e797</summary>
+  </entry>
+  <entry>
+    <id>urn:iota-analyzer:salus:v2:0xce3b259a9b7c0db82e345ed12957c6c839b80a5e14d4e737b048dca78f15096e:5YhHXdNxFXMigT4Hpe1FGybyCZp66ZochiDWDE6kqKN9</id>
+    <title>[Salus v2] DWR Burned — Metal Ore (a336f057) [Smoke Test]</title>
+    <updated>2026-11-13T10:15:49Z</updated>
+    <link rel="alternate" type="text/html" href="https://iotascan.com/mainnet/tx/5YhHXdNxFXMigT4Hpe1FGybyCZp66ZochiDWDE6kqKN9" />
+    <link rel="related" type="text/html" href="https://iota-analyzer.idxiota.workers.dev/#project/salus-platform?trade=0xce3b259a9b7c0db82e345ed12957c6c839b80a5e14d4e737b048dca78f15096e" />
+    <category term="burn" />
+    <summary type="text">Action: burn on Salus v2 DWR NFT 0xce3b259a9b7c... (UUID a336f057-529c-4147-821f-ce13dfa839eb). | Commodity: Metal Ore | Trade Status: BURNED (launch smoke test) | Gas: 0.0010 IOTA computation burned / -0.0050 IOTA net (sponsored by 0x2cbd3628...) | IOTA Explorer: https://iotascan.com/mainnet/tx/5YhHXdNxFXMigT4Hpe1FGybyCZp66ZochiDWDE6kqKN9 | IOTA Analyzer: https://iota-analyzer.idxiota.workers.dev/#project/salus-platform?trade=0xce3b259a9b7c0db82e345ed12957c6c839b80a5e14d4e737b048dca78f15096e</summary>
+  </entry>
+  <entry>
+    <id>urn:iota-analyzer:salus:v2:0xce3b259a9b7c0db82e345ed12957c6c839b80a5e14d4e737b048dca78f15096e:FxqVyJwKQgfxz4QCCdtzCr7VyZnA1w7DLzW18VR2PFNi</id>
+    <title>[Salus v2] DWR Transferred — Metal Ore (a336f057) [Smoke Test]</title>
+    <updated>2026-11-13T10:14:15Z</updated>
+    <link rel="alternate" type="text/html" href="https://iotascan.com/mainnet/tx/FxqVyJwKQgfxz4QCCdtzCr7VyZnA1w7DLzW18VR2PFNi" />
+    <link rel="related" type="text/html" href="https://iota-analyzer.idxiota.workers.dev/#project/salus-platform?trade=0xce3b259a9b7c0db82e345ed12957c6c839b80a5e14d4e737b048dca78f15096e" />
+    <category term="transfer" />
+    <summary type="text">Action: transfer on Salus v2 DWR NFT 0xce3b259a9b7c... (UUID a336f057-529c-4147-821f-ce13dfa839eb). | Commodity: Metal Ore | Trade Status: BURNED (launch smoke test) | Gas: 0.0010 IOTA computation burned / +0.0010 IOTA net (sponsored by 0x2cbd3628...) | IOTA Explorer: https://iotascan.com/mainnet/tx/FxqVyJwKQgfxz4QCCdtzCr7VyZnA1w7DLzW18VR2PFNi | IOTA Analyzer: https://iota-analyzer.idxiota.workers.dev/#project/salus-platform?trade=0xce3b259a9b7c0db82e345ed12957c6c839b80a5e14d4e737b048dca78f15096e</summary>
+  </entry>
+  <entry>
+    <id>urn:iota-analyzer:salus:v2:0xce3b259a9b7c0db82e345ed12957c6c839b80a5e14d4e737b048dca78f15096e:9AA4JTdtDoSbn8ahQPCbqFHigEU7iuKCYq29iGoeNVCb</id>
+    <title>[Salus v2] DWR Transferred — Metal Ore (a336f057) [Smoke Test]</title>
+    <updated>2026-11-13T10:11:44Z</updated>
+    <link rel="alternate" type="text/html" href="https://iotascan.com/mainnet/tx/9AA4JTdtDoSbn8ahQPCbqFHigEU7iuKCYq29iGoeNVCb" />
+    <link rel="related" type="text/html" href="https://iota-analyzer.idxiota.workers.dev/#project/salus-platform?trade=0xce3b259a9b7c0db82e345ed12957c6c839b80a5e14d4e737b048dca78f15096e" />
+    <category term="transfer" />
+    <summary type="text">Action: transfer on Salus v2 DWR NFT 0xce3b259a9b7c... (UUID a336f057-529c-4147-821f-ce13dfa839eb). | Commodity: Metal Ore | Trade Status: BURNED (launch smoke test) | Gas: 0.0010 IOTA computation burned / +0.0010 IOTA net (sponsored by 0x2cbd3628...) | IOTA Explorer: https://iotascan.com/mainnet/tx/9AA4JTdtDoSbn8ahQPCbqFHigEU7iuKCYq29iGoeNVCb | IOTA Analyzer: https://iota-analyzer.idxiota.workers.dev/#project/salus-platform?trade=0xce3b259a9b7c0db82e345ed12957c6c839b80a5e14d4e737b048dca78f15096e</summary>
+  </entry>
+  <entry>
+    <id>urn:iota-analyzer:salus:v2:0xce3b259a9b7c0db82e345ed12957c6c839b80a5e14d4e737b048dca78f15096e:FvboSCKwVntp4gd1nXQEEa4fDXNfDXZQR68GTaXU4KSu</id>
+    <title>[Salus v2] DWR Transferred — Metal Ore (a336f057) [Smoke Test]</title>
+    <updated>2026-11-13T09:52:44Z</updated>
+    <link rel="alternate" type="text/html" href="https://iotascan.com/mainnet/tx/FvboSCKwVntp4gd1nXQEEa4fDXNfDXZQR68GTaXU4KSu" />
+    <link rel="related" type="text/html" href="https://iota-analyzer.idxiota.workers.dev/#project/salus-platform?trade=0xce3b259a9b7c0db82e345ed12957c6c839b80a5e14d4e737b048dca78f15096e" />
+    <category term="transfer" />
+    <summary type="text">Action: transfer on Salus v2 DWR NFT 0xce3b259a9b7c... (UUID a336f057-529c-4147-821f-ce13dfa839eb). | Commodity: Metal Ore | Trade Status: BURNED (launch smoke test) | Gas: 0.0010 IOTA computation burned / +0.0013 IOTA net (sponsored by 0x2cbd3628...) | IOTA Explorer: https://iotascan.com/mainnet/tx/FvboSCKwVntp4gd1nXQEEa4fDXNfDXZQR68GTaXU4KSu | IOTA Analyzer: https://iota-analyzer.idxiota.workers.dev/#project/salus-platform?trade=0xce3b259a9b7c0db82e345ed12957c6c839b80a5e14d4e737b048dca78f15096e</summary>
+  </entry>
+  <entry>
+    <id>urn:iota-analyzer:salus:v2:0xce3b259a9b7c0db82e345ed12957c6c839b80a5e14d4e737b048dca78f15096e:Czh6Ce8nqnbuXKEWqLsfV7twKHtttZ9qNBxp6oQMU3Wz</id>
+    <title>[Salus v2] DWR Minted — Metal Ore (a336f057) [Smoke Test]</title>
+    <updated>2026-11-13T09:52:41Z</updated>
+    <link rel="alternate" type="text/html" href="https://iotascan.com/mainnet/tx/Czh6Ce8nqnbuXKEWqLsfV7twKHtttZ9qNBxp6oQMU3Wz" />
+    <link rel="related" type="text/html" href="https://iota-analyzer.idxiota.workers.dev/#project/salus-platform?trade=0xce3b259a9b7c0db82e345ed12957c6c839b80a5e14d4e737b048dca78f15096e" />
+    <category term="mint" />
+    <summary type="text">Action: mint on Salus v2 DWR NFT 0xce3b259a9b7c... (UUID a336f057-529c-4147-821f-ce13dfa839eb). | Commodity: Metal Ore | Trade Status: BURNED (launch smoke test) | Gas: 0.0010 IOTA computation burned / +0.0068 IOTA net (sponsored by 0x2cbd3628...) | IOTA Explorer: https://iotascan.com/mainnet/tx/Czh6Ce8nqnbuXKEWqLsfV7twKHtttZ9qNBxp6oQMU3Wz | IOTA Analyzer: https://iota-analyzer.idxiota.workers.dev/#project/salus-platform?trade=0xce3b259a9b7c0db82e345ed12957c6c839b80a5e14d4e737b048dca78f15096e</summary>
+  </entry>
+</feed>

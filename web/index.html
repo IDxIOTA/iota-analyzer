@@ -15,6 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="alternate" type="application/atom+xml" title="IOTA Analyzer — Salus Trade Alerts (Atom)" href="./feeds/salus-trades.xml" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -41,6 +42,17 @@
           <span data-i18n="rail.search">Search</span>
           <kbd class="kbd-key">/</kbd>
         </button>
+        <div class="alert-bell-wrap" id="salus-alert-bell-wrap">
+          <button type="button" class="rail-action-btn alert-bell-btn" id="btn-salus-alerts" aria-expanded="false" aria-haspopup="dialog" aria-controls="salus-alert-popover" title="Salus Trade Alerts">
+            <svg class="alert-bell-svg" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+              <path d="M8 2a3.5 3.5 0 0 0-3.5 3.5V9L3 11.5h10L11.5 9V5.5A3.5 3.5 0 0 0 8 2Z" />
+              <path d="M6.4 13a1.8 1.8 0 0 0 3.2 0" />
+            </svg>
+            <span class="alert-bell-label" data-i18n="salus.bellLabel">Alerts</span>
+            <span class="alert-unread-badge" id="salus-unread-badge" data-unread-count="0" hidden>0</span>
+          </button>
+          <div class="alert-popover" id="salus-alert-popover" role="dialog" aria-modal="false" aria-label="Salus Trade Alerts" hidden></div>
+        </div>
         <div class="seg-toggle seg-toggle-sm" role="group" aria-label="Language toggle" id="lang-toggle">
           <button type="button" class="seg-btn active" data-lang="en">EN</button>
           <button type="button" class="seg-btn" data-lang="de">DE</button>

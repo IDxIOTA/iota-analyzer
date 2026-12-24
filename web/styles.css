@@ -5396,6 +5396,560 @@ body {
 }
 
 /* --------------------------------------------------------------------------
+   WAVE-6: SALUS TRADE LEDGER, DIRECT DWR INSPECTOR & GLOBAL TRADE ALERT BELL
+   -------------------------------------------------------------------------- */
+
+.alert-bell-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.alert-bell-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.alert-bell-btn.is-open {
+  border-color: var(--cobalt);
+  color: var(--cobalt);
+  background: var(--surface-active);
+}
+
+.rail-action-btn.is-active-emerald {
+  border-color: var(--emerald);
+  color: var(--emerald);
+  background: #F4FBF6;
+}
+
+.rail-action-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.alert-bell-svg {
+  flex-shrink: 0;
+  display: block;
+}
+
+.alert-unread-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  background: var(--emerald);
+  color: #FFFFFF;
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.alert-unread-badge[hidden] {
+  display: none !important;
+}
+
+.alert-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 400px;
+  max-width: calc(100vw - 24px);
+  background: var(--bg);
+  border: 1px solid var(--line-strong);
+  z-index: 960;
+}
+
+.alert-popover[hidden] {
+  display: none !important;
+}
+
+.alert-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.alert-pop-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.alert-pop-list {
+  max-height: 280px;
+  overflow-y: auto;
+  border-bottom: 1px solid var(--line);
+}
+
+.alert-pop-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line-soft);
+  border-left: 3px solid transparent;
+  background: var(--bg);
+  transition: background 110ms ease;
+}
+
+.alert-pop-item:last-child {
+  border-bottom: none;
+}
+
+.alert-pop-item.is-unread {
+  border-left-color: var(--emerald);
+  background: #F6FBF7;
+}
+
+.alert-pop-item:hover {
+  background: var(--surface);
+}
+
+.alert-pop-item-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+}
+
+.alert-pop-item-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+
+.alert-pop-item-title {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink);
+  line-height: 1.35;
+}
+
+.alert-pop-item-meta {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--ink-3);
+  margin-top: 2px;
+}
+
+.alert-pop-item-ext {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.alert-pop-push {
+  padding: 10px 14px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.alert-pop-push-copy {
+  min-width: 0;
+}
+
+.alert-pop-push-lbl {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--ink);
+}
+
+.alert-pop-push-sub {
+  font-size: 11px;
+  color: var(--ink-3);
+  line-height: 1.35;
+  margin-top: 2px;
+}
+
+.alert-pop-feeds {
+  padding: 10px 14px;
+  background: var(--bg);
+}
+
+.alert-pop-feeds-title {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  margin-bottom: 4px;
+}
+
+.alert-pop-feeds-desc {
+  font-size: 11px;
+  color: var(--ink-2);
+  line-height: 1.45;
+  margin-bottom: 8px;
+}
+
+.alert-pop-feeds-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Signal Wire Salus Category Accent */
+.signal-row.cat-salus {
+  border-left-color: var(--emerald);
+}
+
+.tag-badge.tag-salus {
+  border-color: var(--emerald);
+  color: var(--emerald);
+  background: #F3FAF5;
+}
+
+/* Salus Trade Ledger on #project/salus-platform */
+.salus-ledger-section {
+  margin-top: 26px;
+  padding-top: 22px;
+  border-top: 2px solid var(--ink);
+}
+
+.salus-subscribe-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.salus-context-box {
+  margin: 18px 0 22px;
+  padding: 13px 16px;
+  border: 1px solid #C8D6F4;
+  border-left: 3px solid var(--cobalt);
+  background: var(--surface-active);
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+
+.salus-context-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.salus-context-privacy {
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+.salus-timeline-chart-card {
+  border: 1px solid var(--line);
+  background: var(--bg);
+  padding: 16px 18px 14px;
+  margin-bottom: 24px;
+}
+
+.salus-v2-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-bottom: 10px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.salus-v2-title {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+}
+
+.salus-trade-card {
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--cobalt);
+  background: var(--bg);
+  margin-bottom: 14px;
+  min-width: 0;
+  max-width: 100%;
+  transition: border-color 140ms ease;
+}
+
+.salus-trade-card.is-financed {
+  border-left-color: var(--emerald);
+}
+
+.salus-trade-card.is-test {
+  border-left-color: var(--ink-3);
+  background: var(--surface);
+}
+
+.salus-trade-card.is-highlighted {
+  border-color: var(--cobalt);
+  border-left-width: 4px;
+}
+
+.salus-trade-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 16px;
+}
+
+.salus-trade-id-col {
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.salus-trade-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.salus-trade-material {
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.salus-trade-meta {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-2);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.salus-trade-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.salus-trade-body {
+  border-top: 1px solid var(--line);
+  padding: 16px;
+  background: #FCFCFC;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.salus-iframe-wrap {
+  border: 1px solid var(--line-strong);
+  background: var(--bg);
+  margin-bottom: 16px;
+}
+
+.salus-iframe-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--ink-2);
+}
+
+.salus-iframe {
+  width: 100%;
+  height: 520px;
+  border: 0;
+  display: block;
+  background: #FFFFFF;
+}
+
+.salus-fhc-card {
+  border: 1px solid #BBDEC6;
+  border-left: 3px solid var(--emerald);
+  background: #F4FBF6;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+}
+
+.salus-fhc-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.salus-fhc-cell-k {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.05em;
+  color: var(--ink-3);
+  text-transform: uppercase;
+}
+
+.salus-fhc-cell-v {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  margin-top: 2px;
+  word-break: break-all;
+}
+
+.salus-sub-block {
+  margin-bottom: 16px;
+}
+
+.salus-sub-block:last-child {
+  margin-bottom: 0;
+}
+
+.salus-sub-label {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+
+.salus-proof-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.salus-proof-cell {
+  border: 1px solid var(--line);
+  background: var(--bg);
+  padding: 10px 12px;
+  min-width: 0;
+}
+
+.salus-proof-k {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.05em;
+  color: var(--ink-3);
+  text-transform: uppercase;
+  margin-bottom: 3px;
+}
+
+.salus-proof-v {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  line-height: 1.45;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.salus-proof-v a,
+.salus-proof-v .iotascan-link {
+  display: inline;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+
+.salus-v1-box {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  padding: 16px 18px;
+  margin-top: 22px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.salus-genesis-card {
+  border: 1px solid var(--line-strong);
+  border-left: 3px solid var(--ochre);
+  background: var(--bg);
+  padding: 12px 16px;
+  margin: 12px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.salus-v1-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 12px;
+}
+
+.salus-v1-pill {
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink-2);
+}
+
+.salus-v1-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.salus-v1-toolbar .seg-toggle {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+/* --------------------------------------------------------------------------
    QUIET EDITORIAL FOOTER
    -------------------------------------------------------------------------- */
 
@@ -5467,6 +6021,8 @@ body {
   .subpage-grid-2 { grid-template-columns: 1fr; }
   .idunn-pool-grid-2 { grid-template-columns: 1fr; }
   .advisor-grid-2 { grid-template-columns: 1fr; }
+  .salus-fhc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .salus-proof-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 760px) {
@@ -5508,4 +6064,13 @@ body {
   .v7-kpi-row { grid-template-columns: 1fr; }
   .signal-row { grid-template-columns: 1fr; gap: 8px; padding: 12px 14px; }
   .signal-act-col { justify-self: start; }
+  .alert-popover { position: fixed; top: 82px; left: 12px; right: 12px; width: auto; max-width: none; max-height: calc(100vh - 104px); overflow-y: auto; }
+  .salus-trade-head { padding: 12px; }
+  .salus-trade-body { padding: 12px; }
+  .salus-v1-box { padding: 12px; }
+  .salus-v1-toolbar .seg-toggle { display: flex; flex-wrap: wrap; max-width: 100%; overflow: visible; }
+  .salus-v1-toolbar .seg-toggle .seg-btn { border-bottom: 1px solid var(--line); }
+  .salus-fhc-grid { grid-template-columns: 1fr; }
+  .salus-proof-grid { grid-template-columns: 1fr; }
+  .salus-iframe { height: 420px; }
 }

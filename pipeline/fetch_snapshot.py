@@ -58,6 +58,7 @@ OUTPUT_PATH = REPO_ROOT / "data" / "snapshot.json"
 WEB_DIR = REPO_ROOT / "web"
 WEB_SNAPSHOT_JSON_PATH = WEB_DIR / "data" / "snapshot.json"
 WEB_SNAPSHOT_JS_PATH = WEB_DIR / "data" / "snapshot.js"
+WEB_FEEDS_DIR = WEB_DIR / "feeds"
 
 IOTA_RPC_URL = "https://api.mainnet.iota.cafe"
 IOTA_GRAPHQL_URL = "https://graphql.mainnet.iota.cafe"
@@ -11764,6 +11765,18 @@ def build_snapshot() -> dict[str, Any]:
         source_status, "iota_names_rpc_audit", fetch_iota_names_rpc_audit
     )
 
+    # 2C. Live Salus v2 + v1 Trade Ledger & Public DWR Enrichment (0 Sentio SU, fault-isolated)
+    try:
+        from salus_trades import fetch_salus_trades
+    except ImportError:
+        from pipeline.salus_trades import fetch_salus_trades
+
+    salus_trades_data = timed_call(
+        source_status,
+        "salus_trades_rpc",
+        lambda: fetch_salus_trades(prev_snapshot_path=OUTPUT_PATH),
+    )
+
     # 3. DefiLlama (Chain TVL + Protocols + Historical Chain TVL)
     llama_data = timed_call(source_status, "defillama", fetch_defillama)
 
@@ -12888,6 +12901,7 @@ def build_snapshot() -> dict[str, Any]:
         "gas_sponsorship": gas_sponsorship,
         "defi_deep_dive": defi_deep_dive,
         "validator_decentralization_history": validator_decentralization_history,
+        "salus_trades": salus_trades_data,
         "sentio_historical": sentio_data,
     }
 
@@ -13112,6 +13126,20 @@ def main() -> int:
     OUTPUT_PATH.write_text(serialized, encoding="utf-8")
     synced_web_paths = sync_web_snapshot(serialized)
 
+    # Generate €0/mo machine-readable Salus Trade Alert Feeds (Atom 1.0 XML + JSON)
+    synced_feed_paths: list[Path] = []
+    if WEB_DIR.is_dir() and isinstance(snapshot.get("salus_trades"), dict):
+        try:
+            from salus_trades import write_salus_alert_feeds
+        except ImportError:
+            from pipeline.salus_trades import write_salus_alert_feeds
+
+        synced_feed_paths = write_salus_alert_feeds(
+            snapshot["salus_trades"],
+            WEB_FEEDS_DIR,
+            generated_at_utc=snapshot["meta"]["generated_at_utc"],
+        )
+
     # Compact run summary to stdout
     meta = snapshot["meta"]
     nm = snapshot["network_and_monetary"]
@@ -13125,6 +13153,8 @@ def main() -> int:
     print(f"Wrote {OUTPUT_PATH} ({OUTPUT_PATH.stat().st_size:,} bytes) in {elapsed_s:.1f}s")
     for web_path in synced_web_paths:
         print(f"Synced {web_path} ({web_path.stat().st_size:,} bytes)")
+    for feed_path in synced_feed_paths:
+        print(f"Synced {feed_path} ({feed_path.stat().st_size:,} bytes)")
     print("Sources:", {k: v["status"] for k, v in meta["source_status"].items()})
     if nm.get("current_epoch"):
         ep_hist = nm.get("epoch_history_all") or []
@@ -13309,6 +13339,17 @@ def main() -> int:
             f"FW Stacked={len(w5_fw.get('dates_utc') or [])}d ({len(w5_fw.get('peak_drivers') or [])} peak days) | "
             f"IDUNN/BALDUR flows={len(((w4_lst.get('daily_exchange_rates') or {}).get('idunn') or []))}d/{len(((w4_lst.get('daily_exchange_rates') or {}).get('baldur') or []))}d"
         )
+        st_blk = snapshot.get("salus_trades") or {}
+        st_sum = st_blk.get("summary") or {}
+        if st_sum:
+            print(
+                f"Wave 6 Salus Ledger — v2 NFTs: {st_sum.get('v2_total_nfts', 0)} "
+                f"(live={st_sum.get('v2_live_nfts', 0)}, burned={st_sum.get('v2_burned_nfts', 0)}, "
+                f"financed={st_sum.get('v2_financed_count', 0)}, FHC={st_sum.get('v2_fhc_issued_count', 0)}, "
+                f"TXs={st_sum.get('v2_total_txs', 0)}, comp={st_sum.get('v2_comp_gas_burned_iota', 0):.4f} IOTA) | "
+                f"v1 Legacy: {st_sum.get('v1_legacy_live_nfts', 0)} live NFTs / {st_sum.get('v1_legacy_packages', 0)} pkgs | "
+                f"DWR Enrichment={st_blk.get('dwr_enrichment_status', '-')} | Events={len(st_blk.get('events') or [])}"
+            )
     else:
         print(f"Sentio SQL: {sh.get('status', 'unknown')}")
     return 0

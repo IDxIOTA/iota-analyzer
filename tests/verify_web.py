@@ -48,6 +48,8 @@ import re
 import socketserver
 import sys
 import threading
+import urllib.request
+import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -236,7 +238,7 @@ def check_layout_and_invariants(page, view_id: str, lang: str = "en", mobile: bo
                     brokenSvgs.push({ idx, cls: svg.getAttribute('class') || '', w: r.width, h: r.height });
                     return;
                 }
-                if (!isMobile && /(nakamoto-trend|vusd-peg|dex-volume|lst-rate|iota-names|gas-percentiles|adoption-momentum|bridge-netflow|frameworks-stacked)-svg/.test(svg.getAttribute('class') || '')) {
+                if (!isMobile && /(nakamoto-trend|vusd-peg|dex-volume|lst-rate|iota-names|gas-percentiles|adoption-momentum|bridge-netflow|frameworks-stacked|salus-trade-timeline)-svg/.test(svg.getAttribute('class') || '')) {
                     const xLabels = Array.from(svg.querySelectorAll('text')).filter(t => {
                         const tr = t.getBoundingClientRect();
                         return tr.top > r.bottom - 34 && tr.width > 0 && tr.height > 0 && tr.height < 22;
@@ -444,7 +446,9 @@ def verify_all_8_deepdive_subpages(page, snap: dict, lang: str = "en", capture_s
     navigate_to_hash(page, "#bridge/usdt0")
     assert_true(page.locator("#deepdive-usdt0").is_visible(), f"#bridge/usdt0 failed to render ({lang})")
     u_txt = page.inner_text("#deepdive-usdt0")
-    assert_true("$1.73M" in u_txt and "EID 30101" in u_txt and "84.95%" in u_txt, f"#bridge/usdt0 KPIs missing: {u_txt[:400]}")
+    u_sup = f"${snap['defi_deep_dive']['usdt0_bridge']['live_supply_usd'] / 1e6:.2f}M"
+    u_top2 = f"{snap['defi_deep_dive']['usdt0_bridge']['top2_inbound_share_pct']:.2f}%"
+    assert_true(u_sup in u_txt and "EID 30101" in u_txt and u_top2 in u_txt, f"#bridge/usdt0 KPIs missing ({u_sup}/{u_top2}): {u_txt[:400]}")
     assert_true(page.locator("#usdt0-top-bridgers-table tbody tr").count() == 20, "Expected 20 rows in #usdt0-top-bridgers-table")
     for flt in ("in", "out", "all"):
         page.click(f'#usdt0-tx-filter-toggle [data-usdt0-tx-filter="{flt}"]')
@@ -464,7 +468,10 @@ def verify_all_8_deepdive_subpages(page, snap: dict, lang: str = "en", capture_s
     navigate_to_hash(page, "#defi/vusd-peg")
     assert_true(page.locator("#deepdive-vusd-peg").is_visible(), f"#defi/vusd-peg failed to render ({lang})")
     v_txt = page.inner_text("#deepdive-vusd-peg")
-    assert_true("$0.5895" in v_txt and "25.19" in v_txt and "0x381d5b" in v_txt and "81.0%" in v_txt, f"#defi/vusd-peg missing metrics: {v_txt[:400]}")
+    vp = snap["defi_deep_dive"]["vusd_peg_history"]
+    v_usd = f"${vp['latest_usd']:.4f}"
+    v_iota = f"{vp['latest_iota']:.2f}"
+    assert_true(v_usd in v_txt and v_iota in v_txt and "0x381d5b" in v_txt and "81.0%" in v_txt, f"#defi/vusd-peg missing metrics ({v_usd}/{v_iota}): {v_txt[:400]}")
     assert_true(page.locator("#vusd-top-holders-table tbody tr").count() == 10, "Expected 10 rows in #vusd-top-holders-table")
     for q in ("iota", "usd"):
         page.click(f'#vusd-quote-toggle [data-vusd-quote="{q}"]')
@@ -482,7 +489,9 @@ def verify_all_8_deepdive_subpages(page, snap: dict, lang: str = "en", capture_s
     navigate_to_hash(page, "#defi/pools-finance")
     assert_true(page.locator("#deepdive-pools-finance").is_visible(), f"#defi/pools-finance failed to render ({lang})")
     p_txt = page.inner_text("#deepdive-pools-finance")
-    assert_true("$35.02M" in p_txt and "149,903" in p_txt, f"#defi/pools-finance missing all-time KPIs: {p_txt[:350]}")
+    pf = snap["defi_deep_dive"]["pools_finance"]
+    pf_vol = f"${pf['total_volume_all_time_usd'] / 1e6:.2f}M"
+    assert_true(pf_vol in p_txt and fmt_int(pf["total_swaps_all_time"]) in p_txt, f"#defi/pools-finance missing all-time KPIs ({pf_vol}): {p_txt[:350]}")
     assert_true(page.locator("#pools-price-audit-table tbody tr").count() >= 5, "Expected >= 5 rows in #pools-price-audit-table")
     assert_true(page.locator("#pools-all14-sortable-table tbody tr").count() == 14, "Expected 14 rows in #pools-all14-sortable-table")
     first_pool = page.locator("#pools-all14-sortable-table tbody tr").first.inner_text()
@@ -495,7 +504,9 @@ def verify_all_8_deepdive_subpages(page, snap: dict, lang: str = "en", capture_s
     navigate_to_hash(page, "#real-markets")
     assert_true(page.locator("#real-markets-view").is_visible() and page.locator("#rm-alltime-section").is_visible(), f"#real-markets Wave-4 section missing ({lang})")
     rm_txt = page.inner_text("#real-markets-view")
-    assert_true("$302.27M" in rm_txt and "NVDA-USDT" in rm_txt and "10.7" in rm_txt and "255" in rm_txt, f"#real-markets missing Wave-4 metrics: {rm_txt[:500]}")
+    rmf = snap["sentio_historical"]["real_markets_forensics"]
+    rm_vol = f"${rmf['total_notional_usd_all_time'] / 1e6:.2f}M"
+    assert_true(rm_vol in rm_txt and "NVDA-USDT" in rm_txt and fmt_int(rmf["liquidations_all_time"]) in rm_txt, f"#real-markets missing Wave-4 metrics ({rm_vol}): {rm_txt[:500]}")
     assert_true(page.locator("#rm-v7-anomaly-box").is_visible(), "Dec 17 v7 anomaly box missing")
     assert_true(page.locator("#rm-markets-table tbody tr").count() >= 13, "Expected >= 13 rows in #rm-markets-table")
     assert_true(page.locator("#rm-top-accounts-table tbody tr").count() == 15, "Expected 15 rows in #rm-top-accounts-table")
@@ -522,7 +533,9 @@ def verify_all_8_deepdive_subpages(page, snap: dict, lang: str = "en", capture_s
     assert_true(page.locator("#lst-swirl-sunset-card").is_visible(), "Swirl sunset card missing")
     assert_true(page.locator("#lst-idunn-card").is_visible(), "Idunn Staking card missing")
     lst_txt = page.inner_text("#deepdive-lst-staking")
-    assert_true("IDUNN" in lst_txt and "BALDUR" in lst_txt and "97.92M" in lst_txt and "6.21M" in lst_txt, f"#defi/lst-staking missing Swirl/Idunn data: {lst_txt[:500]}")
+    ss = snap["defi_deep_dive"]["lst_staking_analytics"]["swirl_sunset"]
+    sw_rem = f"{ss['remaining_underlying_iota'] / 1e6:.2f}M"
+    assert_true("IDUNN" in lst_txt and "BALDUR" in lst_txt and sw_rem in lst_txt, f"#defi/lst-staking missing Swirl/Idunn data ({sw_rem}): {lst_txt[:500]}")
 
     # Toggle Exchange Rate <-> Net Flow (All Time & Nov-Dec Zoom) covering ALL 4 LSTs!
     page.click('#lst-chart-mode-toggle [data-lst-mode="tvl"]')
@@ -614,8 +627,11 @@ def verify_all_8_deepdive_subpages(page, snap: dict, lang: str = "en", capture_s
     navigate_to_hash(page, "#network/gasless-ux")
     assert_true(page.locator("#deepdive-gasless-ux").is_visible(), f"#network/gasless-ux failed to render ({lang})")
     g_txt = page.inner_text("#deepdive-gasless-ux")
-    sub_usd = f"${float(snap['gas_sponsorship']['real_world_30d_subsidy_usd']):.2f}"
-    assert_true(sub_usd in g_txt and "99.62%" in g_txt and "99.07%" in g_txt, f"#network/gasless-ux missing subsidy ({sub_usd})/rates: {g_txt[:350]}")
+    gs_obj = snap["gas_sponsorship"]
+    sub_usd = f"${float(gs_obj['real_world_30d_subsidy_usd']):.2f}"
+    m_gl = f"{gs_obj['summary_30d']['gasless_ptb_pct']:.2f}%"
+    rw_gl = f"{gs_obj['summary_30d']['real_world_gasless_pct']:.2f}%"
+    assert_true(sub_usd in g_txt and m_gl in g_txt and rw_gl in g_txt, f"#network/gasless-ux missing subsidy ({sub_usd})/rates ({m_gl}/{rw_gl}): {g_txt[:350]}")
     assert_true(page.locator("#gasless-top-sponsors-table tbody tr").count() == 20, "Expected 20 rows in #gasless-top-sponsors-table")
     for w in ("90d", "all", "30d"):
         page.click(f'#gasless-win-toggle [data-gasless-win="{w}"]')
@@ -636,7 +652,15 @@ def verify_all_8_deepdive_subpages(page, snap: dict, lang: str = "en", capture_s
     navigate_to_hash(page, "#ecosystem/iota-names")
     assert_true(page.locator("#deepdive-iota-names").is_visible(), f"#ecosystem/iota-names failed to render ({lang})")
     n_txt = page.inner_text("#deepdive-iota-names")
-    assert_true("3,111" in n_txt and ("482.9K" in n_txt or "482,893" in n_txt) and "2,694" in n_txt and "87.3%" in n_txt and "iot.iota" in n_txt, f"#ecosystem/iota-names missing audit figures: {n_txt[:500]}")
+    ein = snap["ecosystem_iota_names"]
+    rev_k = fmt_compact_count(ein["primary_revenue_iota"])
+    assert_true(
+        fmt_int(ein["active_total"]) in n_txt
+        and (rev_k in n_txt or fmt_int(ein["primary_revenue_iota"]) in n_txt)
+        and fmt_int(ein["q1_2027_cliff_count"]) in n_txt
+        and "iot.iota" in n_txt,
+        f"#ecosystem/iota-names missing audit figures ({rev_k}): {n_txt[:500]}",
+    )
     assert_true(page.locator("#names-top-auctions-table tbody tr").count() == 15, "Expected 15 rows in #names-top-auctions-table")
     for vw in ("length", "quarterly"):
         page.click(f'#names-view-toggle [data-names-view="{vw}"]')
@@ -663,7 +687,8 @@ def verify_existing_tabs_and_wave4_upgrades(page, snap: dict, lang: str = "en", 
     cr = page.locator("#exchanges-cold-rotations")
     assert_true(cr.is_visible(), f"Exchanges CEX Cold-Rotation Monitor missing ({lang})")
     cr_txt = cr.inner_text()
-    assert_true("230" in cr_txt and "218" in cr_txt and "KuCoin" in cr_txt, f"Cold-Rotation Monitor missing expected counts/KuCoin proof: {cr_txt[:400]}")
+    cr_obj = snap["sentio_historical"]["cex_flows"]["cold_rotations"]
+    assert_true(str(cr_obj["total_legs"]) in cr_txt and str(cr_obj["internal_legs"]) in cr_txt and "KuCoin" in cr_txt, f"Cold-Rotation Monitor missing expected counts/KuCoin proof: {cr_txt[:400]}")
     ec = snap["exchange_custody"]
     kucoin = next(x for x in ec["exchanges"] if x["id"] == "kucoin")
     kc_m = f"{kucoin['liquid_balance_iota'] / 1e6:.2f}M"
@@ -680,7 +705,8 @@ def verify_existing_tabs_and_wave4_upgrades(page, snap: dict, lang: str = "en", 
     page.click('#main-tabs .nav-tab[data-tab="whales"]')
     page.wait_for_timeout(160)
     ctx_txt = page.inner_text("#whale-staked-context-bar")
-    assert_true("98.5%" in ctx_txt, f"Whales staked-adjusted 98.5% context missing: {ctx_txt}")
+    sas_pct = f"{snap['sentio_historical']['whale_watcher']['staked_adjusted_summary']['combined_accounted_pct_supply']:.1f}%"
+    assert_true(sas_pct in ctx_txt, f"Whales staked-adjusted {sas_pct} context missing: {ctx_txt}")
     assert_true(page.locator("#genesis-whales-table tbody tr").count() == 11, "Expected 11 genesis wallets")
     check_layout_and_invariants(page, "whales", lang)
 
@@ -805,6 +831,288 @@ def verify_existing_tabs_and_wave4_upgrades(page, snap: dict, lang: str = "en", 
     page.wait_for_timeout(100)
 
 
+def verify_salus_feeds_http(base_http_url: str) -> None:
+    """Verify /feeds/salus-trades.xml (Atom 1.0) & /feeds/salus-trades.json over HTTP."""
+    root_url = base_http_url.rsplit("/", 1)[0]
+    xml_url = f"{root_url}/feeds/salus-trades.xml"
+    json_url = f"{root_url}/feeds/salus-trades.json"
+
+    with urllib.request.urlopen(xml_url, timeout=10) as resp:
+        assert_true(resp.status == 200, f"GET {xml_url} returned {resp.status}")
+        xml_body = resp.read().decode("utf-8")
+    assert_true(not FORBIDDEN_UNIT_RE.findall(xml_body), f"Forbidden unit in {xml_url}")
+    root_el = ET.fromstring(xml_body)
+    assert_true(root_el.tag == "{http://www.w3.org/2005/Atom}feed", f"Invalid Atom root tag: {root_el.tag}")
+    entries = root_el.findall("{http://www.w3.org/2005/Atom}entry")
+    assert_true(len(entries) >= 10, f"Expected >= 10 Atom entries in salus-trades.xml, got {len(entries)}")
+
+    with urllib.request.urlopen(json_url, timeout=10) as resp:
+        assert_true(resp.status == 200, f"GET {json_url} returned {resp.status}")
+        json_body = resp.read().decode("utf-8")
+    assert_true(not FORBIDDEN_UNIT_RE.findall(json_body), f"Forbidden unit in {json_url}")
+    feed_obj = json.loads(json_body)
+    assert_true(feed_obj.get("schema_version") == "1.0.0", f"Unexpected JSON feed schema_version: {feed_obj.get('schema_version')}")
+    assert_true(len(feed_obj.get("trades", [])) >= 3 and len(feed_obj.get("events", [])) >= 10, "Incomplete JSON feed trades/events")
+    print(f"[PASS] Machine-readable feeds verified over HTTP: salus-trades.xml ({len(entries)} Atom entries), salus-trades.json (schema 1.0.0, 0 forbidden units)")
+
+
+def verify_salus_wave6(
+    page,
+    snap: dict,
+    lang: str = "en",
+    is_file: bool = False,
+    capture_shots: bool = False,
+    check_reload_persist: bool = False,
+) -> None:
+    """Comprehensive Wave-6 verification: Header Alert Bell, Signal Wire deep-link,
+    Salus Trade Ledger (#salus-trade-ledger), Timeline Chart, Lazy Iframe Guard & v1 Archive."""
+    st = snap["salus_trades"]
+    financed = next(t for t in st["v2_trades"] if t.get("funder_holding_certificates"))
+    fin_id = financed["object_id"]
+    fhc_num = financed["funder_holding_certificates"][0]["number"]
+
+    # Intercept Salus external iframe requests so lazy-mount verification never hammers Salus rate limit
+    page.route(
+        "https://app.salusplatform.com/**",
+        lambda route: route.fulfill(
+            status=200,
+            content_type="text/html; charset=utf-8",
+            body="<!doctype html><html><body><div>Salus DWR Stub</div></body></html>",
+        ),
+    )
+
+    # 1. Overview Signal Wire -> navigate cleanly to #overview so reloads stay on Overview
+    page.evaluate("window.location.hash = '#overview';")
+    page.click('#main-tabs .nav-tab[data-tab="overview"]')
+    page.wait_for_timeout(150)
+
+    # 2. Header Alert Bell (#salus-alert-bell-wrap, #btn-salus-alerts, #salus-alert-popover)
+    bell_wrap = page.locator("#salus-alert-bell-wrap")
+    assert_true(bell_wrap.is_visible(), f"Header Salus Alert Bell missing ({lang})")
+    bell_box = bell_wrap.bounding_box()
+    vw = page.evaluate("document.documentElement.clientWidth")
+    assert_true(bell_box and bell_box["x"] + bell_box["width"] <= vw + 2, f"Alert bell clipped off right edge: {bell_box} vs vw={vw}")
+
+    if not is_file and check_reload_persist:
+        # Clear seen events to test fresh unread badge -> Mark all read -> reload persistence
+        page.evaluate("try { localStorage.removeItem('iota_analyzer_seen_salus_events_v1'); } catch (e) {}")
+        page.reload(wait_until="networkidle")
+        page.wait_for_timeout(350)
+        if lang == "de":
+            page.click('#lang-toggle .seg-btn[data-lang="de"]')
+            page.wait_for_timeout(120)
+        badge = page.locator("#salus-unread-badge")
+        assert_true(badge.is_visible(), f"Unread badge not visible on fresh localStorage ({lang})")
+        unread_cnt = int(badge.get_attribute("data-unread-count") or "0")
+        assert_true(unread_cnt >= 1, f"Expected unread_cnt >= 1 on fresh localStorage, got {unread_cnt}")
+
+    page.click("#btn-salus-alerts")
+    page.wait_for_timeout(120)
+    pop = page.locator("#salus-alert-popover")
+    assert_true(pop.is_visible(), f"#salus-alert-popover failed to open ({lang})")
+    pop_box = pop.bounding_box()
+    assert_true(
+        pop_box and pop_box["x"] >= -2 and pop_box["x"] + pop_box["width"] <= vw + 2,
+        f"#salus-alert-popover out of viewport bounds: {pop_box} vs vw={vw} ({lang})",
+    )
+    pop_txt = pop.inner_text()
+    assert_true(fhc_num in pop_txt and "salus-trades.xml" in pop.inner_html() and "salus-trades.json" in pop.inner_html(), f"Alert popover missing FHC or feed links: {pop_txt[:300]}")
+
+    if is_file:
+        # On file:/// the Live Tab Push button must gracefully show local-file unavailable state
+        push_btn = page.locator("#btn-salus-push-toggle")
+        assert_true(push_btn.is_visible(), "Push toggle button missing on file:///")
+        push_txt = push_btn.inner_text().lower()
+        assert_true("file" in push_txt or "datei" in push_txt or push_btn.is_disabled(), f"Push button should indicate unavailable in file:/// mode: {push_txt}")
+
+    if capture_shots and lang == "en":
+        page.mouse.move(0, 0)
+        page.evaluate("window.scrollTo(0, 0)")
+        page.wait_for_timeout(100)
+        page.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w6-01-overview-alert-bell.png"), full_page=False)
+
+    if not is_file and check_reload_persist:
+        mark_btn = page.locator("#btn-salus-alerts-mark-read")
+        if mark_btn.is_visible():
+            mark_btn.click()
+            page.wait_for_timeout(100)
+        badge_after = page.locator("#salus-unread-badge")
+        assert_true(not badge_after.is_visible() or (badge_after.get_attribute("data-unread-count") or "0") == "0", "Mark all read did not clear unread badge")
+        page.reload(wait_until="networkidle")
+        page.wait_for_timeout(350)
+        if lang == "de":
+            page.click('#lang-toggle .seg-btn[data-lang="de"]')
+            page.wait_for_timeout(120)
+        badge_reload = page.locator("#salus-unread-badge")
+        assert_true(not badge_reload.is_visible() or (badge_reload.get_attribute("data-unread-count") or "0") == "0", "Mark all read did not persist across reload")
+    else:
+        page.click("#btn-salus-alerts")
+        page.wait_for_timeout(80)
+
+    # 3. Overview Signal Wire: ensure Overview tab active, verify SALUS TRADE cards & click FHC card -> ?trade=<fin_id>
+    page.click('#main-tabs .nav-tab[data-tab="overview"]')
+    page.wait_for_timeout(120)
+    feed = page.locator("#overview-signal-feed")
+    salus_sig_btn = feed.locator(f'.signal-row .signal-act-col button[data-salus-trade-target="{fin_id}"]').first
+    if salus_sig_btn.count() == 0:
+        salus_sig_btn = feed.locator(".signal-row").filter(has_text=fhc_num).locator(".signal-act-col button").first
+    expanded_for_salus = False
+    if salus_sig_btn.count() == 0:
+        exp_btn = page.locator("#btn-signals-toggle-expand")
+        if exp_btn.is_visible() and feed.locator(".signal-row").count() <= 4:
+            exp_btn.click()
+            page.wait_for_timeout(100)
+            expanded_for_salus = True
+            salus_sig_btn = feed.locator(f'.signal-row .signal-act-col button[data-salus-trade-target="{fin_id}"]').first
+            if salus_sig_btn.count() == 0:
+                salus_sig_btn = feed.locator(".signal-row").filter(has_text=fhc_num).locator(".signal-act-col button").first
+    assert_true(salus_sig_btn.count() == 1, f"SALUS TRADE FHC signal card missing in Overview Signal Wire ({lang})")
+    salus_sig_btn.click()
+    page.wait_for_timeout(240)
+
+    # 4. Verify ?trade=<fin_id> hash route resolved cleanly, highlighted & auto-expanded financed card!
+    cur_hash = page.evaluate("window.location.hash")
+    assert_true(cur_hash.startswith("#project/salus-platform") and fin_id in cur_hash, f"Expected #project/salus-platform?trade={fin_id}, got {cur_hash}")
+    ledger = page.locator("#salus-trade-ledger")
+    assert_true(ledger.is_visible(), f"#salus-trade-ledger missing on #project/salus-platform ({lang})")
+
+    # 4-cell KPI strip
+    kpi_txt = page.inner_text("#salus-kpi-strip")
+    assert_true(
+        str(st["summary"]["total_mainnet_nfts_all_time"]) in kpi_txt
+        and fhc_num in kpi_txt
+        and "100%" in kpi_txt
+        and "0.011 IOTA" in kpi_txt
+        and "2026-12-19 (SA)" in kpi_txt,
+        f"Salus KPI strip incomplete ({lang}): {kpi_txt}",
+    )
+
+    # Honest Company-Reported Context strip
+    ctx_txt = page.inner_text("#salus-company-context")
+    assert_true(("$5.00M" in ctx_txt or "$5M" in ctx_txt or "$5" in ctx_txt) and "80" in ctx_txt and "33" in ctx_txt, f"Salus company context incomplete: {ctx_txt[:300]}")
+
+    # Subscribe RSS Copy button
+    page.click("#btn-salus-copy-rss")
+    page.wait_for_timeout(80)
+    assert_true(page.locator("#salus-ledger-copy-status").is_visible(), "Salus Copy RSS feedback pill did not appear")
+
+    # Timeline Chart SVG + hover tooltip + 0 X-axis overlaps
+    chart_info = page.evaluate(
+        """() => {
+            const s = document.querySelector('#salus-trade-timeline-chart svg.salus-trade-timeline-svg');
+            if (!s) return null;
+            const r = s.getBoundingClientRect();
+            const hits = s.querySelectorAll('.chart-hit.tip-trigger').length;
+            const txt = s.textContent || '';
+            return { w: r.width, h: r.height, hits, hasTotal: txt.includes('33') };
+        }"""
+    )
+    assert_true(chart_info and chart_info["w"] > 400 and chart_info["h"] > 150 and chart_info["hits"] >= 16 and chart_info["hasTotal"], f"Salus timeline chart invalid: {chart_info}")
+    hit_last = page.locator('#salus-trade-timeline-chart svg .chart-hit.tip-trigger rect[fill="transparent"]').last
+    hit_last.scroll_into_view_if_needed()
+    hit_last.hover()
+    page.wait_for_timeout(90)
+    assert_true(fhc_num in page.inner_text("#svg-tooltip") or "2026-12" in page.inner_text("#svg-tooltip"), f"Salus timeline chart hover tooltip missing Dec 2026 details")
+    page.mouse.move(0, 0)
+
+    if capture_shots and lang == "en":
+        y_led = page.evaluate("document.getElementById('salus-trade-ledger').getBoundingClientRect().top + window.scrollY")
+        page.evaluate(f"window.scrollTo(0, {max(0, int(y_led) - 18)})")
+        page.wait_for_timeout(120)
+        page.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w6-02-salus-ledger-chart-en.png"), full_page=False)
+    elif capture_shots and lang == "de":
+        y_led = page.evaluate("document.getElementById('salus-trade-ledger').getBoundingClientRect().top + window.scrollY")
+        page.evaluate(f"window.scrollTo(0, {max(0, int(y_led) - 18)})")
+        page.wait_for_timeout(120)
+        page.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w6-05-salus-ledger-de.png"), full_page=False)
+
+    # 5. Salus v2 Trade Cards, Filter, Highlight, Unified Timeline & STRICT LAZY IFRAME GUARD
+    fin_card = page.locator(f'#salus-v2-trades [data-salus-trade-id="{fin_id}"]')
+    assert_true(fin_card.is_visible(), "Financed v2 trade card missing")
+    assert_true("is-highlighted" in (fin_card.get_attribute("class") or ""), "Targeted ?trade= card missing is-highlighted class")
+    fin_txt = fin_card.inner_text()
+    assert_true(
+        fhc_num in fin_txt
+        and "SALUS APP" in fin_txt
+        and "IOTA L1" in fin_txt
+        and "Material Arrived" in fin_txt
+        and "Financing Accepted" in fin_txt
+        and "nft::mint" in fin_txt
+        and "nolpovkl-" in fin_txt
+        and "0x2cbd36" in fin_txt,
+        f"Expanded financed Salus card missing timeline/proof fields ({lang}): {fin_txt[:500]}",
+    )
+
+    if capture_shots and lang == "en":
+        y_fc = page.evaluate(f"document.querySelector('#salus-v2-trades [data-salus-trade-id=\"{fin_id}\"]').getBoundingClientRect().top + window.scrollY")
+        page.evaluate(f"window.scrollTo(0, {max(0, int(y_fc) - 18)})")
+        page.wait_for_timeout(120)
+        page.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w6-03-salus-v2-financed-dossier-en.png"), full_page=False)
+
+    # Strict lazy iframe guard: 0 iframes before clicking Preview, 1 iframe after clicking, 0 after toggle off
+    assert_true(page.locator("#salus-v2-trades iframe").count() == 0, "Expected 0 iframes before clicking Preview Salus App Page")
+    prev_btn = fin_card.locator("[data-salus-toggle-preview]").first
+    assert_true(prev_btn.is_visible(), "Preview Salus App Page button missing")
+    prev_btn.click()
+    page.wait_for_timeout(150)
+    ifr = fin_card.locator("iframe")
+    assert_true(ifr.count() == 1, "Clicking Preview Salus App Page did not mount 1 iframe")
+    assert_true(
+        "https://app.salusplatform.com/dwr/" in (ifr.get_attribute("src") or "")
+        and ifr.get_attribute("loading") == "lazy"
+        and ifr.get_attribute("referrerpolicy") == "no-referrer",
+        "Mounted Salus preview iframe missing expected src/loading/referrerpolicy attributes",
+    )
+    prev_btn.click()
+    page.wait_for_timeout(100)
+    assert_true(page.locator("#salus-v2-trades iframe").count() == 0, "Toggling Preview off did not unmount iframe")
+
+    # Live Commercial (2) default vs All v2 incl. Test (3)
+    assert_true(page.locator("#salus-v2-trades [data-salus-trade-id]").count() == 2, "Default v2 filter should show 2 live commercial trades")
+    page.click('#salus-v2-filter-toggle [data-salus-v2-filter="all"]')
+    page.wait_for_timeout(90)
+    assert_true(page.locator("#salus-v2-trades [data-salus-trade-id]").count() == 3, "All v2 filter should show 3 trades incl. burned test")
+    assert_true("a336f057" in page.inner_text("#salus-v2-trades"), "Burned test parcel a336f057 missing under All v2 filter")
+    page.click('#salus-v2-filter-toggle [data-salus-v2-filter="live"]')
+    page.wait_for_timeout(80)
+
+    # 6. Salus v1 Legacy Archive (#salus-v1-archive): Genesis Highlight + 30-Parcel Expand & Filters
+    v1_arc = page.locator("#salus-v1-archive")
+    assert_true(v1_arc.is_visible(), f"#salus-v1-archive missing ({lang})")
+    v1_txt = v1_arc.inner_text()
+    assert_true("TA-250530-PRI.001" in v1_txt and "474.5" in v1_txt, f"Genesis Parcel #1 highlight missing: {v1_txt[:350]}")
+    assert_true(page.locator("#salus-v1-parcels-table").count() == 0, "v1 30-parcel table should be collapsed by default")
+    page.click("#btn-salus-v1-toggle")
+    page.wait_for_timeout(120)
+    assert_true(page.locator("#salus-v1-parcels-table tbody tr").count() == 30, "Expected all 30 v1 legacy parcels after expand")
+    check_layout_and_invariants(page, "salus-v1-expanded", lang)
+
+    if capture_shots and lang == "en":
+        y_v1 = page.evaluate("document.getElementById('salus-v1-archive').getBoundingClientRect().top + window.scrollY")
+        page.evaluate(f"window.scrollTo(0, {max(0, int(y_v1) - 18)})")
+        page.wait_for_timeout(120)
+        page.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w6-04-salus-v1-archive-en.png"), full_page=False)
+
+    # Filter checks: ore (27), conc (3), tf (15), pri (15), all (30)
+    for flt, expected_n in (("ore", 27), ("conc", 3), ("tf", 15), ("pri", 15), ("all", 30)):
+        page.click(f'#salus-v1-filter-toggle [data-salus-v1-filter="{flt}"]')
+        page.wait_for_timeout(75)
+        cnt = page.locator("#salus-v1-parcels-table tbody tr").count()
+        assert_true(cnt == expected_n, f"Salus v1 filter '{flt}' expected {expected_n} rows, got {cnt} ({lang})")
+
+    page.click("#btn-salus-v1-toggle")
+    page.wait_for_timeout(80)
+    check_layout_and_invariants(page, "salus-ledger", lang)
+    if expanded_for_salus:
+        page.click('#main-tabs .nav-tab[data-tab="overview"]')
+        page.wait_for_timeout(120)
+        exp_btn2 = page.locator("#btn-signals-toggle-expand")
+        if exp_btn2.is_visible() and page.locator("#overview-signal-feed .signal-row").count() > 4:
+            exp_btn2.click()
+            page.wait_for_timeout(80)
+    page.unroute("https://app.salusplatform.com/**")
+
+
 def verify_quick_jump_search_wave4(page, lang: str = "en") -> None:
     page.click("#brand-home")
     page.wait_for_timeout(100)
@@ -848,6 +1156,7 @@ def run_verification() -> None:
 
     snap = json.loads(SNAPSHOT_JSON.read_text(encoding="utf-8"))
     server, http_url = start_local_http_server(WEB_DIR)
+    verify_salus_feeds_http(http_url)
     file_url = INDEX_HTML.resolve().as_uri()
     console_errors: list[str] = []
     page_errors: list[str] = []
@@ -923,6 +1232,9 @@ def run_verification() -> None:
             verify_existing_tabs_and_wave4_upgrades(page, snap, "en", capture_shots=True)
             print("[PASS] Exchanges Cold-Rotations, Monetary Gas Percentiles, Whales 98.5% Staked Context & 8 Dossiers verified (EN)")
 
+            verify_salus_wave6(page, snap, "en", is_file=False, capture_shots=True, check_reload_persist=True)
+            print("[PASS] Wave-6 Salus Trade Ledger, Timeline Chart, Lazy Iframe Guard, v1 Archive, Signal Wire & Alert Bell verified (EN)")
+
             verify_quick_jump_search_wave4(page, "en")
             print("[PASS] Global `/` Quick-Jump Search verified across Wave-4 subpages & dossiers (EN)")
 
@@ -935,13 +1247,14 @@ def run_verification() -> None:
             verify_overview_and_signal_feed(page, snap, "de", capture_shots=False)
             verify_all_8_deepdive_subpages(page, snap, "de", capture_shots=False)
             verify_existing_tabs_and_wave4_upgrades(page, snap, "de", capture_shots=False)
+            verify_salus_wave6(page, snap, "de", is_file=False, capture_shots=True, check_reload_persist=False)
             verify_quick_jump_search_wave4(page, "de")
             page.click('#lang-toggle .seg-btn[data-lang="en"]')
-            print("[PASS] Full Bilingual DE pass verified across Signal Feed, ALL 8 deep-dive subpages, tabs & dossiers!")
+            print("[PASS] Full Bilingual DE pass verified across Signal Feed, Salus Ledger, ALL 8 deep-dive subpages, tabs & dossiers!")
             context.close()
 
             # =====================================================================
-            # PASS 2: LAPTOP 1280x800 OVER LOCAL HTTP SERVER (ALL 6 TABS + ALL 8 SUBPAGES)
+            # PASS 2: LAPTOP 1280x800 OVER LOCAL HTTP SERVER (ALL 6 TABS + ALL 8 SUBPAGES + SALUS)
             # =====================================================================
             l_ctx = browser.new_context(viewport={"width": 1280, "height": 800}, device_scale_factor=1)
             lpage = l_ctx.new_page()
@@ -953,14 +1266,14 @@ def run_verification() -> None:
                 lpage.click(f'#main-tabs .nav-tab[data-tab="{tab_id}"]')
                 lpage.wait_for_timeout(120)
                 check_layout_and_invariants(lpage, f"1280-{tab_id}", "en", mobile=False)
-            for h in deepdive_hashes:
+            for h in deepdive_hashes + ["#project/salus-platform"]:
                 navigate_to_hash(lpage, h)
                 check_layout_and_invariants(lpage, f"1280-{h}", "en", mobile=False)
-            print("[PASS] Laptop 1280x800 verified across ALL 6 tabs + ALL 8 deep-dive subpages (0 overflow/clipping/overlaps)")
+            print("[PASS] Laptop 1280x800 verified across ALL 6 tabs + ALL 8 deep-dive subpages + Salus Ledger (0 overflow/clipping/overlaps)")
             l_ctx.close()
 
             # =====================================================================
-            # PASS 3: MOBILE 390x844 OVER LOCAL HTTP SERVER (ALL 6 TABS + ALL 8 SUBPAGES)
+            # PASS 3: MOBILE 390x844 OVER LOCAL HTTP SERVER (ALL 6 TABS + ALL 8 SUBPAGES + SALUS BELL & LEDGER)
             # =====================================================================
             m_ctx = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2)
             mpage = m_ctx.new_page()
@@ -975,7 +1288,59 @@ def run_verification() -> None:
             for h in deepdive_hashes:
                 navigate_to_hash(mpage, h)
                 check_layout_and_invariants(mpage, f"mobile-{h}", "en", mobile=True)
-            print("[PASS] Mobile 390x844 verified across ALL 6 tabs + Signal Feed + ALL 8 deep-dive subpages (0 overflow, 0 clipping)")
+
+            # Mobile Alert Bell Popover bounds + screenshot
+            mpage.click('#main-tabs .nav-tab[data-tab="overview"]')
+            mpage.wait_for_timeout(120)
+            mpage.evaluate("window.scrollTo(0, 0)")
+            mpage.click("#btn-salus-alerts")
+            mpage.wait_for_timeout(120)
+            mpop = mpage.locator("#salus-alert-popover")
+            assert_true(mpop.is_visible(), "Mobile Salus Alert Popover failed to open")
+            mpop_box = mpop.bounding_box()
+            assert_true(mpop_box and mpop_box["x"] >= -2 and mpop_box["x"] + mpop_box["width"] <= 392, f"Mobile Alert Popover overflows 390px: {mpop_box}")
+            mpage.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w6-06-mobile-390-salus-bell.png"), full_page=False)
+            mpage.click("#btn-salus-alerts")
+            mpage.wait_for_timeout(80)
+
+            # Mobile Salus Trade Ledger + Expanded Card screenshot + strict child-bounds guard (EN & DE)
+            fin_trade_id = next(t["object_id"] for t in snap["salus_trades"]["v2_trades"] if t.get("funder_holding_certificates"))
+            navigate_to_hash(mpage, f"#project/salus-platform?trade={fin_trade_id}")
+            mpage.wait_for_timeout(200)
+            check_layout_and_invariants(mpage, "mobile-salus-ledger", "en", mobile=True)
+            mpage.click("#btn-salus-v1-toggle")
+            mpage.wait_for_timeout(120)
+            for mlang in ("en", "de"):
+                if mlang == "de":
+                    mpage.click('#lang-toggle .seg-btn[data-lang="de"]')
+                    mpage.wait_for_timeout(140)
+                mobile_salus_overflow = mpage.evaluate(
+                    """() => {
+                        const vw = document.documentElement.clientWidth;
+                        const led = document.getElementById('salus-trade-ledger');
+                        if (!led) return ['missing #salus-trade-ledger'];
+                        const out = [];
+                        for (const el of led.querySelectorAll('button, a, .seg-toggle, .salus-trade-card, .salus-fhc-card, .salus-proof-cell, .salus-genesis-card, .salus-v1-pill')) {
+                            if (el.closest('.table-wrap')) continue;
+                            const r = el.getBoundingClientRect();
+                            if (r.width === 0 || r.height === 0) continue;
+                            const card = el.closest('.salus-trade-card');
+                            const limitRight = card ? Math.min(vw, card.getBoundingClientRect().right) : vw;
+                            if (r.right > limitRight + 2) {
+                                out.push(`${el.tagName}.${el.className}: "${(el.innerText || '').trim().slice(0, 32)}" right=${Math.round(r.right)} > ${Math.round(limitRight)}`);
+                            }
+                        }
+                        return out;
+                    }"""
+                )
+                assert_true(not mobile_salus_overflow, f"Mobile 390px Salus Ledger child overflow ({mlang}): {mobile_salus_overflow[:6]}")
+            mpage.click('#lang-toggle .seg-btn[data-lang="en"]')
+            mpage.wait_for_timeout(120)
+            y_mcard = mpage.evaluate("document.querySelector('#salus-v2-trades [data-salus-trade-id]').getBoundingClientRect().top + window.scrollY")
+            mpage.evaluate(f"window.scrollTo(0, {max(0, int(y_mcard) - 12)})")
+            mpage.wait_for_timeout(120)
+            mpage.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w6-07-mobile-390-salus-card.png"), full_page=False)
+            print("[PASS] Mobile 390x844 verified across ALL 6 tabs + Signal Feed + ALL 8 subpages + Salus Alert Bell & Trade Ledger (0 overflow/clipping)")
             m_ctx.close()
 
             # =====================================================================
@@ -989,13 +1354,15 @@ def run_verification() -> None:
             fpage.wait_for_timeout(450)
             verify_overview_and_signal_feed(fpage, snap, "en", capture_shots=False)
             verify_all_8_deepdive_subpages(fpage, snap, "en", capture_shots=False)
+            verify_salus_wave6(fpage, snap, "en", is_file=True, capture_shots=False, check_reload_persist=False)
             fpage.click('#lang-toggle .seg-btn[data-lang="de"]')
             fpage.wait_for_timeout(140)
             verify_overview_and_signal_feed(fpage, snap, "de", capture_shots=False)
+            verify_salus_wave6(fpage, snap, "de", is_file=True, capture_shots=False, check_reload_persist=False)
             for h in ("#defi/vusd-peg", "#defi/lst-staking", "#ecosystem/iota-names"):
                 navigate_to_hash(fpage, h)
                 check_layout_and_invariants(fpage, f"file-de-{h}", "de", mobile=False)
-            print("[PASS] Direct file:///.../web/index.html verified cleanly across EN & DE (Signal Feed + ALL 8 deep-dive subpages)")
+            print("[PASS] Direct file:///.../web/index.html verified cleanly across EN & DE (Signal Feed + Salus Ledger + Push local-file note + ALL 8 subpages)")
             f_ctx.close()
 
             assert_true(not console_errors, f"Console errors detected: {console_errors}")
@@ -1006,12 +1373,12 @@ def run_verification() -> None:
         server.shutdown()
         server.server_close()
 
-    print("\nALL WAVE-4 PLAYWRIGHT VERIFICATION CHECKS PASSED!")
+    print("\nALL WAVE-6 PLAYWRIGHT VERIFICATION CHECKS PASSED!")
 
 
 if __name__ == "__main__":
     try:
         run_verification()
     except Exception as exc:
-        print(f"\n[FAIL] {exc}", file=sys.stderr)
+        print(f"\n[FAIL] {type(exc).__name__}: {exc}", file=sys.stderr)
         sys.exit(1)

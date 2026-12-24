@@ -30,3 +30,20 @@
 /data/*
   ! Cache-Control
   Cache-Control: public, max-age=300, must-revalidate
+
+# 6. Machine-readable Salus trade alert feeds (/feeds/salus-trades.xml & /feeds/salus-trades.json):
+# Short 5-minute edge cache + clean MIME types + CORS for RSS readers, bots, IFTTT/n8n & webhooks.
+/feeds/*
+  ! Cache-Control
+  Cache-Control: public, max-age=300, must-revalidate
+  ! X-Content-Type-Options
+  X-Content-Type-Options: nosniff
+  Access-Control-Allow-Origin: *
+
+/feeds/*.xml
+  ! Content-Type
+  Content-Type: application/xml; charset=utf-8
+
+/feeds/*.json
+  ! Content-Type
+  Content-Type: application/json; charset=utf-8

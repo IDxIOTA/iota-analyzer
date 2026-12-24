@@ -5520,6 +5520,549 @@
     return svgHtml;
   }
 
+  /* ------------------------------------------------------------------------
+     10B. Salus Mainnet DWR Trade Timeline Chart (#project/salus-platform)
+          Monthly stacked DWR NFT mints (Legacy v1 vs v2 Burned Launch Test vs
+          v2 Live Tokenized vs v2 Financed/FHC) + Cumulative Mainnet DWRs line.
+          Supports (salusTrades, opts), (containerEl, salusTrades, opts),
+          (null, salusTrades, opts), and auto-extracts snapshot.salus_trades.
+     ------------------------------------------------------------------------ */
+  function renderSalusTradeTimelineChart(arg1, arg2, arg3) {
+    let container = null;
+    let rawSource = null;
+    let opts = {};
+    if (isDomContainer(arg1)) {
+      container = arg1;
+      rawSource = arg2;
+      opts = arg3 || {};
+    } else if (arg1 === null && arg2 && typeof arg2 === 'object') {
+      rawSource = arg2;
+      opts = arg3 || {};
+    } else {
+      rawSource = arg1;
+      opts = arg2 || {};
+    }
+
+    const lang = (opts && opts.lang) || 'en';
+    const isDe = lang === 'de';
+    const source = (rawSource && rawSource.salus_trades && typeof rawSource.salus_trades === 'object')
+      ? rawSource.salus_trades
+      : (rawSource || {});
+
+    const w = 1080;
+    const h = 296;
+    const padL = 56;
+    const padR = 58;
+    const padT = 46;
+    const padB = 38;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+    const baseY = padT + plotH;
+
+    const monthsShortEn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const monthsShortDe = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+    const monthsLongEn = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const monthsLongDe = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+
+    function fmtSalusYmShort(ym) {
+      if (!ym || ym.length < 7) return String(ym || '');
+      const mIdx = parseInt(ym.slice(5, 7), 10) - 1;
+      const arr = isDe ? monthsShortDe : monthsShortEn;
+      return (arr[mIdx] || ym.slice(5, 7)) + " '" + ym.slice(2, 4);
+    }
+
+    function fmtSalusYmLong(ym) {
+      if (!ym || ym.length < 7) return String(ym || '');
+      const mIdx = parseInt(ym.slice(5, 7), 10) - 1;
+      const arr = isDe ? monthsLongDe : monthsLongEn;
+      return (arr[mIdx] || ym.slice(5, 7)) + ' ' + ym.slice(0, 4);
+    }
+
+    function extractYm(ts) {
+      if (!ts) return '';
+      const s = String(ts).trim();
+      if (/^\d{4}-\d{2}/.test(s)) return s.slice(0, 7);
+      return '';
+    }
+
+    function nextYm(ym) {
+      let y = parseInt(ym.slice(0, 4), 10);
+      let m = parseInt(ym.slice(5, 7), 10) + 1;
+      if (m > 12) {
+        m = 1;
+        y += 1;
+      }
+      return String(y) + '-' + String(m).padStart(2, '0');
+    }
+
+    const v1Parcels = (source.v1_legacy && Array.isArray(source.v1_legacy.parcels)) ? source.v1_legacy.parcels : [];
+    const v2Trades = Array.isArray(source.v2_trades) ? source.v2_trades : [];
+    const genesisHl = (source.v1_legacy && source.v1_legacy.genesis_parcel_highlight) || null;
+
+    const byMonth = {};
+    function ensureMonth(ym) {
+      if (!byMonth[ym]) {
+        byMonth[ym] = {
+          ym: ym,
+          v1Count: 0,
+          v2BurnedCount: 0,
+          v2LiveUnfinancedCount: 0,
+          v2FinancedCount: 0,
+          v2TotalCount: 0,
+          total: 0,
+          cumTotal: 0,
+          hasGenesis: false,
+          genesisRef: '',
+          genesisMaterial: '',
+          genesisWeightKg: null,
+          fhcNumbers: [],
+          materials: {},
+          v2CompGasIota: 0,
+          v2NetGasIota: 0
+        };
+      }
+      return byMonth[ym];
+    }
+
+    function addMaterial(bucket, material, formType) {
+      const mStr = String(material || '').trim();
+      const fStr = String(formType || '').trim();
+      const key = mStr && fStr ? (mStr + ' · ' + fStr) : (mStr || fStr || '');
+      if (!key) return;
+      bucket.materials[key] = (bucket.materials[key] || 0) + 1;
+    }
+
+    const genesisRefCode = genesisHl && genesisHl.ref_code ? String(genesisHl.ref_code) : '';
+    const genesisYmHint = genesisHl ? extractYm(genesisHl.date_created_utc || genesisHl.minted_date_utc) : '';
+
+    v1Parcels.forEach(function (p) {
+      const ym = extractYm(p && (p.date_created_utc || p.minted_date_utc || p.minted_at_utc));
+      if (!ym) return;
+      const b = ensureMonth(ym);
+      b.v1Count += 1;
+      addMaterial(b, p.material, p.form_type);
+      const isGen = (genesisRefCode && p.ref_code === genesisRefCode) || (p.parcel_index === 1 && (!genesisYmHint || ym === genesisYmHint));
+      if (isGen) {
+        b.hasGenesis = true;
+        b.genesisRef = p.ref_code || genesisRefCode;
+        b.genesisMaterial = p.material || (genesisHl && genesisHl.material) || 'Tantalum';
+        const wKg = Number(p.net_weight_kg != null ? p.net_weight_kg : (genesisHl && genesisHl.net_weight_kg));
+        if (!Number.isNaN(wKg) && wKg > 0) b.genesisWeightKg = wKg;
+      }
+    });
+
+    let earliestV2Ym = '';
+    v2Trades.forEach(function (t) {
+      const ym = extractYm(t && (t.minted_at_utc || t.date_created_utc || t.created_at_utc));
+      if (!ym) return;
+      if (!earliestV2Ym || ym < earliestV2Ym) earliestV2Ym = ym;
+      const b = ensureMonth(ym);
+      b.v2TotalCount += 1;
+      const statusStr = String(t.status || '').toLowerCase();
+      const isBurnedOrTest = statusStr === 'burned' || t.is_likely_test === true;
+      const fhcArr = Array.isArray(t.funder_holding_certificates) ? t.funder_holding_certificates : [];
+      const hasFinancing = Boolean((t.dwr_page && t.dwr_page.financing_accepted) || fhcArr.length > 0);
+
+      if (isBurnedOrTest) {
+        b.v2BurnedCount += 1;
+      } else if (hasFinancing) {
+        b.v2FinancedCount += 1;
+      } else {
+        b.v2LiveUnfinancedCount += 1;
+      }
+
+      fhcArr.forEach(function (f) {
+        if (f && f.number && b.fhcNumbers.indexOf(String(f.number)) === -1) {
+          b.fhcNumbers.push(String(f.number));
+        }
+      });
+
+      const dwrPg = t.dwr_page || {};
+      addMaterial(b, t.material || dwrPg.material, t.form_type || dwrPg.form_type);
+
+      const compGas = Number(t.comp_gas_burned_iota || 0);
+      const netGas = Number(t.net_gas_iota || 0);
+      if (!Number.isNaN(compGas) && compGas > 0) b.v2CompGasIota += compGas;
+      if (!Number.isNaN(netGas) && netGas > 0) b.v2NetGasIota += netGas;
+    });
+
+    const populatedYms = Object.keys(byMonth).sort();
+    if (!populatedYms.length) {
+      const emptyMsg = isDe
+        ? 'Keine verifizierten Salus-Mainnet-DWR-Zeitreihendaten verfügbar'
+        : 'No verified Salus Mainnet DWR timeline data available';
+      const emptySvg =
+        '<svg class="chart-svg salus-trade-timeline-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="' + escAttr(isDe ? 'Salus Mainnet DWR Zeitachse' : 'Salus Mainnet DWR Timeline Chart') + '">' +
+          '<rect x="' + padL + '" y="' + padT + '" width="' + plotW + '" height="' + plotH + '" fill="#FAFAFA" stroke="#E2E2E2" stroke-width="1"/>' +
+          '<text x="' + (padL + plotW / 2).toFixed(1) + '" y="' + (padT + plotH / 2 + 4).toFixed(1) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" fill="#737373">' + escText(emptyMsg) + '</text>' +
+        '</svg>';
+      if (container) container.innerHTML = emptySvg;
+      return emptySvg;
+    }
+
+    const startYm = populatedYms[0];
+    const endYm = populatedYms[populatedYms.length - 1];
+    const months = [];
+    let cursorYm = startYm;
+    let safety = 0;
+    while (cursorYm <= endYm && safety < 240) {
+      months.push(ensureMonth(cursorYm));
+      cursorYm = nextYm(cursorYm);
+      safety += 1;
+    }
+
+    let runningCum = 0;
+    let maxMonthly = 0;
+    let genesisIdx = -1;
+    let v2StartIdx = -1;
+    let latestV2LiveIdx = -1;
+
+    months.forEach(function (m, idx) {
+      m.total = m.v1Count + m.v2BurnedCount + m.v2LiveUnfinancedCount + m.v2FinancedCount;
+      runningCum += m.total;
+      m.cumTotal = runningCum;
+      if (m.total > maxMonthly) maxMonthly = m.total;
+      if (m.hasGenesis && genesisIdx === -1) genesisIdx = idx;
+      if (earliestV2Ym && m.ym === earliestV2Ym && v2StartIdx === -1) v2StartIdx = idx;
+      if ((m.v2LiveUnfinancedCount + m.v2FinancedCount) > 0) latestV2LiveIdx = idx;
+
+      const matPairs = Object.keys(m.materials).map(function (k) {
+        return { label: k, count: m.materials[k] };
+      }).sort(function (a, b) {
+        return b.count - a.count || a.label.localeCompare(b.label);
+      });
+      if (matPairs.length) {
+        m.materialSummary = matPairs.slice(0, 3).map(function (mp) {
+          return mp.count > 1 ? (mp.label + ' (' + mp.count + ')') : mp.label;
+        }).join(', ');
+      } else {
+        m.materialSummary = '';
+      }
+    });
+
+    if (genesisIdx === -1 && months.length > 0 && months[0].v1Count > 0) {
+      genesisIdx = 0;
+      months[0].hasGenesis = true;
+      if (genesisHl) {
+        months[0].genesisRef = genesisHl.ref_code || '';
+        months[0].genesisMaterial = genesisHl.material || 'Tantalum';
+        const wKg = Number(genesisHl.net_weight_kg);
+        if (!Number.isNaN(wKg) && wKg > 0) months[0].genesisWeightKg = wKg;
+      }
+    }
+
+    const n = months.length;
+    const totalCum = runningCum;
+    const yMaxMonthly = maxMonthly <= 20
+      ? Math.max(4, Math.ceil(Math.max(maxMonthly * 1.25, 4) / 4) * 4)
+      : niceCeilingDiv4(maxMonthly * 1.2);
+    const yMaxCum = totalCum <= 40
+      ? Math.max(8, Math.ceil(Math.max(totalCum * 1.18, 8) / 4) * 4)
+      : niceCeilingDiv4(totalCum * 1.15);
+
+    const slotW = plotW / n;
+    const barW = Math.min(34, Math.max(8, slotW * 0.56));
+    function xPos(i) { return n === 1 ? padL + plotW / 2 : padL + (i + 0.5) * slotW; }
+    function yPosBar(v) { return padT + (1 - Math.max(0, Number(v || 0)) / yMaxMonthly) * plotH; }
+    function yPosCum(v) { return padT + (1 - Math.max(0, Number(v || 0)) / yMaxCum) * plotH; }
+
+    // 1. Header, Dual Y-Axes & Horizontal Gridlines
+    let gridSvg = '';
+    for (let t = 0; t <= 4; t++) {
+      const vBar = (yMaxMonthly / 4) * t;
+      const vCum = (yMaxCum / 4) * t;
+      const y = yPosBar(vBar);
+      gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
+      gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="' + (t === 0 ? '#000000' : '#525252') + '">' + fmtInt(vBar) + '</text>';
+      gridSvg += '<text x="' + (w - padR + 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="10" fill="' + (t === 0 ? '#000000' : '#737373') + '">' + fmtInt(vCum) + '</text>';
+    }
+
+    const titleLeft = isDe
+      ? 'SALUS MAINNET-DWR-ZEITACHSE · MONATLICHE MINTS & KUMULIERTE NFTs'
+      : 'SALUS MAINNET DWR TIMELINE · MONTHLY MINTS & CUMULATIVE NFTs';
+    const axisHintRight = isDe
+      ? 'LINKS: MONATLICHE DWRs · RECHTS: KUMULIERT'
+      : 'LEFT: MONTHLY DWRs · RIGHT: CUMULATIVE';
+
+    gridSvg += '<text x="' + padL + '" y="16" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#000000">' + escText(titleLeft) + '</text>';
+    gridSvg += '<text x="' + (w - padR) + '" y="16" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="#737373">' + escText(axisHintRight) + '</text>';
+    gridSvg +=
+      '<text x="' + padL + '" y="32" font-family="IBM Plex Mono, monospace" font-size="9" fill="#525252">' +
+        '<tspan fill="#525252" font-weight="600">■ Legacy v1</tspan>   ' +
+        '<tspan fill="#737373" font-weight="600">' + escText(isDe ? '□ v2 Test (Burned)' : '□ v2 Burned Test') + '</tspan>   ' +
+        '<tspan fill="#1E40AF" font-weight="600">■ v2 Live</tspan>   ' +
+        '<tspan fill="#15803D" font-weight="600">' + escText(isDe ? '■ v2 Finanziert (FHC)' : '■ v2 Financed (FHC)') + '</tspan>   ' +
+        '<tspan fill="#000000" font-weight="600">' + escText(isDe ? '━ Kumulierte DWRs' : '━ Cumulative DWRs') + '</tspan>' +
+      '</text>';
+
+    // 2. Stacked Monthly Columns (0px corner radius)
+    let barsSvg = '';
+    months.forEach(function (m, i) {
+      const cx = xPos(i);
+      const bx = cx - barW / 2;
+      if (m.total === 0) {
+        barsSvg += '<rect x="' + (cx - Math.min(8, barW * 0.35)).toFixed(2) + '" y="' + (baseY - 1.5).toFixed(1) + '" width="' + (Math.min(16, barW * 0.7)).toFixed(2) + '" height="1.5" fill="#D4D4D4"/>';
+        return;
+      }
+
+      let acc = 0;
+      if (m.v1Count > 0) {
+        const yB = yPosBar(acc);
+        const yT = yPosBar(acc + m.v1Count);
+        const sh = Math.max(2, yB - yT);
+        barsSvg += '<rect x="' + bx.toFixed(2) + '" y="' + (yB - sh).toFixed(1) + '" width="' + barW.toFixed(2) + '" height="' + sh.toFixed(1) + '" fill="#525252" fill-opacity="0.82"/>';
+        if (m.hasGenesis) {
+          const capH = Math.min(2.5, sh);
+          barsSvg += '<rect x="' + bx.toFixed(2) + '" y="' + (yB - sh).toFixed(1) + '" width="' + barW.toFixed(2) + '" height="' + capH.toFixed(1) + '" fill="#B45309"/>';
+        }
+        acc += m.v1Count;
+      }
+
+      if (m.v2BurnedCount > 0) {
+        const yB = yPosBar(acc);
+        const yT = yPosBar(acc + m.v2BurnedCount);
+        const sh = Math.max(3, yB - yT);
+        barsSvg += '<rect x="' + (bx + 0.5).toFixed(2) + '" y="' + (yB - sh + 0.5).toFixed(1) + '" width="' + Math.max(2, barW - 1).toFixed(2) + '" height="' + Math.max(2, sh - 1).toFixed(1) + '" fill="#E5E5E5" stroke="#737373" stroke-width="1" stroke-dasharray="3 2"/>';
+        acc += m.v2BurnedCount;
+      }
+
+      if (m.v2LiveUnfinancedCount > 0) {
+        const yB = yPosBar(acc);
+        const yT = yPosBar(acc + m.v2LiveUnfinancedCount);
+        const sh = Math.max(2, yB - yT);
+        barsSvg += '<rect x="' + bx.toFixed(2) + '" y="' + (yB - sh).toFixed(1) + '" width="' + barW.toFixed(2) + '" height="' + sh.toFixed(1) + '" fill="#1E40AF" fill-opacity="0.88"/>';
+        acc += m.v2LiveUnfinancedCount;
+      }
+
+      if (m.v2FinancedCount > 0) {
+        const yB = yPosBar(acc);
+        const yT = yPosBar(acc + m.v2FinancedCount);
+        const sh = Math.max(2, yB - yT);
+        barsSvg += '<rect x="' + bx.toFixed(2) + '" y="' + (yB - sh).toFixed(1) + '" width="' + barW.toFixed(2) + '" height="' + sh.toFixed(1) + '" fill="#15803D" fill-opacity="0.92"/>';
+        acc += m.v2FinancedCount;
+      }
+
+      const topY = yPosBar(acc);
+      const labelFill = m.v2FinancedCount > 0 ? '#15803D' : m.v2LiveUnfinancedCount > 0 ? '#1E40AF' : m.v2BurnedCount > 0 && m.v1Count === 0 ? '#737373' : '#262626';
+      barsSvg += '<text x="' + cx.toFixed(1) + '" y="' + Math.max(padT + 10, topY - 5.5).toFixed(1) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9" font-weight="600" fill="' + labelFill + '" paint-order="stroke" stroke="#FFFFFF" stroke-width="2.5">' + fmtInt(m.total) + '</text>';
+    });
+
+    // 3. Cumulative Mainnet DWR Line (Right Y-Axis)
+    const cumPts = months.map(function (m, i) {
+      return [xPos(i), yPosCum(m.cumTotal)];
+    });
+    const cumPolyStr = cumPts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+    let cumSvg = '';
+    if (cumPts.length >= 2) {
+      cumSvg += '<polyline fill="none" stroke="#FFFFFF" stroke-width="4" points="' + cumPolyStr + '"/>';
+      cumSvg += '<polyline fill="none" stroke="#000000" stroke-width="1.85" points="' + cumPolyStr + '"/>';
+    }
+    const lastPt = cumPts[cumPts.length - 1];
+    cumSvg += '<rect x="' + (lastPt[0] - 3.5).toFixed(1) + '" y="' + (lastPt[1] - 3.5).toFixed(1) + '" width="7" height="7" fill="#000000" stroke="#FFFFFF" stroke-width="1.2"/>';
+
+    const cumBadgeTxt = fmtInt(totalCum) + (isDe ? ' GESAMT' : ' TOTAL');
+    const cumBadgeY = Math.max(padT + 14, lastPt[1] - 11);
+    cumSvg += '<text x="' + (w - padR - 4) + '" y="' + cumBadgeY.toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9" font-weight="600" fill="#000000" paint-order="stroke" stroke="#FFFFFF" stroke-width="3">' + escText(cumBadgeTxt) + '</text>';
+
+    // 4. Editorial Milestone & Callout Annotations
+    let annoSvg = '';
+
+    // 4a. Genesis Parcel Callout (Amber #B45309)
+    if (genesisIdx >= 0) {
+      const gm = months[genesisIdx];
+      const gx = xPos(genesisIdx);
+      const gyBarTop = yPosBar(gm.total);
+      const genTitle = (isDe ? 'GENESIS-DWR (' : 'GENESIS DWR (') + fmtSalusYmShort(gm.ym).toUpperCase() + ')';
+      const genMat = gm.genesisMaterial || 'Tantalum';
+      const genWeightStr = gm.genesisWeightKg != null
+        ? (isDe ? String(gm.genesisWeightKg).replace('.', ',') : String(gm.genesisWeightKg)) + ' kg'
+        : '';
+      const genSub = genWeightStr ? (genMat + ' · ' + genWeightStr) : genMat;
+      const genX = Math.max(padL + 6, gx - 24);
+      const genY1 = padT + 16;
+      const genY2 = genY1 + 11;
+      const leaderBottom = Math.max(genY2 + 6, gyBarTop - 16);
+      if (leaderBottom > genY2 + 8) {
+        annoSvg += '<line x1="' + gx.toFixed(1) + '" y1="' + (genY2 + 5).toFixed(1) + '" x2="' + gx.toFixed(1) + '" y2="' + leaderBottom.toFixed(1) + '" stroke="#B45309" stroke-opacity="0.5" stroke-width="1" stroke-dasharray="2 2"/>';
+      }
+      annoSvg += '<text x="' + genX.toFixed(1) + '" y="' + genY1.toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="8.5" font-weight="600" fill="#B45309" paint-order="stroke" stroke="#FFFFFF" stroke-width="2.5">' + escText(genTitle) + '</text>';
+      annoSvg += '<text x="' + genX.toFixed(1) + '" y="' + genY2.toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="8" fill="#525252" paint-order="stroke" stroke="#FFFFFF" stroke-width="2.5">' + escText(genSub) + '</text>';
+    }
+
+    // 4b. v2 Single-Package Cutover Milestone Line (Cobalt #1E40AF)
+    let cutX = -1;
+    if (v2StartIdx > 0) {
+      cutX = xPos(v2StartIdx) - slotW / 2;
+      const placeLeft = (cutX - padL) > 195;
+      const lx = placeLeft ? (cutX - 7) : (cutX + 7);
+      const anchor = placeLeft ? 'end' : 'start';
+      const cutTitle = isDe
+        ? (placeLeft ? 'v2-EINZELPAKET-WECHSEL →' : '← v2-EINZELPAKET-WECHSEL')
+        : (placeLeft ? 'v2 SINGLE-PACKAGE CUTOVER →' : '← v2 SINGLE-PACKAGE CUTOVER');
+      const cutSub = fmtSalusYmShort(months[v2StartIdx].ym) + (isDe ? ' · 1 Paket / alle DWRs' : ' · 1 pkg / all DWRs');
+
+      annoSvg += '<line x1="' + cutX.toFixed(1) + '" y1="' + padT + '" x2="' + cutX.toFixed(1) + '" y2="' + baseY + '" stroke="#1E40AF" stroke-width="1.2" stroke-dasharray="4 3"/>';
+      annoSvg += '<text x="' + lx.toFixed(1) + '" y="' + (padT + 14).toFixed(1) + '" text-anchor="' + anchor + '" font-family="IBM Plex Mono, monospace" font-size="8.5" font-weight="600" fill="#1E40AF" paint-order="stroke" stroke="#FFFFFF" stroke-width="3">' + escText(cutTitle) + '</text>';
+      annoSvg += '<text x="' + lx.toFixed(1) + '" y="' + (padT + 25).toFixed(1) + '" text-anchor="' + anchor + '" font-family="IBM Plex Mono, monospace" font-size="8" fill="#525252" paint-order="stroke" stroke="#FFFFFF" stroke-width="3">' + escText(cutSub) + '</text>';
+    }
+
+    // 4c. Latest Active v2 Month / FHC Highlight (Emerald #15803D)
+    if (latestV2LiveIdx >= 0) {
+      const lm = months[latestV2LiveIdx];
+      const lxCenter = xPos(latestV2LiveIdx);
+      const lBarTop = yPosBar(lm.total);
+      const lCumY = yPosCum(lm.cumTotal);
+      const liveTot = lm.v2LiveUnfinancedCount + lm.v2FinancedCount;
+      const line1 = fmtSalusYmShort(lm.ym).toUpperCase() + ' · ' + fmtInt(liveTot) + ' LIVE';
+      const line2 = lm.v2FinancedCount > 0
+        ? (fmtInt(lm.v2FinancedCount) + (isDe ? ' FINANZIERT (FHC)' : ' FINANCED (FHC)'))
+        : (isDe ? 'v2 LIVE TOKENISIERT' : 'v2 LIVE TOKENIZED');
+
+      const placeEnd = lxCenter > (w - padR - 120);
+      const txtX = placeEnd ? (w - padR - 4) : Math.max(cutX > 0 ? cutX + 8 : padL + 8, lxCenter);
+      const txtAnchor = placeEnd ? 'end' : 'middle';
+      // Position safely between cumulative line and bar top when room exists
+      const midSpaceY = Math.max(lCumY + 26, Math.min(lBarTop - 44, (lCumY + lBarTop) / 2 + 12));
+      if (lBarTop - lCumY > 64) {
+        const y1 = Math.max(padT + 38, Math.min(lBarTop - 36, midSpaceY));
+        const y2 = y1 + 11;
+        const leaderEnd = lBarTop - 16;
+        if (leaderEnd > y2 + 6) {
+          annoSvg += '<line x1="' + lxCenter.toFixed(1) + '" y1="' + (y2 + 4).toFixed(1) + '" x2="' + lxCenter.toFixed(1) + '" y2="' + leaderEnd.toFixed(1) + '" stroke="#15803D" stroke-opacity="0.55" stroke-width="1" stroke-dasharray="2 2"/>';
+        }
+        annoSvg += '<text x="' + txtX.toFixed(1) + '" y="' + y1.toFixed(1) + '" text-anchor="' + txtAnchor + '" font-family="IBM Plex Mono, monospace" font-size="8.5" font-weight="600" fill="#15803D" paint-order="stroke" stroke="#FFFFFF" stroke-width="2.5">' + escText(line1) + '</text>';
+        annoSvg += '<text x="' + txtX.toFixed(1) + '" y="' + y2.toFixed(1) + '" text-anchor="' + txtAnchor + '" font-family="IBM Plex Mono, monospace" font-size="8" fill="#15803D" paint-order="stroke" stroke="#FFFFFF" stroke-width="2.5">' + escText(line2) + '</text>';
+      }
+    }
+
+    // 5. Non-overlapping X-Axis Month Labels (min >= 54px center spacing)
+    const candIdx = [];
+    if (n <= 9) {
+      for (let i = 0; i < n; i++) candIdx.push(i);
+    } else {
+      const step = Math.max(2, Math.ceil((n - 1) / 8));
+      for (let i = 0; i < n; i += step) candIdx.push(i);
+      if (v2StartIdx > 0 && candIdx.indexOf(v2StartIdx) === -1) candIdx.push(v2StartIdx);
+      if (candIdx.indexOf(n - 1) === -1) candIdx.push(n - 1);
+      candIdx.sort(function (a, b) { return a - b; });
+    }
+
+    const keptIdx = [];
+    const lastIdx = n - 1;
+    candIdx.forEach(function (idx) {
+      const cx = xPos(idx);
+      if (idx === lastIdx) {
+        while (keptIdx.length > 0 && (cx - xPos(keptIdx[keptIdx.length - 1])) < 54 && keptIdx[keptIdx.length - 1] !== 0) {
+          keptIdx.pop();
+        }
+        if (keptIdx.length === 0 || (cx - xPos(keptIdx[keptIdx.length - 1])) >= 46) {
+          keptIdx.push(idx);
+        }
+        return;
+      }
+      if (keptIdx.length === 0 || (cx - xPos(keptIdx[keptIdx.length - 1])) >= 54) {
+        keptIdx.push(idx);
+      }
+    });
+
+    let xSvg = '';
+    keptIdx.forEach(function (i) {
+      const cx = xPos(i);
+      const isHighlightTick = i === v2StartIdx || i === latestV2LiveIdx;
+      xSvg += '<line x1="' + cx.toFixed(1) + '" y1="' + baseY + '" x2="' + cx.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="#000000" stroke-width="1"/>';
+      xSvg += '<text x="' + cx.toFixed(1) + '" y="' + (h - 11) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="' + (isHighlightTick ? '600' : '400') + '" fill="' + (i === latestV2LiveIdx ? '#15803D' : i === v2StartIdx ? '#1E40AF' : '#525252') + '">' + escText(fmtSalusYmShort(months[i].ym)) + '</text>';
+    });
+
+    // 6. Interactive Crosshair & Rich Tooltip Hit Targets
+    let hitsSvg = '';
+    months.forEach(function (m, i) {
+      const cx = xPos(i);
+      const rx = Math.max(padL, cx - slotW / 2);
+      const rw = Math.min(w - padR, cx + slotW / 2) - rx;
+      const topBarY = yPosBar(m.total);
+      const cumY = yPosCum(m.cumTotal);
+
+      const tipRows = [
+        [isDe ? 'Neue DWRs (Monat)' : 'New DWRs (Month)', fmtInt(m.total) + (m.total === 1 ? ' NFT' : ' NFTs'), '#000000'],
+        [isDe ? 'Kumuliert (Mainnet)' : 'Cumulative (Mainnet)', fmtInt(m.cumTotal) + (m.cumTotal === 1 ? ' DWR' : ' DWRs'), '#000000']
+      ];
+
+      if (m.total > 0) {
+        tipRows.push(['---', '', '']);
+        if (m.v1Count > 0) {
+          tipRows.push([isDe ? 'Legacy v1 (1 Pkg/Parcel)' : 'Legacy v1 (1 Pkg/Parcel)', fmtInt(m.v1Count) + ' Live', '#525252']);
+        }
+        if (m.v2FinancedCount > 0) {
+          const fhcTag = m.fhcNumbers.length ? (' · ' + m.fhcNumbers.join(', ')) : '';
+          tipRows.push([isDe ? 'v2 Finanziert + FHC' : 'v2 Financed + FHC', fmtInt(m.v2FinancedCount) + fhcTag, '#15803D']);
+        }
+        if (m.v2LiveUnfinancedCount > 0) {
+          tipRows.push([isDe ? 'v2 Live Tokenisiert' : 'v2 Live Tokenized', fmtInt(m.v2LiveUnfinancedCount) + ' Live', '#1E40AF']);
+        }
+        if (m.v2BurnedCount > 0) {
+          tipRows.push([isDe ? 'v2 Launch-Test (Burned)' : 'v2 Launch Test (Burned)', fmtInt(m.v2BurnedCount) + ' Burned', '#737373']);
+        }
+        if (m.materialSummary) {
+          const matDisplay = m.hasGenesis && m.genesisWeightKg != null
+            ? (m.materialSummary + ' (' + (isDe ? String(m.genesisWeightKg).replace('.', ',') : String(m.genesisWeightKg)) + ' kg)')
+            : m.materialSummary;
+          tipRows.push([isDe ? 'Rohstoffe / Form' : 'Materials / Form', matDisplay, '#525252']);
+        }
+        if (m.v2CompGasIota > 0 || m.v2NetGasIota > 0) {
+          tipRows.push(['---', '', '']);
+          if (m.v2CompGasIota > 0) {
+            tipRows.push([isDe ? 'v2 Comp-Gas Verbrannt' : 'v2 Comp Gas Burned', fmtIotaExact(m.v2CompGasIota, 4), '#B45309']);
+          }
+          if (m.v2NetGasIota > 0) {
+            tipRows.push([isDe ? 'v2 Netto-Gas' : 'v2 Net Gas Paid', fmtIotaExact(m.v2NetGasIota, 4), '#525252']);
+          }
+        }
+      } else {
+        tipRows.push([isDe ? 'Monatsstatus' : 'Monthly Status', isDe ? 'Keine neuen Mainnet-Mints' : 'No new Mainnet mints', '#737373']);
+      }
+
+      let tipNote = '';
+      if (m.hasGenesis) {
+        const refLabel = m.genesisRef || 'TA-250530-PRI.001';
+        tipNote = isDe
+          ? ('Genesis-Mainnet-Parcel ' + refLabel + ' (' + (m.genesisMaterial || 'Tantalum') + (m.genesisWeightKg != null ? (', ' + String(m.genesisWeightKg).replace('.', ',') + ' kg') : '') + ').')
+          : ('Genesis Mainnet parcel ' + refLabel + ' (' + (m.genesisMaterial || 'Tantalum') + (m.genesisWeightKg != null ? (', ' + String(m.genesisWeightKg) + ' kg') : '') + ').');
+      } else if (i === v2StartIdx) {
+        tipNote = isDe
+          ? 'Wechsel auf das Salus-v2-Einzelpaket (alle neuen DWRs unter einer Package-ID).'
+          : 'Transition to Salus v2 single-package architecture (all new DWRs under one package ID).';
+      } else if (m.v2FinancedCount > 0) {
+        tipNote = isDe
+          ? 'Enthält aktive Mainnet-Finanzierung & On-Chain-Funder-Holding-Certificate (FHC).'
+          : 'Includes active Mainnet financing & on-chain Funder Holding Certificate (FHC).';
+      }
+
+      const tipTitle = fmtSalusYmLong(m.ym) + ' · SALUS DWRs';
+      const noteAttr = tipNote ? (' data-tip-note="' + escAttr(tipNote) + '"') : '';
+
+      hitsSvg +=
+        '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(tipTitle) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '"' + noteAttr + '>' +
+          '<rect x="' + rx.toFixed(2) + '" y="' + padT + '" width="' + Math.max(2, rw).toFixed(2) + '" height="' + plotH + '" fill="transparent"/>' +
+          '<line class="chart-cursor-line" x1="' + padL + '" y1="' + topBarY.toFixed(1) + '" x2="' + cx.toFixed(1) + '" y2="' + topBarY.toFixed(1) + '" stroke="#D4D4D4" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '<line class="chart-cursor-line" x1="' + cx.toFixed(1) + '" y1="' + cumY.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + cumY.toFixed(1) + '" stroke="#D4D4D4" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '<line class="chart-cursor-line" x1="' + cx.toFixed(1) + '" y1="' + padT + '" x2="' + cx.toFixed(1) + '" y2="' + baseY + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '<rect class="chart-cursor-line" x="' + (cx - 3.2).toFixed(1) + '" y="' + (cumY - 3.2).toFixed(1) + '" width="6.4" height="6.4" fill="#000000" stroke="#FFFFFF" stroke-width="1"/>' +
+        '</g>';
+    });
+
+    const svgHtml =
+      '<svg class="chart-svg salus-trade-timeline-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="' + escAttr(isDe ? 'Salus Mainnet DWR Zeitachse' : 'Salus Mainnet DWR Trade Timeline Chart') + '">' +
+        gridSvg +
+        barsSvg +
+        cumSvg +
+        annoSvg +
+        xSvg +
+        hitsSvg +
+      '</svg>';
+    if (container) container.innerHTML = svgHtml;
+    return svgHtml;
+  }
+
   global.IOTA_CHARTS = {
     formatDateWithWeekday: formatDateWithWeekday,
     formatDateWithWeekdayShort: formatDateWithWeekdayShort,
@@ -5553,6 +6096,8 @@
     renderLstExchangeRateChart: renderLstExchangeRateChart,
     renderIotaNamesExpirationChart: renderIotaNamesExpirationChart,
     renderGasPercentilesChart: renderGasPercentilesChart,
-    renderFrameworksStackedChart: renderFrameworksStackedChart
+    renderFrameworksStackedChart: renderFrameworksStackedChart,
+    renderSalusTradeTimelineChart: renderSalusTradeTimelineChart
   };
+  global.IotaCharts = global.IOTA_CHARTS;
 })(typeof window !== 'undefined' ? window : globalThis);
