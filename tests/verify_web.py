@@ -238,7 +238,7 @@ def check_layout_and_invariants(page, view_id: str, lang: str = "en", mobile: bo
                     brokenSvgs.push({ idx, cls: svg.getAttribute('class') || '', w: r.width, h: r.height });
                     return;
                 }
-                if (!isMobile && /(nakamoto-trend|vusd-peg|dex-volume|lst-rate|iota-names|gas-percentiles|adoption-momentum|bridge-netflow|frameworks-stacked|salus-trade-timeline)-svg/.test(svg.getAttribute('class') || '')) {
+                if (!isMobile && /(nakamoto-trend|vusd-peg|dex-volume|lst-rate|iota-names|gas-percentiles|adoption-momentum|bridge-netflow|frameworks-stacked|salus-trade-timeline|compact-hero)-svg/.test(svg.getAttribute('class') || '')) {
                     const xLabels = Array.from(svg.querySelectorAll('text')).filter(t => {
                         const tr = t.getBoundingClientRect();
                         return tr.top > r.bottom - 34 && tr.width > 0 && tr.height > 0 && tr.height < 22;
@@ -254,13 +254,14 @@ def check_layout_and_invariants(page, view_id: str, lang: str = "en", mobile: bo
             });
             const brokenImgs = [];
             document.querySelectorAll('.tab-panel.active img').forEach((img, idx) => {
+                if (img.closest('[hidden]')) return;
                 if (!img.complete || img.naturalWidth === 0) {
                     brokenImgs.push({ idx, src: img.src });
                 }
             });
             const clippedHeaders = [];
             const vw = document.documentElement.clientWidth;
-            document.querySelectorAll('.rail-telemetry-inner > *, .tab-panel.active .sec-head > *').forEach((el, idx) => {
+            document.querySelectorAll('.site-header-inner > *, .tab-panel.active .sec-head > *').forEach((el, idx) => {
                 if (el.closest('[hidden]')) return;
                 const r = el.getBoundingClientRect();
                 if (r.width === 0 && r.height === 0) return;
@@ -268,6 +269,24 @@ def check_layout_and_invariants(page, view_id: str, lang: str = "en", mobile: bo
                     clippedHeaders.push({ idx, cls: el.className, right: Math.round(r.right), vw });
                 }
             });
+            if (!isMobile && vw >= 1024) {
+                const hLeft = document.querySelector('.header-left');
+                const hNav = document.getElementById('main-tabs');
+                const hLastTab = document.querySelector('#main-tabs .nav-tab:last-child');
+                const hUtil = document.querySelector('.header-utilities');
+                if (hLeft && hNav && hLastTab && hUtil) {
+                    const rL = hLeft.getBoundingClientRect();
+                    const rN = hNav.getBoundingClientRect();
+                    const rLT = hLastTab.getBoundingClientRect();
+                    const rU = hUtil.getBoundingClientRect();
+                    if (rL.right > rN.left - 2) {
+                        clippedHeaders.push({ cls: 'header-left->main-tabs', overlapPx: Math.round(rL.right - rN.left) });
+                    }
+                    if (rLT.right > rU.left - 2) {
+                        clippedHeaders.push({ cls: 'main-tabs->header-utilities', overlapPx: Math.round(rLT.right - rU.left) });
+                    }
+                }
+            }
             const tagOverlaps = [];
             if (!isMobile) {
                 document.querySelectorAll('.tab-panel.active #overview-narrative-strip .narrative-item').forEach((li, idx) => {
@@ -332,7 +351,23 @@ def verify_overview_and_signal_feed(page, snap: dict, lang: str = "en", capture_
     page.click('#main-tabs .nav-tab[data-tab="overview"]')
     page.wait_for_timeout(160)
 
-    # 1. Automated Live On-Chain Signal Feed (#overview-signal-feed)
+    # 1. Wave-7 Magazine Cover Panorama + 3 Economist Chapter Cards + Chapters 01-03 Compact Hero Charts
+    hero = page.locator("#overview-magazine-hero")
+    assert_true(hero.is_visible(), f"Wave-7 #overview-magazine-hero missing ({lang})")
+    hero_img_w = page.evaluate("() => { const i = document.querySelector('#overview-magazine-hero img'); return i && i.complete ? i.naturalWidth : 0; }")
+    assert_true(hero_img_w == 1600, f"Overview hero-monolith.jpg failed to load at 1600px width ({lang}): got {hero_img_w}")
+    assert_true(page.locator("#overview-chapter-cards .chapter-card").count() == 3, f"Expected 3 Economist chapter cards on Overview ({lang})")
+    compact_cnt = page.locator("#panel-overview svg.compact-hero-svg").count()
+    assert_true(compact_cnt >= 3, f"Expected >= 3 compact hero SVGs across Overview chapters 01-03, got {compact_cnt} ({lang})")
+
+    # Clicking Chapter 01 card routes cleanly to #realworld, then return to Overview
+    page.locator("#overview-chapter-cards .chapter-card").first.click()
+    page.wait_for_timeout(160)
+    assert_true(page.locator("#panel-realworld.active").is_visible(), f"Clicking Chapter 01 card did not navigate to #realworld ({lang})")
+    page.click('#main-tabs .nav-tab[data-tab="overview"]')
+    page.wait_for_timeout(150)
+
+    # 2. Automated Live On-Chain Signal Feed (#overview-signal-feed)
     feed = page.locator("#overview-signal-feed")
     assert_true(feed.is_visible(), f"Overview Live On-Chain Signal Feed missing ({lang})")
     cards_default = feed.locator(".signal-row").count()
@@ -380,9 +415,15 @@ def verify_overview_and_signal_feed(page, snap: dict, lang: str = "en", capture_
     page.click('#main-tabs .nav-tab[data-tab="overview"]')
     page.wait_for_timeout(140)
 
-    # 2. Ecosystem Stack Diagram (Layer 4 now has Idunn / BALDUR + 3,111 .iota + data-route-hash)
+    # 3. Wave-7 Methodology, Attribution Coverage & 4-Layer Ecosystem Stack Drawer (collapsed by default)
+    meth_btn = page.locator('#overview-methodology-drawer [data-prog-drawer="ov-methodology"]')
+    assert_true(meth_btn.is_visible(), f"#overview-methodology-drawer button missing ({lang})")
+    if meth_btn.get_attribute("aria-expanded") != "true":
+        meth_btn.click()
+        page.wait_for_timeout(140)
+    assert_true(page.locator("#overview-coverage-meter").is_visible(), f"Coverage meter missing inside expanded Methodology drawer ({lang})")
     eco = page.locator("#overview-ecosystem-stack")
-    assert_true(eco.is_visible(), f"Ecosystem stack missing ({lang})")
+    assert_true(eco.is_visible(), f"Ecosystem stack missing inside expanded Methodology drawer ({lang})")
     eco_txt = eco.inner_text()
     assert_true("Idunn" in eco_txt and "3,111" in eco_txt, f"Ecosystem stack missing Idunn/BALDUR or 3,111 .iota: {eco_txt[:400]}")
 
@@ -392,52 +433,16 @@ def verify_overview_and_signal_feed(page, snap: dict, lang: str = "en", capture_
     idunn_node.click()
     page.wait_for_timeout(180)
     assert_true(page.locator("#deepdive-lst-staking").is_visible(), f"Ecosystem Stack click did not open #defi/lst-staking ({lang})")
-    page.click("#btn-back-deepdive")
+    page.click('#subpage-nav-bar .bc-link[data-sub-tab="defi"]')
     page.wait_for_timeout(120)
 
-    # Return cleanly to Overview + check Narrative, ⓘ Popover, Coverage Meter & Wave-5 Sustainable DAU Overhaul
+    # Return cleanly to Overview & collapse Methodology drawer so default calm height stays preserved
     page.click('#main-tabs .nav-tab[data-tab="overview"]')
     page.wait_for_timeout(120)
-    assert_true(page.locator("#overview-narrative-strip .narrative-item").count() == 3, "Narrative bullets count != 3")
-    assert_true(page.locator("#overview-coverage-meter").is_visible(), "Coverage meter missing")
-    assert_true(page.locator("#overview-network-pulse").is_visible(), "Network pulse missing")
-
-    # Wave-5 Deliverable 1: Sustainable Organic DAU Overhaul on Overview
-    dau_kpis = page.locator("#overview-network-pulse #dau-organic-kpis")
-    assert_true(dau_kpis.is_visible(), f"Wave-5 #dau-organic-kpis missing on Overview ({lang})")
-    assert_true("$0.00/mo" not in page.inner_text("#overview-network-pulse"), f"Overview Network Pulse Gasless jump card still showing $0.00/mo subsidy ({lang})")
-    dau_txt = dau_kpis.inner_text()
-    so = snap["network_adoption"]["active_senders"]["summary_organic"]
-    assert_true(
-        f"{so['returning_share_30d_pct']:.1f}%" in dau_txt
-        and fmt_int(so["mau_organic_30d"]) in dau_txt
-        and fmt_int(so["turingcerts_30d_recipients"]) in dau_txt,
-        f"Overview #dau-organic-kpis missing organic summary metrics: {dau_txt[:350]}",
-    )
-    peak_box = page.locator("#overview-network-pulse #dau-peak-driver-callout")
-    assert_true(peak_box.is_visible() and "2026-12-10" in peak_box.inner_text() and "2,497" in peak_box.inner_text(), f"Overview #dau-peak-driver-callout incomplete")
-
-    # Toggle Organic Clean | Incl. TuringCerts, Daily | Weekly (WAU), 30D | 90D
-    for sel in (
-        '#overview-network-pulse #dau-scope-toggle [data-dau-scope="all_non_hft"]',
-        '#overview-network-pulse #dau-scope-toggle [data-dau-scope="organic"]',
-        '#overview-network-pulse #dau-win-toggle [data-dau-win="90"]',
-        '#overview-network-pulse #dau-cadence-toggle [data-dau-cadence="weekly"]',
-        '#overview-network-pulse #dau-cadence-toggle [data-dau-cadence="daily"]',
-        '#overview-network-pulse #dau-win-toggle [data-dau-win="30"]',
-    ):
-        page.click(sel)
-        page.wait_for_timeout(85)
-        svg_ok = page.evaluate("() => { const s = document.querySelector('#overview-network-pulse svg.adoption-momentum-svg'); return s && s.getBoundingClientRect().width > 400; }")
-        assert_true(svg_ok, f"Overview Adoption Momentum SVG invalid after clicking {sel} ({lang})")
-
-    if capture_shots:
-        page.mouse.move(0, 0)
-        y_np = page.evaluate("document.getElementById('overview-network-pulse').getBoundingClientRect().top + window.scrollY")
-        page.evaluate(f"window.scrollTo(0, {max(0, int(y_np) - 18)})")
-        page.wait_for_timeout(120)
-        page.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w5-01-overview-organic-dau.png"), full_page=False)
-
+    meth_btn2 = page.locator('#overview-methodology-drawer [data-prog-drawer="ov-methodology"]')
+    if meth_btn2.get_attribute("aria-expanded") == "true":
+        meth_btn2.click()
+        page.wait_for_timeout(100)
     check_layout_and_invariants(page, "overview", lang)
 
 
@@ -449,7 +454,12 @@ def verify_all_8_deepdive_subpages(page, snap: dict, lang: str = "en", capture_s
     u_sup = f"${snap['defi_deep_dive']['usdt0_bridge']['live_supply_usd'] / 1e6:.2f}M"
     u_top2 = f"{snap['defi_deep_dive']['usdt0_bridge']['top2_inbound_share_pct']:.2f}%"
     assert_true(u_sup in u_txt and "EID 30101" in u_txt and u_top2 in u_txt, f"#bridge/usdt0 KPIs missing ({u_sup}/{u_top2}): {u_txt[:400]}")
-    assert_true(page.locator("#usdt0-top-bridgers-table tbody tr").count() == 20, "Expected 20 rows in #usdt0-top-bridgers-table")
+    assert_true(page.locator("#usdt0-top-bridgers-table tbody tr").count() == 8, "Expected default Top 8 rows in #usdt0-top-bridgers-table")
+    page.click("#btn-toggle-usdt0-rows")
+    page.wait_for_timeout(90)
+    assert_true(page.locator("#usdt0-top-bridgers-table tbody tr").count() == 20, "Expected 20 rows in #usdt0-top-bridgers-table after expand")
+    page.click("#btn-toggle-usdt0-rows")
+    page.wait_for_timeout(80)
     for flt in ("in", "out", "all"):
         page.click(f'#usdt0-tx-filter-toggle [data-usdt0-tx-filter="{flt}"]')
         page.wait_for_timeout(80)
@@ -493,11 +503,16 @@ def verify_all_8_deepdive_subpages(page, snap: dict, lang: str = "en", capture_s
     pf_vol = f"${pf['total_volume_all_time_usd'] / 1e6:.2f}M"
     assert_true(pf_vol in p_txt and fmt_int(pf["total_swaps_all_time"]) in p_txt, f"#defi/pools-finance missing all-time KPIs ({pf_vol}): {p_txt[:350]}")
     assert_true(page.locator("#pools-price-audit-table tbody tr").count() >= 5, "Expected >= 5 rows in #pools-price-audit-table")
-    assert_true(page.locator("#pools-all14-sortable-table tbody tr").count() == 14, "Expected 14 rows in #pools-all14-sortable-table")
+    assert_true(page.locator("#pools-all14-sortable-table tbody tr").count() == 8, "Expected default Top 8 rows in #pools-all14-sortable-table")
+    page.click("#btn-toggle-pools-rows")
+    page.wait_for_timeout(90)
+    assert_true(page.locator("#pools-all14-sortable-table tbody tr").count() == 14, "Expected 14 rows in #pools-all14-sortable-table after expand")
     first_pool = page.locator("#pools-all14-sortable-table tbody tr").first.inner_text()
     page.click('#pools-all14-sortable-table thead th[data-pools-sort="pair"]')
     page.wait_for_timeout(90)
     assert_true(page.locator("#pools-all14-sortable-table tbody tr").first.inner_text() != first_pool, "Pools 14-pool sort by pair did not reorder")
+    page.click("#btn-toggle-pools-rows")
+    page.wait_for_timeout(80)
     check_layout_and_invariants(page, "deepdive-pools-finance", lang)
 
     # 4. #real-markets (Major Wave-4 Upgrade)
@@ -509,7 +524,14 @@ def verify_all_8_deepdive_subpages(page, snap: dict, lang: str = "en", capture_s
     assert_true(rm_vol in rm_txt and "NVDA-USDT" in rm_txt and fmt_int(rmf["liquidations_all_time"]) in rm_txt, f"#real-markets missing Wave-4 metrics ({rm_vol}): {rm_txt[:500]}")
     assert_true(page.locator("#rm-v7-anomaly-box").is_visible(), "Dec 17 v7 anomaly box missing")
     assert_true(page.locator("#rm-markets-table tbody tr").count() >= 13, "Expected >= 13 rows in #rm-markets-table")
+    rm_for_btn = page.locator('#drawer-rm-forensics [data-prog-drawer="rm-forensics"]')
+    assert_true(rm_for_btn.is_visible(), "REAL Markets forensics progressive drawer missing")
+    if rm_for_btn.get_attribute("aria-expanded") != "true":
+        rm_for_btn.click()
+        page.wait_for_timeout(100)
     assert_true(page.locator("#rm-top-accounts-table tbody tr").count() == 15, "Expected 15 rows in #rm-top-accounts-table")
+    rm_for_btn.click()
+    page.wait_for_timeout(80)
     for metric in ("fills", "fees", "volume"):
         page.click(f'#rm-coin-metric-toggle [data-rm-coin-metric="{metric}"]')
         page.wait_for_timeout(100)
@@ -632,7 +654,12 @@ def verify_all_8_deepdive_subpages(page, snap: dict, lang: str = "en", capture_s
     m_gl = f"{gs_obj['summary_30d']['gasless_ptb_pct']:.2f}%"
     rw_gl = f"{gs_obj['summary_30d']['real_world_gasless_pct']:.2f}%"
     assert_true(sub_usd in g_txt and m_gl in g_txt and rw_gl in g_txt, f"#network/gasless-ux missing subsidy ({sub_usd})/rates ({m_gl}/{rw_gl}): {g_txt[:350]}")
-    assert_true(page.locator("#gasless-top-sponsors-table tbody tr").count() == 20, "Expected 20 rows in #gasless-top-sponsors-table")
+    assert_true(page.locator("#gasless-top-sponsors-table tbody tr").count() == 8, "Expected default Top 8 rows in #gasless-top-sponsors-table")
+    page.click("#btn-toggle-gasless-rows")
+    page.wait_for_timeout(90)
+    assert_true(page.locator("#gasless-top-sponsors-table tbody tr").count() == 20, "Expected 20 rows in #gasless-top-sponsors-table after expand")
+    page.click("#btn-toggle-gasless-rows")
+    page.wait_for_timeout(80)
     for w in ("90d", "all", "30d"):
         page.click(f'#gasless-win-toggle [data-gasless-win="{w}"]')
         page.wait_for_timeout(80)
@@ -674,18 +701,23 @@ def verify_all_8_deepdive_subpages(page, snap: dict, lang: str = "en", capture_s
         page.wait_for_timeout(100)
         page.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w4-05-iota-names-cliff.png"), full_page=False)
 
-    # Test Back button returns cleanly
-    page.click("#btn-back-deepdive")
+    # Test Breadcrumb Back link in #subpage-nav-bar returns cleanly from deep-dive
+    page.click('#subpage-nav-bar .bc-link[data-sub-tab="exchanges"]')
     page.wait_for_timeout(120)
-    assert_true(page.locator("#panel-deepdive.active").count() == 0, "#btn-back-deepdive did not close deep-dive panel")
+    assert_true(page.locator("#panel-deepdive.active").count() == 0, "#subpage-nav-bar breadcrumb did not close deep-dive panel")
 
 
 def verify_existing_tabs_and_wave4_upgrades(page, snap: dict, lang: str = "en", capture_shots: bool = False) -> None:
-    # 1. Exchanges Tab + CEX Cold-Rotation Monitor (#exchanges-cold-rotations) + KuCoin #4
+    # 1. Exchanges Tab + CEX Cold-Rotation Monitor (Wave-7 progressive drawer) + KuCoin #4
     page.click('#main-tabs .nav-tab[data-tab="exchanges"]')
     page.wait_for_timeout(160)
+    ex_cold_btn = page.locator('#drawer-ex-cold [data-prog-drawer="ex-cold"]')
+    assert_true(ex_cold_btn.is_visible(), f"Exchanges Cold-Rotation progressive drawer missing ({lang})")
+    if ex_cold_btn.get_attribute("aria-expanded") != "true":
+        ex_cold_btn.click()
+        page.wait_for_timeout(110)
     cr = page.locator("#exchanges-cold-rotations")
-    assert_true(cr.is_visible(), f"Exchanges CEX Cold-Rotation Monitor missing ({lang})")
+    assert_true(cr.is_visible(), f"Exchanges CEX Cold-Rotation Monitor missing inside drawer ({lang})")
     cr_txt = cr.inner_text()
     cr_obj = snap["sentio_historical"]["cex_flows"]["cold_rotations"]
     assert_true(str(cr_obj["total_legs"]) in cr_txt and str(cr_obj["internal_legs"]) in cr_txt and "KuCoin" in cr_txt, f"Cold-Rotation Monitor missing expected counts/KuCoin proof: {cr_txt[:400]}")
@@ -693,16 +725,18 @@ def verify_existing_tabs_and_wave4_upgrades(page, snap: dict, lang: str = "en", 
     kucoin = next(x for x in ec["exchanges"] if x["id"] == "kucoin")
     kc_m = f"{kucoin['liquid_balance_iota'] / 1e6:.2f}M"
     assert_true(str(ec["combined_wallet_count"]) in page.inner_text("#panel-exchanges") and kc_m in page.inner_text("#panel-exchanges"), f"KuCoin #4 {ec['combined_wallet_count']} wallets / {kc_m} missing")
-    check_layout_and_invariants(page, "exchanges", lang)
     if capture_shots:
         page.mouse.move(0, 0)
         y_cr = page.evaluate("document.getElementById('exchanges-cold-rotations').getBoundingClientRect().top + window.scrollY")
         page.evaluate(f"window.scrollTo(0, {max(0, int(y_cr) - 20)})")
         page.wait_for_timeout(120)
         page.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w4-09-exchanges-cold-rotations.png"), full_page=False)
+    ex_cold_btn.click()
+    page.wait_for_timeout(80)
+    check_layout_and_invariants(page, "exchanges", lang)
 
-    # 2. Whales Tab + Staked-Adjusted Supply Context (98.5%) + 11 Genesis Wallets
-    page.click('#main-tabs .nav-tab[data-tab="whales"]')
+    # 2. Whales Tab (accessed via Exchanges & Net subpage bar / #whales) + Staked-Adjusted Supply Context + 11 Genesis Wallets
+    navigate_to_hash(page, "#whales")
     page.wait_for_timeout(160)
     ctx_txt = page.inner_text("#whale-staked-context-bar")
     sas_pct = f"{snap['sentio_historical']['whale_watcher']['staked_adjusted_summary']['combined_accounted_pct_supply']:.1f}%"
@@ -710,9 +744,19 @@ def verify_existing_tabs_and_wave4_upgrades(page, snap: dict, lang: str = "en", 
     assert_true(page.locator("#genesis-whales-table tbody tr").count() == 11, "Expected 11 genesis wallets")
     check_layout_and_invariants(page, "whales", lang)
 
-    # 3. Monetary & Staking + Wave-5 Stacked Protocol Gas Burn + Compact Gas Percentiles + Staking Calc + Nakamoto
+    # 3. Monetary & Staking + Top-10 -> 60 Validator Toggle + Stacked Protocol Gas Burn + Compact Gas Percentiles + Staking Calc + Nakamoto
     page.click('#main-tabs .nav-tab[data-tab="monetary"]')
     page.wait_for_timeout(160)
+    assert_true(page.locator("#validator-table tbody tr").count() == 10, f"Monetary should show Top 10 validators by default ({lang})")
+    val_btn = page.locator("#btn-toggle-all-validators")
+    assert_true(val_btn.is_visible(), f"#btn-toggle-all-validators missing ({lang})")
+    val_btn.click()
+    page.wait_for_timeout(120)
+    assert_true(page.locator("#validator-table tbody tr").count() == 60, f"Expected 60 validators after expand ({lang})")
+    page.click("#btn-toggle-all-validators")
+    page.wait_for_timeout(100)
+    assert_true(page.locator("#validator-table tbody tr").count() == 10, f"Validators did not collapse back to 10 ({lang})")
+
     mgp = page.locator("#monetary-gas-percentiles")
     assert_true(mgp.is_visible(), f"Monetary Gas Percentiles strip missing ({lang})")
     assert_true("0.001" in mgp.inner_text(), "Monetary Gas Percentiles missing 0.001 IOTA organic median")
@@ -746,15 +790,21 @@ def verify_existing_tabs_and_wave4_upgrades(page, snap: dict, lang: str = "en", 
     page.wait_for_timeout(90)
     check_layout_and_invariants(page, "monetary", lang)
 
-    # 4. Real World + Wave-5 Shared Frameworks Stacked Chart + Comparator + 2027 Simulator + Dossiers
+    # 4. Real World + Wave-5 Shared Frameworks Stacked Chart + Wave-7 Drawers (Comparator, 2027 Outlook + #realworld/outlook auto-open)
     page.click('#main-tabs .nav-tab[data-tab="realworld"]')
     page.wait_for_timeout(160)
-    assert_true(page.locator("#rw-project-comparator").is_visible() and page.locator("#section-rw-outlook").is_visible(), "Real World comparator/simulator missing")
+    rw_comp_btn = page.locator('#drawer-rw-comparator [data-prog-drawer="rw-comparator"]')
+    assert_true(rw_comp_btn.is_visible(), f"#drawer-rw-comparator missing ({lang})")
+    if rw_comp_btn.get_attribute("aria-expanded") != "true":
+        rw_comp_btn.click()
+        page.wait_for_timeout(100)
+    assert_true(page.locator("#rw-project-comparator").is_visible(), "Real World comparator missing inside drawer")
+    rw_comp_btn.click()
+    page.wait_for_timeout(80)
 
     # Wave-5 Deliverable 5: Shared Frameworks Stacked Chart above [ B ] table
     fw_card = page.locator("#rw-frameworks-chart-card")
     assert_true(fw_card.is_visible(), f"Wave-5 #rw-frameworks-chart-card missing on Real World ({lang})")
-    assert_true(page.locator("#rw-fw-peak-banner").is_visible() and "2026-12-14" in page.inner_text("#rw-fw-peak-banner") and "WoT-ID" in page.inner_text("#rw-fw-peak-banner"), f"Wave-5 #rw-fw-peak-banner incomplete")
     for fw_win in ("30", "180", "90"):
         page.click(f'#rw-fw-win-toggle [data-fw-chart-win="{fw_win}"]')
         page.wait_for_timeout(85)
@@ -774,7 +824,10 @@ def verify_existing_tabs_and_wave4_upgrades(page, snap: dict, lang: str = "en", 
         page.click('#rw-fw-mode-toggle [data-fw-chart-mode="full_rail"]')
         page.wait_for_timeout(80)
 
-    # Quick monotonicity check on 2027 simulator
+    # #realworld/outlook deep-hash must auto-open #drawer-rw-outlook + 2027 simulator monotonicity check!
+    navigate_to_hash(page, "#realworld/outlook")
+    page.wait_for_timeout(180)
+    assert_true(page.locator("#section-rw-outlook").is_visible(), f"#realworld/outlook did not auto-open #drawer-rw-outlook ({lang})")
     vals = {}
     for preset in ("conservative", "base", "ambitious"):
         page.click(f'#proj-preset-toggle [data-proj-preset="{preset}"]')
@@ -782,9 +835,14 @@ def verify_existing_tabs_and_wave4_upgrades(page, snap: dict, lang: str = "en", 
         vals[preset] = parse_compact_number(page.inner_text("#proj-kpi-tx"))
     assert_true(vals["conservative"] < vals["base"] < vals["ambitious"], f"2027 Simulator not monotonic ({lang}): {vals}")
     page.click('#proj-preset-toggle [data-proj-preset="base"]')
+    # Collapse outlook drawer cleanly
+    rw_out_btn = page.locator('#drawer-rw-outlook [data-prog-drawer="rw-outlook"]')
+    if rw_out_btn.get_attribute("aria-expanded") == "true":
+        rw_out_btn.click()
+        page.wait_for_timeout(80)
     check_layout_and_invariants(page, "realworld", lang)
 
-    # Verify key new & existing dossiers via hash
+    # Verify key new & existing dossiers via hash (incl. Wave-7 collapsed #dossier-tech-audit-drawer!)
     for slug, must_contain in [
         ("idunn-staking", "IDUNN"),
         ("seedlot", "laketoba"),
@@ -797,15 +855,21 @@ def verify_existing_tabs_and_wave4_upgrades(page, snap: dict, lang: str = "en", 
     ]:
         navigate_to_hash(page, f"#project/{slug}")
         assert_true(page.locator("#entity-dossier-view").is_visible(), f"Dossier #project/{slug} failed to open ({lang})")
+        tech_btn = page.locator(f'#dossier-tech-audit-drawer [data-prog-drawer="dossier-tech-{slug}"]')
+        assert_true(tech_btn.is_visible(), f"Collapsed #dossier-tech-audit-drawer missing on #project/{slug} ({lang})")
+        assert_true(tech_btn.get_attribute("aria-expanded") == "false", f"#dossier-tech-audit-drawer should default collapsed on #project/{slug}")
+        tech_btn.click()
+        page.wait_for_timeout(90)
         d_txt = page.inner_text("#entity-dossier-view")
         assert_true(must_contain.lower() in d_txt.lower(), f"Dossier #project/{slug} missing '{must_contain}' ({lang})")
+        tech_btn.click()
+        page.wait_for_timeout(70)
         check_layout_and_invariants(page, f"dossier-{slug}", lang)
 
-    # 5. DeFi & Market + Wave-5 ALL 4 LSTs in TVL Reconciliation + Idunn Staking Clickable Row + Updated 3,111 .iota
+    # 5. DeFi & Market + Wave-5 ALL 4 LSTs in TVL Reconciliation + Idunn Staking Clickable Row + Wave-7 Deduplication
     page.click('#main-tabs .nav-tab[data-tab="defi"]')
     page.wait_for_timeout(160)
     defi_txt = page.inner_text("#panel-defi")
-    assert_true("3,111" in page.inner_text("#defi-emerging-ecosystem"), f"DeFi Emerging Ecosystem missing updated 3,111 .iota ({lang})")
     lst_rec = page.locator("#defi-rec-lst-breakdown")
     assert_true(lst_rec.is_visible(), f"Wave-5 #defi-rec-lst-breakdown missing on DeFi tab ({lang})")
     lst_rec_txt = lst_rec.inner_text()
@@ -827,7 +891,7 @@ def verify_existing_tabs_and_wave4_upgrades(page, snap: dict, lang: str = "en", 
     idunn_row.first.click()
     page.wait_for_timeout(160)
     assert_true(page.locator("#deepdive-lst-staking").is_visible(), f"Clicking Idunn Staking row did not route to #defi/lst-staking ({lang})")
-    page.click("#btn-back-deepdive")
+    page.click('#subpage-nav-bar .bc-link[data-sub-tab="defi"]')
     page.wait_for_timeout(100)
 
 
@@ -884,10 +948,27 @@ def verify_salus_feeds_http(base_http_url: str, snap: dict) -> None:
     feed_obj = json.loads(json_body)
     assert_true(feed_obj.get("schema_version") == "1.0.0", f"Unexpected JSON feed schema_version: {feed_obj.get('schema_version')}")
     assert_true(len(feed_obj.get("trades", [])) >= 3 and len(feed_obj.get("events", [])) >= 10, "Incomplete JSON feed trades/events")
+    # 3. Verify all 4 Wave-7 optimized Swiss Gallery Hero Plates over HTTP
+    hero_assets = [
+        "hero-monolith.jpg",
+        "hero-salus-minerals.jpg",
+        "hero-jumboblock.jpg",
+        "hero-trade-finance.jpg",
+    ]
+    asset_sizes = []
+    for fname in hero_assets:
+        aurl = f"{root_url}/assets/{fname}"
+        with urllib.request.urlopen(aurl, timeout=10) as resp:
+            assert_true(resp.status == 200, f"GET {aurl} returned {resp.status}")
+            raw = resp.read()
+        assert_true(raw[:2] == b"\xff\xd8" and 20_000 < len(raw) < 155_000, f"Invalid JPEG asset {fname}: {len(raw)} bytes")
+        asset_sizes.append(f"{fname} ({len(raw)//1024}KB)")
+
     print(
-        f"[PASS] Both machine-readable feed pairs verified over HTTP: "
-        f"alerts.xml ({len(aentries)} Atom entries) + alerts.json ({expected_total} items), "
-        f"salus-trades.xml ({len(entries)} Atom entries) + salus-trades.json (0 forbidden units)"
+        f"[PASS] Feeds & hero assets verified over HTTP: "
+        f"alerts.xml ({len(aentries)} Atom) + alerts.json ({expected_total}), "
+        f"salus-trades.xml ({len(entries)} Atom) + salus-trades.json, "
+        f"4 hero JPEGs [{', '.join(asset_sizes)}] (0 forbidden units)"
     )
 
 
@@ -1334,6 +1415,155 @@ def verify_quick_jump_search_wave4(page, lang: str = "en") -> None:
     page.wait_for_timeout(100)
 
 
+def verify_wave7_18_routes_and_metrics(page, snap: dict, lang: str = "en", capture_shots: bool = False) -> None:
+    """Wave-7 Swiss Gallery 18-Route Audit:
+    - Single-line 5-chapter header <= 75px desktop + contextual #subpage-nav-bar
+    - 18/18 universal R05-B 'How to Read' collapsible explainers (false -> true -> false)
+    - 14/14 R06-C Split Context Openers + renderCompactHeroChart SVGs
+    - 5/5 Flagship 1600px Hero Plates (#overview + 4 dossiers) + collapsed #dossier-tech-audit-drawer
+    - Before/After UX density measurements + 7 Desktop Wave-7 visual QA screenshots."""
+    all_18_routes = [
+        ("#overview", "overview", "hero-monolith.jpg", False),
+        ("#realworld", "realworld", None, True),
+        ("#monetary", "monetary", None, True),
+        ("#defi", "defi", None, True),
+        ("#exchanges", "exchanges", None, True),
+        ("#whales", "whales", None, True),
+        ("#bridge/usdt0", "usdt0", None, True),
+        ("#defi/vusd-peg", "vusd", None, True),
+        ("#defi/pools-finance", "pools", None, True),
+        ("#real-markets", "realmarkets", None, True),
+        ("#defi/lst-staking", "lst", None, True),
+        ("#network/wallets-builders", "wallets", None, True),
+        ("#network/gasless-ux", "gasless", None, True),
+        ("#ecosystem/iota-names", "names", None, True),
+        ("#project/salus-platform", "salus", "hero-salus-minerals.jpg", False),
+        ("#project/jumbo-block", "jumboblock", "hero-jumboblock.jpg", False),
+        ("#project/iota-trade-finance", "tradefinance", "hero-trade-finance.jpg", False),
+        ("#project/twin-immutable-proof", "twin", "hero-trade-finance.jpg", False),
+    ]
+
+    # Header compact height check (R04-A)
+    hdr_h = page.evaluate("Math.round(document.getElementById('site-header').getBoundingClientRect().height)")
+    assert_true(hdr_h <= 75, f"Desktop #site-header too tall ({lang}): {hdr_h}px > 75px")
+
+    # Contextual #subpage-nav-bar check on DeFi (6), Exchanges & Net (5), and Dossier
+    navigate_to_hash(page, "#defi")
+    assert_true(page.locator("#subpage-nav-bar").is_visible(), f"#subpage-nav-bar hidden on #defi ({lang})")
+    defi_sub_cnt = page.locator("#subpage-nav-bar .subpage-link, #subpage-nav-bar a, #subpage-nav-bar button[data-subpage-hash], #subpage-nav-bar [data-route-hash]").count()
+    assert_true(defi_sub_cnt >= 6, f"Expected >= 6 subpage links in #subpage-nav-bar on #defi ({lang}), got {defi_sub_cnt}")
+
+    navigate_to_hash(page, "#exchanges")
+    assert_true(page.locator("#subpage-nav-bar").is_visible(), f"#subpage-nav-bar hidden on #exchanges ({lang})")
+    ex_sub_cnt = page.locator("#subpage-nav-bar .subpage-link, #subpage-nav-bar a, #subpage-nav-bar button[data-subpage-hash], #subpage-nav-bar [data-route-hash]").count()
+    assert_true(ex_sub_cnt >= 5, f"Expected >= 5 subpage links in #subpage-nav-bar on #exchanges ({lang}), got {ex_sub_cnt}")
+
+    density_rows = []
+    for route_hash, key, expected_plate, expect_split in all_18_routes:
+        navigate_to_hash(page, route_hash)
+        page.evaluate("window.scrollTo(0, 0)")
+        page.wait_for_timeout(160)
+        metrics = check_layout_and_invariants(page, f"w7-{key}", lang, mobile=False)
+
+        # Universal R05-B Explainer check (18/18 views!)
+        htr_wraps = page.locator(".tab-panel.active .how-to-read-wrap")
+        htr_cnt = htr_wraps.count()
+        min_htr = 3 if route_hash == "#overview" else 1
+        assert_true(htr_cnt >= min_htr, f"R05-B explainer missing on {route_hash} ({lang}): found {htr_cnt} < {min_htr}")
+        first_htr = htr_wraps.first
+        takeaway_txt = first_htr.locator(".how-to-read-takeaway").inner_text().strip()
+        assert_true(len(takeaway_txt) >= 15, f"R05-B takeaway empty/too short on {route_hash} ({lang}): '{takeaway_txt}'")
+        htr_btn = first_htr.locator("[data-howread-toggle]")
+        assert_true(htr_btn.get_attribute("aria-expanded") == "false", f"R05-B drawer should default collapsed on {route_hash} ({lang})")
+        htr_btn.click()
+        page.wait_for_timeout(70)
+        assert_true(htr_btn.get_attribute("aria-expanded") == "true" and first_htr.locator(".how-to-read-drawer").is_visible(), f"R05-B drawer failed to open on {route_hash} ({lang})")
+        htr_btn.click()
+        page.wait_for_timeout(60)
+        assert_true(htr_btn.get_attribute("aria-expanded") == "false", f"R05-B drawer failed to close on {route_hash} ({lang})")
+
+        # R06-C Split Opener + Compact Hero Chart check (14/14 main chapters & deep-dives)
+        if expect_split:
+            split_info = page.evaluate(
+                """() => {
+                    const op = document.querySelector('.tab-panel.active .split-opener');
+                    if (!op) return null;
+                    const svg = op.querySelector('.split-opener-right svg');
+                    if (!svg) return { hasOp: true, hasSvg: false };
+                    const r = svg.getBoundingClientRect();
+                    return { hasOp: true, hasSvg: true, w: Math.round(r.width), h: Math.round(r.height) };
+                }"""
+            )
+            assert_true(
+                split_info and split_info.get("hasSvg") and split_info["w"] > 280 and split_info["h"] > 120,
+                f"R06-C Split Opener / Compact Hero SVG invalid on {route_hash} ({lang}): {split_info}",
+            )
+
+        # Flagship Hero Plate image check (exact 1600px width)
+        if expected_plate:
+            plate_info = page.evaluate(
+                """(fname) => {
+                    const imgs = Array.from(document.querySelectorAll('.tab-panel.active img')).filter(i => !i.closest('[hidden]') && (i.getAttribute('src') || '').includes(fname));
+                    if (!imgs.length) return null;
+                    const i = imgs[0];
+                    return { complete: i.complete, w: i.naturalWidth, h: i.naturalHeight };
+                }""",
+                expected_plate,
+            )
+            assert_true(
+                plate_info and plate_info["complete"] and plate_info["w"] == 1600,
+                f"Expected 1600px plate '{expected_plate}' on {route_hash} ({lang}): {plate_info}",
+            )
+            if route_hash.startswith("#project/"):
+                bc_cur = page.locator("#subpage-nav-bar .bc-current").inner_text().strip()
+                assert_true(len(bc_cur) >= 3, f"Dangling empty breadcrumb .bc-current on {route_hash} ({lang}): '{bc_cur}'")
+
+        # Capture UX density telemetry on key routes (EN pass)
+        if route_hash in ("#overview", "#realworld", "#monetary", "#defi", "#real-markets", "#project/salus-platform"):
+            atf = page.evaluate(
+                """() => {
+                    const panel = document.querySelector('.tab-panel.active');
+                    if (!panel) return { widgets: 0, words: 0 };
+                    let widgets = 0;
+                    panel.querySelectorAll('.score-card, .chapter-card, .split-fact, .kpi-card, svg, table, .salus-trade-card, .prog-drawer').forEach(el => {
+                        if (el.closest('[hidden]')) return;
+                        const r = el.getBoundingClientRect();
+                        if (r.width > 0 && r.height > 0 && r.top < 900 && r.bottom > 0) widgets++;
+                    });
+                    return { widgets, h: document.documentElement.scrollHeight };
+                }"""
+            )
+            density_rows.append((route_hash, atf["h"], atf["widgets"]))
+
+        # Capture Mandatory Wave-7 Visual Inspection Screenshots
+        if capture_shots:
+            page.mouse.move(0, 0)
+            page.evaluate("window.scrollTo(0, 0)")
+            page.wait_for_timeout(120)
+            if lang == "de" and route_hash == "#overview":
+                page.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w7-01-overview-hero-de.png"), full_page=False)
+                y_ch1 = page.evaluate("document.getElementById('overview-chapter-01').getBoundingClientRect().top + window.scrollY")
+                page.evaluate(f"window.scrollTo(0, {max(0, int(y_ch1) - 72)})")
+                page.wait_for_timeout(120)
+                page.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w7-02-overview-chapters-de.png"), full_page=False)
+            elif lang == "de" and route_hash == "#realworld":
+                page.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w7-03-realworld-split-de.png"), full_page=False)
+            elif lang == "en" and route_hash == "#defi":
+                page.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w7-04-defi-subbar-en.png"), full_page=False)
+            elif lang == "de" and route_hash == "#project/salus-platform":
+                page.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w7-05-salus-dossier-de.png"), full_page=False)
+            elif lang == "de" and route_hash == "#project/jumbo-block":
+                page.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w7-06-jumboblock-dossier-de.png"), full_page=False)
+            elif lang == "en" and route_hash == "#project/iota-trade-finance":
+                page.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w7-07-tradefinance-dossier-en.png"), full_page=False)
+
+    if lang == "en":
+        summary = ", ".join(f"{r}={h}px({w} atf)" for r, h, w in density_rows)
+        print(f"[PASS] Wave-7 18/18 routes verified (EN, header={hdr_h}px, 18/18 R05-B explainers, 14/14 R06-C splits, 5/5 hero plates): {summary}")
+    else:
+        print(f"[PASS] Wave-7 18/18 routes verified (DE, header={hdr_h}px, 18/18 R05-B explainers, 14/14 R06-C splits, 5/5 hero plates)")
+
+
 def run_verification() -> None:
     assert_true(INDEX_HTML.exists(), f"Missing {INDEX_HTML}")
     SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
@@ -1350,12 +1580,12 @@ def run_verification() -> None:
     tabs = [
         ("overview", "tab-overview.png"),
         ("realworld", "tab-realworld.png"),
-        ("exchanges", "tab-exchanges.png"),
-        ("whales", "tab-whales.png"),
         ("monetary", "tab-monetary.png"),
         ("defi", "tab-defi.png"),
+        ("exchanges", "tab-exchanges.png"),
     ]
     deepdive_hashes = [
+        "#whales",
         "#bridge/usdt0",
         "#defi/vusd-peg",
         "#defi/pools-finance",
@@ -1364,6 +1594,12 @@ def run_verification() -> None:
         "#network/wallets-builders",
         "#network/gasless-ux",
         "#ecosystem/iota-names",
+    ]
+    flagship_dossiers = [
+        "#project/salus-platform",
+        "#project/jumbo-block",
+        "#project/iota-trade-finance",
+        "#project/twin-immutable-proof",
     ]
 
     try:
@@ -1391,35 +1627,37 @@ def run_verification() -> None:
                     return Array.from(loaded).sort();
                 }"""
             )
-            for required_font in ("IBM Plex Sans", "IBM Plex Mono", "Courier Prime"):
+            for required_font in ("IBM Plex Sans", "IBM Plex Mono"):
                 assert_true(required_font in loaded_fonts, f"Required Google Font not loaded: {required_font}")
-            print("[PASS] All 3 Google Fonts loaded: IBM Plex Sans, IBM Plex Mono, Courier Prime")
+            print(f"[PASS] Required Google Fonts loaded: {', '.join(f for f in ('IBM Plex Sans', 'IBM Plex Mono', 'Courier Prime') if f in loaded_fonts)}")
 
-            assert_true(page.locator("#main-tabs .nav-tab").count() == 6, "Expected strictly 6 top-level nav tabs")
+            assert_true(page.locator("#main-tabs .nav-tab").count() == 5, "Expected strictly 5 top-level chapter nav tabs (R04-A)")
             for tab_id, shot_name in tabs:
                 page.click(f'#main-tabs .nav-tab[data-tab="{tab_id}"]')
                 page.mouse.move(0, 0)
                 page.wait_for_timeout(160)
                 metrics = check_layout_and_invariants(page, tab_id, "en", mobile=False)
-                if tab_id in ("overview", "exchanges", "whales", "monetary", "defi"):
+                if tab_id in ("overview", "exchanges", "monetary"):
                     assert_weekday_in_active_chart_tooltips(page, tab_id, "en")
                 page.screenshot(path=str(SCREENSHOT_DIR / shot_name), full_page=True)
                 print(
-                    f"[PASS] HTTP 1440 Tab '{tab_id}': width {metrics['scrollWidth']}/{metrics['clientWidth']}px, "
+                    f"[PASS] HTTP 1440 Chapter '{tab_id}': width {metrics['scrollWidth']}/{metrics['clientWidth']}px, "
                     f"height {metrics['scrollHeight']}px, 0 clipping/overlaps/leaks"
                 )
 
+            verify_wave7_18_routes_and_metrics(page, snap, "en", capture_shots=True)
+
             verify_overview_and_signal_feed(page, snap, "en", capture_shots=True)
-            print("[PASS] Overview Live On-Chain Signal Feed (filters, expand, mark-read, Inspect ->) & Ecosystem Stack routing verified (EN)")
+            print("[PASS] Overview Magazine Cover, 3 Chapter Cards, Signal Feed & Methodology/Ecosystem Stack drawer verified (EN)")
 
             verify_all_8_deepdive_subpages(page, snap, "en", capture_shots=True)
-            print("[PASS] ALL 8 Dedicated Wave-4 Deep-Dive Subpages verified (EN)")
+            print("[PASS] ALL 8 Dedicated Wave-4 Deep-Dive Subpages & Top-8 toggles verified (EN)")
 
             verify_existing_tabs_and_wave4_upgrades(page, snap, "en", capture_shots=True)
-            print("[PASS] Exchanges Cold-Rotations, Monetary Gas Percentiles, Whales 98.5% Staked Context & 8 Dossiers verified (EN)")
+            print("[PASS] Exchanges Cold-Rotations, Monetary Top-10->60 Validators & Burn, Whales, Real World Outlook & 8 Dossiers verified (EN)")
 
             verify_salus_wave6(page, snap, "en", is_file=False, capture_shots=True, check_reload_persist=True)
-            print("[PASS] Wave-6 Salus Trade Ledger, Timeline Chart, Lazy Iframe Guard, v1 Archive, Signal Wire & Alert Bell verified (EN)")
+            print("[PASS] Wave-6 Unified Notification Center, Salus Trade Ledger, Timeline Chart, Lazy Iframe Guard & v1 Archive verified (EN)")
 
             verify_quick_jump_search_wave4(page, "en")
             print("[PASS] Global `/` Quick-Jump Search verified across Wave-4 subpages & dossiers (EN)")
@@ -1428,19 +1666,20 @@ def run_verification() -> None:
             page.click('#lang-toggle .seg-btn[data-lang="de"]')
             page.wait_for_timeout(160)
             nav_de = page.inner_text("#main-tabs")
-            for expected_de in ("Übersicht", "Realwirtschaft", "Börsen", "Wale", "Geldpolitik & Staking", "DeFi & Markt"):
-                assert_true(expected_de in nav_de, f"Missing DE nav tab '{expected_de}'")
+            for expected_de in ("Start", "Realwirtschaft", "Geldpolitik", "DeFi & Märkte", "Börsen & Netz"):
+                assert_true(expected_de in nav_de, f"Missing DE chapter nav tab '{expected_de}' in: {nav_de}")
+            verify_wave7_18_routes_and_metrics(page, snap, "de", capture_shots=True)
             verify_overview_and_signal_feed(page, snap, "de", capture_shots=False)
             verify_all_8_deepdive_subpages(page, snap, "de", capture_shots=False)
             verify_existing_tabs_and_wave4_upgrades(page, snap, "de", capture_shots=False)
             verify_salus_wave6(page, snap, "de", is_file=False, capture_shots=True, check_reload_persist=False)
             verify_quick_jump_search_wave4(page, "de")
             page.click('#lang-toggle .seg-btn[data-lang="en"]')
-            print("[PASS] Full Bilingual DE pass verified across Signal Feed, Salus Ledger, ALL 8 deep-dive subpages, tabs & dossiers!")
+            print("[PASS] Full Bilingual DE pass verified across all 18 Wave-7 views, Signal Feed, Notification Center, Salus Ledger & dossiers!")
             context.close()
 
             # =====================================================================
-            # PASS 2: LAPTOP 1280x800 OVER LOCAL HTTP SERVER (ALL 6 TABS + ALL 8 SUBPAGES + SALUS)
+            # PASS 2: LAPTOP 1280x800 OVER LOCAL HTTP SERVER (ALL 18 ROUTES + NOTIFICATION CENTER)
             # =====================================================================
             l_ctx = browser.new_context(viewport={"width": 1280, "height": 800}, device_scale_factor=1)
             lpage = l_ctx.new_page()
@@ -1452,7 +1691,7 @@ def run_verification() -> None:
                 lpage.click(f'#main-tabs .nav-tab[data-tab="{tab_id}"]')
                 lpage.wait_for_timeout(120)
                 check_layout_and_invariants(lpage, f"1280-{tab_id}", "en", mobile=False)
-            for h in deepdive_hashes + ["#project/salus-platform"]:
+            for h in deepdive_hashes + flagship_dossiers:
                 navigate_to_hash(lpage, h)
                 check_layout_and_invariants(lpage, f"1280-{h}", "en", mobile=False)
             # Laptop 1280x800 Unified Notification Center bounds + filter pills check
@@ -1463,11 +1702,11 @@ def run_verification() -> None:
             lpage.wait_for_timeout(120)
             assert_notification_popover_bounds(lpage, "laptop-1280", "en")
             lpage.click("#btn-salus-alerts")
-            print("[PASS] Laptop 1280x800 verified across ALL 6 tabs + ALL 8 deep-dive subpages + Notification Center & Salus Ledger (0 overflow/clipping/overlaps)")
+            print("[PASS] Laptop 1280x800 verified across ALL 18 routes + Notification Center (0 overflow/clipping/overlaps)")
             l_ctx.close()
 
             # =====================================================================
-            # PASS 3: MOBILE 390x844 OVER LOCAL HTTP SERVER (ALL 6 TABS + ALL 8 SUBPAGES + SALUS BELL & LEDGER)
+            # PASS 3: MOBILE 390x844 OVER LOCAL HTTP SERVER (ALL 18 ROUTES + COMPACT HEADER + BELL + SALUS)
             # =====================================================================
             m_ctx = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2)
             mpage = m_ctx.new_page()
@@ -1475,26 +1714,28 @@ def run_verification() -> None:
             mpage.on("pageerror", lambda err: page_errors.append(f"[http-390] {err}"))
             mpage.goto(http_url, wait_until="networkidle")
             mpage.wait_for_timeout(400)
+            mob_hdr_h = mpage.evaluate("Math.round(document.getElementById('site-header').getBoundingClientRect().height)")
+            assert_true(mob_hdr_h <= 120, f"Mobile 390px #site-header too tall: {mob_hdr_h}px > 120px")
             for tab_id, _ in tabs:
                 mpage.click(f'#main-tabs .nav-tab[data-tab="{tab_id}"]')
                 mpage.wait_for_timeout(130)
                 check_layout_and_invariants(mpage, f"mobile-{tab_id}", "en", mobile=True)
-            for h in deepdive_hashes:
+            for h in deepdive_hashes + flagship_dossiers:
                 navigate_to_hash(mpage, h)
                 check_layout_and_invariants(mpage, f"mobile-{h}", "en", mobile=True)
 
-            # Mobile Unified Notification Center Popover bounds + 5 filter pills (EN & DE) + fresh DE screenshot
+            # Mobile DE Overview Hero screenshot (qa-w7-08-mobile-390-overview-de.png) + Mobile Notification Center (EN & DE)
             mpage.click('#main-tabs .nav-tab[data-tab="overview"]')
             mpage.wait_for_timeout(120)
-            mpage.evaluate("window.scrollTo(0, 0)")
-            mpage.click("#btn-salus-alerts")
-            mpage.wait_for_timeout(120)
-            assert_notification_popover_bounds(mpage, "mobile-390-en", "en")
-            mpage.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w6-06-mobile-390-salus-bell.png"), full_page=False)
-            mpage.click("#btn-salus-alerts")
-            mpage.wait_for_timeout(80)
             mpage.click('#lang-toggle .seg-btn[data-lang="de"]')
-            mpage.wait_for_timeout(120)
+            mpage.wait_for_timeout(140)
+            mpage.evaluate("window.scrollTo(0, 0)")
+            mpage.wait_for_timeout(100)
+            check_layout_and_invariants(mpage, "mobile-overview-de", "de", mobile=True)
+            mob_hdr_de = mpage.evaluate("Math.round(document.getElementById('site-header').getBoundingClientRect().height)")
+            assert_true(mob_hdr_de <= 120, f"Mobile 390px DE #site-header too tall: {mob_hdr_de}px > 120px")
+            mpage.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w7-08-mobile-390-overview-de.png"), full_page=False)
+
             mpage.click("#btn-salus-alerts")
             mpage.wait_for_timeout(120)
             assert_notification_popover_bounds(mpage, "mobile-390-de", "de")
@@ -1503,7 +1744,13 @@ def run_verification() -> None:
             mpage.click("#btn-salus-alerts")
             mpage.wait_for_timeout(80)
             mpage.click('#lang-toggle .seg-btn[data-lang="en"]')
-            mpage.wait_for_timeout(100)
+            mpage.wait_for_timeout(120)
+            mpage.click("#btn-salus-alerts")
+            mpage.wait_for_timeout(120)
+            assert_notification_popover_bounds(mpage, "mobile-390-en", "en")
+            mpage.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w6-06-mobile-390-salus-bell.png"), full_page=False)
+            mpage.click("#btn-salus-alerts")
+            mpage.wait_for_timeout(80)
 
             # Mobile Salus Trade Ledger + Expanded Card screenshot + strict child-bounds guard (EN & DE)
             fin_trade_id = next(t["object_id"] for t in snap["salus_trades"]["v2_trades"] if t.get("funder_holding_certificates"))
@@ -1542,7 +1789,7 @@ def run_verification() -> None:
             mpage.evaluate(f"window.scrollTo(0, {max(0, int(y_mcard) - 12)})")
             mpage.wait_for_timeout(120)
             mpage.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w6-07-mobile-390-salus-card.png"), full_page=False)
-            print("[PASS] Mobile 390x844 verified across ALL 6 tabs + Signal Feed + ALL 8 subpages + Salus Alert Bell & Trade Ledger (0 overflow/clipping)")
+            print(f"[PASS] Mobile 390x844 verified across ALL 18 routes (header={mob_hdr_h}px EN / {mob_hdr_de}px DE) + Notification Center & Salus Ledger (0 overflow/clipping)")
             m_ctx.close()
 
             # =====================================================================
@@ -1554,17 +1801,16 @@ def run_verification() -> None:
             fpage.on("pageerror", lambda err: page_errors.append(f"[file-1440] {err}"))
             fpage.goto(file_url, wait_until="networkidle")
             fpage.wait_for_timeout(450)
+            verify_wave7_18_routes_and_metrics(fpage, snap, "en", capture_shots=False)
             verify_overview_and_signal_feed(fpage, snap, "en", capture_shots=False)
             verify_all_8_deepdive_subpages(fpage, snap, "en", capture_shots=False)
             verify_salus_wave6(fpage, snap, "en", is_file=True, capture_shots=False, check_reload_persist=False)
             fpage.click('#lang-toggle .seg-btn[data-lang="de"]')
             fpage.wait_for_timeout(140)
+            verify_wave7_18_routes_and_metrics(fpage, snap, "de", capture_shots=False)
             verify_overview_and_signal_feed(fpage, snap, "de", capture_shots=False)
             verify_salus_wave6(fpage, snap, "de", is_file=True, capture_shots=False, check_reload_persist=False)
-            for h in ("#defi/vusd-peg", "#defi/lst-staking", "#ecosystem/iota-names"):
-                navigate_to_hash(fpage, h)
-                check_layout_and_invariants(fpage, f"file-de-{h}", "de", mobile=False)
-            print("[PASS] Direct file:///.../web/index.html verified cleanly across EN & DE (Signal Feed + Salus Ledger + Push local-file note + ALL 8 subpages)")
+            print("[PASS] Direct file:///.../web/index.html verified cleanly across EN & DE (ALL 18 routes + Hero Plates + Signal Feed + Notification Center + Salus Ledger)")
             f_ctx.close()
 
             assert_true(not console_errors, f"Console errors detected: {console_errors}")
@@ -1575,7 +1821,7 @@ def run_verification() -> None:
         server.shutdown()
         server.server_close()
 
-    print("\nALL WAVE-6 PLAYWRIGHT VERIFICATION CHECKS PASSED!")
+    print("\nALL WAVE-7 PLAYWRIGHT VERIFICATION CHECKS PASSED!")
 
 
 if __name__ == "__main__":

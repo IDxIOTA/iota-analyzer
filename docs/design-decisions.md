@@ -115,3 +115,34 @@ Combines the two highest-rated exchange-flow idioms into a single cohesive modul
 ### 3. R03 — Real-World & Fee Attribution (`Winner: Option B` — `p2-r03-sector-scorecard-segmented`)
 - **Layout:** 4-Card Sector Scorecard + Grouped Real-World / HFT Fee-Paying / Watchlist Ledger.
 - **Locked Components:** Inline sparklines, gasless sponsor meters, neutral `[ HFT · FEE-PAYING ]` badges, and honest `Last Active` dates across every tracked entity.
+
+---
+
+## Phase 3 Locked Editorial Flow & Visual Craft Decisions (`iota-analyzer-phase3-flow-v1`, 2026-12-26)
+
+**Arena Batch:** `iota-analyzer-phase3-flow-v1` (8/8 editorial flow, visual craft & progressive-disclosure rounds locked)  
+**Locked Date:** 2026-12-26  
+**Status:** Frozen for Wave-7 Site-Wide Progressive Editorial Overhaul (`web/`)  
+**Reference UX Audit:** [`docs/ux-flow-review-2026-12.md`](./ux-flow-review-2026-12.md)
+
+### 1. Phase-3 Round-by-Round Winners Summary
+
+| Round | Component / Flow Scope | Locked Winner | Spec & Editorial Principle |
+| :--- | :--- | :--- | :--- |
+| **R01** | Hero Artwork Direction | **Option B** (`hero-art-monolith`) | Architectural White Monolith & Cobalt Plane (`web/assets/hero-monolith.jpg`) — quiet museum-grade architectural minimalism matching pure `#FFFFFF` paper & `#1E40AF` Cobalt. |
+| **R02** | Landing Composition | **Option B** (`magazine-cover-panorama`) | Full-bleed `16:5` Panorama Hero + Centered Editorial Headline + 3 Economist-style Chapter Cards introducing visitors calmly before any dense tables. |
+| **R03** | Progressive Disclosure Flow | **Option C** (`numbered-chapter-report`) | Numbered Editorial Chapter Report (`01`–`04`): 1 clear plain-language thesis on the left paired with 1 crisp visual on the right, separated by generous `72–88px` vertical breaks. |
+| **R04** | Navigation & Wayfinding | **Option A** (`minimal-5tab-breadcrumbs`) | Minimal 5-Chapter Topbar (`Start`/`Overview`, `Real World`, `Monetary`, `DeFi & Markets`, `Exchanges & Net`) + Calm Breadcrumb & Subpage Bar — preserving 100% of all 18 legacy `#hash` routes! |
+| **R05** | Metric Explainers & Methodology | **Option B** (`collapsible-methodology`) | 1-sentence plain-language Takeaway Headline above charts + collapsible `'How to Read / Wie liest man diese Grafik?'` drawer across all 18 views. |
+| **R06** | Deep-Dive Subpage Opener | **Option C** (`split-context-hero-chart`) | Split Context Subpage Opener: 3 plain-language key facts on the left paired with 1 dominant gallery hero chart (`renderCompactHeroChart`) on the right. |
+| **R07** | Project Dossier Flow | **Option A** (`story-banner-to-ledger`) | 3-Stage Project Dossier Story Flow: (1) Editorial Banner + Case Study → (2) Live Proof / Activity Timeline → (3) Individual Trades / Ledger + collapsed bottom Attribution/ABI drawer. |
+| **R08** | Visual Density & Paper Rhythm | **Option A** (`ultra-airy-gallery`) | Ultra-Airy Gallery Paper: `#FFFFFF` canvas, `max-width: 1160px`, `72–88px` section breaks, open `#E2E2E2` hairlines, zero closed card boxes, larger calm typography (`>= 12px` labels / `15px` prose). |
+
+### 2. Phase-3 Visual Assets & Delivery Standards
+- **Optimized Static Plates (`web/assets/`):**
+  - `web/assets/hero-monolith.jpg` — Primary `R01-B` / `R02-B` landing panorama plate (`1600×900`, progressive JPEG, `< 140 KB`).
+  - `web/assets/hero-salus-minerals.jpg` — `R07-A` Editorial dossier banner plate for `#project/salus-platform` (`1600×900`, progressive JPEG, `< 140 KB`).
+  - `web/assets/hero-jumboblock.jpg` — `R07-A` Swiss water-engineering dossier banner plate for `#project/jumbo-block` (`1600×900`, progressive JPEG, `< 150 KB`).
+  - `web/assets/hero-trade-finance.jpg` — `R07-A` Swiss trade-provenance dossier banner plate for `#project/iota-trade-finance` / `#project/twin-immutable-proof` (`1600×900`, progressive JPEG, `< 150 KB`).
+- **CDN Caching (`web/_headers`):** `/assets/*` served with `Cache-Control: public, max-age=604800, immutable` and `X-Content-Type-Options: nosniff`.
+- **Non-Negotiable Carry-Over Invariants:** Strict `IOTA`-only native units across all prose, charts, captions, and tooltips; neutral `[ HFT · FEE-PAYING ]` taxonomy (only 0-fee Consensus = Noise); complete 24h UTC days only; full EN + DE parity; zero broken legacy `#hash` links across all 18 views.

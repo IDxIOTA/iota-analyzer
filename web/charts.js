@@ -203,7 +203,7 @@
     if (series.length < 2) {
       return (
         '<svg class="kpi-sparkline" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" aria-hidden="true">' +
-          '<line x1="2" y1="15" x2="' + (w - 2) + '" y2="15" stroke="#E2E2E2" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '<line x1="2" y1="15" x2="' + (w - 2) + '" y2="15" stroke="#E5E7EB" stroke-width="1" stroke-dasharray="2 2"/>' +
         '</svg>'
       );
     }
@@ -227,7 +227,7 @@
 
     return (
       '<svg class="kpi-sparkline" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true">' +
-        '<line x1="0" y1="' + baseY + '" x2="' + w + '" y2="' + baseY + '" stroke="#EFEFEF" stroke-width="0.8"/>' +
+        '<line x1="0" y1="' + baseY + '" x2="' + w + '" y2="' + baseY + '" stroke="#ECECEC" stroke-width="0.8"/>' +
         '<polygon points="' + area + '" fill="' + color + '" fill-opacity="0.055"/>' +
         '<polyline points="' + poly + '" fill="none" stroke="' + color + '" stroke-width="1.15"/>' +
         '<rect x="' + (last[0] - 1.4).toFixed(1) + '" y="' + (last[1] - 1.4).toFixed(1) + '" width="2.8" height="2.8" fill="' + color + '"/>' +
@@ -243,7 +243,7 @@
     if (!rows.length) {
       return (
         '<svg class="kpi-sparkline" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true">' +
-          '<line x1="0" y1="' + midY + '" x2="' + w + '" y2="' + midY + '" stroke="#E2E2E2" stroke-width="1"/>' +
+          '<line x1="0" y1="' + midY + '" x2="' + w + '" y2="' + midY + '" stroke="#E5E7EB" stroke-width="1"/>' +
         '</svg>'
       );
     }
@@ -253,7 +253,7 @@
     const padX = 4;
     const usableW = w - padX * 2;
 
-    let stems = '<line x1="0" y1="' + midY + '" x2="' + w + '" y2="' + midY + '" stroke="#DCDCDC" stroke-width="0.9"/>';
+    let stems = '<line x1="0" y1="' + midY + '" x2="' + w + '" y2="' + midY + '" stroke="#ECECEC" stroke-width="0.9"/>';
     rows.forEach(function (r, i) {
       const val = r.netflow_iota || 0;
       const x = n === 1 ? w / 2 : padX + (i / (n - 1)) * usableW;
@@ -284,7 +284,7 @@
     if (!values || values.length < 2 || max <= 0) {
       return (
         '<svg width="104" height="22" viewBox="0 0 104 22" style="display:block;" aria-hidden="true">' +
-          '<line x1="2" y1="16" x2="98" y2="16" stroke="#D8D8D8" stroke-width="1.25" stroke-dasharray="2 2"/>' +
+          '<line x1="2" y1="16" x2="98" y2="16" stroke="#ECECEC" stroke-width="1.25" stroke-dasharray="2 2"/>' +
           '<rect x="97" y="14.2" width="3.5" height="3.5" fill="#C4C4C4"/>' +
         '</svg>'
       );
@@ -304,7 +304,7 @@
     const last = pts[pts.length - 1];
     return (
       '<svg width="104" height="22" viewBox="0 0 ' + w + ' ' + h + '" style="display:block;" aria-hidden="true">' +
-        '<line x1="2" y1="' + baseY + '" x2="' + (w - 2) + '" y2="' + baseY + '" stroke="#F0F0F0" stroke-width="1"/>' +
+        '<line x1="2" y1="' + baseY + '" x2="' + (w - 2) + '" y2="' + baseY + '" stroke="#ECECEC" stroke-width="1"/>' +
         '<polygon points="' + area + '" fill="' + color + '" fill-opacity="0.08"/>' +
         '<polyline points="' + poly + '" fill="none" stroke="' + color + '" stroke-width="1.4"/>' +
         '<rect x="' + (last[0] - 1.7).toFixed(1) + '" y="' + (last[1] - 1.7).toFixed(1) + '" width="3.4" height="3.4" fill="' + color + '"/>' +
@@ -530,9 +530,9 @@
     if (!slices || !slices.length || total <= 0) {
       return (
         '<svg width="276" height="276" viewBox="0 0 276 276" role="img" aria-label="Real-World Share Donut">' +
-          '<circle cx="138" cy="138" r="94" fill="none" stroke="#EAEAEA" stroke-width="38"/>' +
+          '<circle cx="138" cy="138" r="94" fill="none" stroke="#ECECEC" stroke-width="38"/>' +
           '<text x="138" y="136" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="18" font-weight="500" fill="#737373">0 TX</text>' +
-          '<text x="138" y="155" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#737373">' + escText(centerTop) + '</text>' +
+          '<text x="138" y="155" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + escText(centerTop) + '</text>' +
         '</svg>'
       );
     }
@@ -602,9 +602,9 @@
     return (
       '<svg width="276" height="276" viewBox="0 0 ' + size + ' ' + size + '" role="img" aria-label="Real-World Project Share Donut">' +
         pathsSvg +
-        '<text x="' + cx + '" y="' + (cy - 13) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="8.5" letter-spacing="0.06em" fill="#737373">' + escText(centerTop) + '</text>' +
+        '<text x="' + cx + '" y="' + (cy - 13) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" letter-spacing="0.06em" fill="#737373">' + escText(centerTop) + '</text>' +
         '<text x="' + cx + '" y="' + (cy + 11) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="22" font-weight="600" fill="#000000">' + escText(totalDisplay) + '</text>' +
-        '<text x="' + cx + '" y="' + (cy + 29) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#4A4A4A">' + escText(centerSub) + '</text>' +
+        '<text x="' + cx + '" y="' + (cy + 29) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#4A4A4A">' + escText(centerSub) + '</text>' +
       '</svg>'
     );
   }
@@ -701,7 +701,7 @@
       const refLbl = refOpt.label || (fmtInt(refVal) + ' TX/d');
       refSvg =
         '<line x1="' + padL + '" y1="' + refY.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + refY.toFixed(1) + '" stroke="' + refCol + '" stroke-width="1.2" stroke-dasharray="5 3"/>' +
-        '<text x="' + (w - padR - 4) + '" y="' + labelY.toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="500" fill="' + refCol + '">' + escText(refLbl) + '</text>';
+        '<text x="' + (w - padR - 4) + '" y="' + labelY.toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="500" fill="' + refCol + '">' + escText(refLbl) + '</text>';
     }
 
     const xIdx = pickLabelIndices(n, 7);
@@ -768,7 +768,7 @@
     const zeroY = padT + plotH / 2;
 
     if (!dailyRows || dailyRows.length === 0) {
-      return '<svg class="chart-svg" viewBox="0 0 468 266"><line x1="52" y1="133" x2="418" y2="133" stroke="#E2E2E2" stroke-width="1"/><text x="235" y="124" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">NO EXTERNAL FLOWS IN WINDOW</text></svg>';
+      return '<svg class="chart-svg" viewBox="0 0 468 266"><line x1="52" y1="133" x2="418" y2="133" stroke="#E5E7EB" stroke-width="1"/><text x="235" y="124" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">NO EXTERNAL FLOWS IN WINDOW</text></svg>';
     }
 
     const n = dailyRows.length;
@@ -800,14 +800,14 @@
       const y = yDaily(vd);
       const isZero = f === 0;
       gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (isZero ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
-      gridSvg += '<text x="' + (padL - 7) + '" y="' + (y + 3.2).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="' + (isZero ? '#000000' : '#737373') + '">' + fmtSignedAxis(vd) + '</text>';
+      gridSvg += '<text x="' + (padL - 7) + '" y="' + (y + 3.2).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="' + (isZero ? '#000000' : '#737373') + '">' + fmtSignedAxis(vd) + '</text>';
       if (f === 1 || f === 0 || f === -1) {
-        gridSvg += '<text x="' + (w - padR + 7) + '" y="' + (y + 3.2).toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="' + (isZero ? '#000000' : '#1E40AF') + '">' + fmtSignedAxis(vc) + '</text>';
+        gridSvg += '<text x="' + (w - padR + 7) + '" y="' + (y + 3.2).toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="' + (isZero ? '#000000' : '#1E40AF') + '">' + fmtSignedAxis(vc) + '</text>';
       }
     });
 
-    gridSvg += '<text x="' + padL + '" y="14" font-family="IBM Plex Mono, monospace" font-size="9" fill="#DC2626" letter-spacing="0.03em">↑ INFLOW (+ TO CEX)</text>';
-    gridSvg += '<text x="' + (w - padR) + '" y="14" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9" fill="#15803D" letter-spacing="0.03em">↓ OUTFLOW (− OFF CEX)</text>';
+    gridSvg += '<text x="' + padL + '" y="14" font-family="IBM Plex Mono, monospace" font-size="10" fill="#DC2626" letter-spacing="0.03em">↑ INFLOW (+ TO CEX)</text>';
+    gridSvg += '<text x="' + (w - padR) + '" y="14" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="#15803D" letter-spacing="0.03em">↓ OUTFLOW (− OFF CEX)</text>';
 
     const stemW = n <= 16 ? 2.5 : n <= 35 ? 1.9 : n <= 95 ? 1.45 : 1.1;
     const showTips = n <= 35;
@@ -836,7 +836,7 @@
     let xSvg = '';
     xIdx.forEach(function (i) {
       const x = xPos(i);
-      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#737373">' + fmtDateAxis(dailyRows[i].day_utc, false) + '</text>';
+      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#737373">' + fmtDateAxis(dailyRows[i].day_utc, false) + '</text>';
     });
 
     const bandW = n > 1 ? (plotW - 12) / (n - 1) : plotW;
@@ -880,9 +880,9 @@
     if (!inflow && !outflow) {
       return (
         '<svg width="118" height="28" viewBox="0 0 ' + w + ' ' + h + '" style="display:block;margin:0 auto;" aria-hidden="true">' +
-          '<line x1="12" y1="18" x2="106" y2="18" stroke="#EFEFEF" stroke-width="1"/>' +
+          '<line x1="12" y1="18" x2="106" y2="18" stroke="#ECECEC" stroke-width="1"/>' +
           '<line x1="' + mid + '" y1="13" x2="' + mid + '" y2="23" stroke="#C8C8C8" stroke-width="1"/>' +
-          '<text x="' + mid + '" y="10" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="#737373">0 FLOW</text>' +
+          '<text x="' + mid + '" y="10" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">0 FLOW</text>' +
         '</svg>'
       );
     }
@@ -895,9 +895,9 @@
 
     return (
       '<svg width="118" height="28" viewBox="0 0 ' + w + ' ' + h + '" style="display:block;margin:0 auto;" aria-hidden="true">' +
-        '<text x="' + (mid - 4) + '" y="10" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="#15803D">' + outLbl + '</text>' +
-        '<text x="' + (mid + 4) + '" y="10" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="#DC2626">' + inLbl + '</text>' +
-        '<line x1="4" y1="19" x2="114" y2="19" stroke="#EFEFEF" stroke-width="1"/>' +
+        '<text x="' + (mid - 4) + '" y="10" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="#15803D">' + outLbl + '</text>' +
+        '<text x="' + (mid + 4) + '" y="10" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="10" fill="#DC2626">' + inLbl + '</text>' +
+        '<line x1="4" y1="19" x2="114" y2="19" stroke="#ECECEC" stroke-width="1"/>' +
         '<rect x="' + (mid - outW).toFixed(1) + '" y="17" width="' + outW.toFixed(1) + '" height="4" fill="#15803D"/>' +
         '<rect x="' + mid + '" y="17" width="' + inW.toFixed(1) + '" height="4" fill="#DC2626"/>' +
         '<line x1="' + mid + '" y1="13" x2="' + mid + '" y2="25" stroke="#000000" stroke-width="1"/>' +
@@ -968,14 +968,14 @@
       const y = yDaily(vd);
       const isZ = f === 0;
       gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (isZ ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
-      gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="' + (isZ ? '#000000' : '#737373') + '">' + fmtSignedAxis(vd) + '</text>';
+      gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" fill="' + (isZ ? '#000000' : '#737373') + '">' + fmtSignedAxis(vd) + '</text>';
       if (f === 1 || f === 0 || f === -1) {
-        gridSvg += '<text x="' + (w - padR + 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="10" fill="' + (isZ ? '#000000' : '#1E40AF') + '">' + fmtSignedAxis(vc) + '</text>';
+        gridSvg += '<text x="' + (w - padR + 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="11" fill="' + (isZ ? '#000000' : '#1E40AF') + '">' + fmtSignedAxis(vc) + '</text>';
       }
     });
 
-    gridSvg += '<text x="' + padL + '" y="14" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#DC2626">↑ WHALE → CEX (+ SELL-SIDE DEPOSIT)</text>';
-    gridSvg += '<text x="' + (w - padR) + '" y="14" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#15803D">↓ CEX → WHALE (− OFF-EXCHANGE ACCUMULATION)</text>';
+    gridSvg += '<text x="' + padL + '" y="14" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#DC2626">↑ WHALE → CEX (+ SELL-SIDE DEPOSIT)</text>';
+    gridSvg += '<text x="' + (w - padR) + '" y="14" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#15803D">↓ CEX → WHALE (− OFF-EXCHANGE ACCUMULATION)</text>';
 
     const stemW = n <= 35 ? 4.2 : 2.1;
     let stemsSvg = '';
@@ -1002,7 +1002,7 @@
     xIdx.forEach(function (i) {
       const x = xPos(i);
       xSvg += '<line x1="' + x.toFixed(1) + '" y1="' + (padT + plotH) + '" x2="' + x.toFixed(1) + '" y2="' + (padT + plotH + 4) + '" stroke="#000000" stroke-width="1"/>';
-      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + fmtDateAxis(rows[i].d, false) + '</text>';
+      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" fill="#737373">' + fmtDateAxis(rows[i].d, false) + '</text>';
     });
 
     const bandW = n > 1 ? (plotW - 16) / (n - 1) : plotW;
@@ -1075,7 +1075,7 @@
       gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
       gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#737373">' + fmtCompactAxis(v) + '</text>';
     }
-    gridSvg += '<text x="' + padL + '" y="14" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#1E40AF">LIQUID BALANCE (IOTA · 53 WEEKLY SNAPSHOTS)</text>';
+    gridSvg += '<text x="' + padL + '" y="14" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#1E40AF">LIQUID BALANCE (IOTA · 53 WEEKLY SNAPSHOTS)</text>';
 
     const pts = vals.map(function (v, i) { return [xPos(i), yPos(v)]; });
     const poly = pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
@@ -1093,7 +1093,7 @@
     xIdx.forEach(function (i) {
       const x = xPos(i);
       xSvg += '<line x1="' + x.toFixed(1) + '" y1="' + (padT + plotH) + '" x2="' + x.toFixed(1) + '" y2="' + (padT + plotH + 4) + '" stroke="#000000" stroke-width="1"/>';
-      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + fmtDateAxis(weeklyRows[i].d, true) + '</text>';
+      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" fill="#737373">' + fmtDateAxis(weeklyRows[i].d, true) + '</text>';
     });
 
     const bandW = n > 1 ? plotW / (n - 1) : plotW;
@@ -1181,10 +1181,10 @@
     }
 
     if (isHumans) {
-      gridSvg += '<text x="' + padL + '" y="14" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#15803D">ACTIVE HUMAN TRADER WALLETS / DAY</text>';
+      gridSvg += '<text x="' + padL + '" y="14" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#15803D">ACTIVE HUMAN TRADER WALLETS / DAY</text>';
     } else {
-      gridSvg += '<text x="' + padL + '" y="14" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#1E40AF">MATCHED ON-CHAIN TRADES / DAY</text>';
-      gridSvg += '<text x="' + (w - padR) + '" y="14" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#B45309">PURE CRANKS &amp; ORACLES / DAY</text>';
+      gridSvg += '<text x="' + padL + '" y="14" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#1E40AF">MATCHED ON-CHAIN TRADES / DAY</text>';
+      gridSvg += '<text x="' + (w - padR) + '" y="14" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#B45309">PURE CRANKS &amp; ORACLES / DAY</text>';
     }
 
     const slotW = plotW / n;
@@ -1217,7 +1217,7 @@
     xIdx.forEach(function (i) {
       const x = xPos(i);
       xSvg += '<line x1="' + x.toFixed(1) + '" y1="' + (padT + plotH) + '" x2="' + x.toFixed(1) + '" y2="' + (padT + plotH + 4) + '" stroke="#000000" stroke-width="1"/>';
-      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + fmtDateAxis(dailyRows[i].d, false) + '</text>';
+      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" fill="#737373">' + fmtDateAxis(dailyRows[i].d, false) + '</text>';
     });
 
     let hitsSvg = '';
@@ -1281,7 +1281,7 @@
       const isZ = tk === 0;
       gridSvg += '<line x1="' + x.toFixed(1) + '" y1="40" x2="' + x.toFixed(1) + '" y2="82" stroke="' + (isZ ? '#000000' : '#EFEFEF') + '" stroke-width="' + (isZ ? '1.3' : '1') + '"/>';
       gridSvg += '<line x1="' + x.toFixed(1) + '" y1="116" x2="' + x.toFixed(1) + '" y2="' + (h - 24) + '" stroke="' + (isZ ? '#000000' : '#EFEFEF') + '" stroke-width="' + (isZ ? '1.3' : '1') + '"/>';
-      gridSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 8) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="' + (isZ ? '600' : '400') + '" fill="' + (isZ ? '#000000' : '#737373') + '">' + (tk > 0 ? '+' + tk : tk) + '%</text>';
+      gridSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 8) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="' + (isZ ? '600' : '400') + '" fill="' + (isZ ? '#000000' : '#737373') + '">' + (tk > 0 ? '+' + tk : tk) + '%</text>';
     });
 
     const nonX = xPct(-infl);
@@ -1295,19 +1295,19 @@
     return (
       '<svg class="chart-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Real Staking Yield Visual Comparison">' +
         gridSvg +
-        '<text x="' + padL + '" y="30" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600" letter-spacing="0.05em" fill="#000000">' + escText(lbl.nonStaker || 'NON-STAKER (0.00% NOMINAL − ANNUAL SUPPLY INFLATION)') + '</text>' +
+        '<text x="' + padL + '" y="30" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" letter-spacing="0.05em" fill="#000000">' + escText(lbl.nonStaker || 'NON-STAKER (0.00% NOMINAL − ANNUAL SUPPLY INFLATION)') + '</text>' +
         '<rect x="' + nonX.toFixed(1) + '" y="' + row1Y + '" width="' + nonW.toFixed(1) + '" height="24" fill="#DC2626" fill-opacity="0.16" stroke="#DC2626" stroke-width="1.4"/>' +
         '<text x="' + (nonX + nonW / 2).toFixed(1) + '" y="' + (row1Y + 15.5) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="#DC2626">-' + infl.toFixed(2) + '%</text>' +
         '<text x="' + (zeroX + 10).toFixed(1) + '" y="' + (row1Y + 15.5) + '" font-family="IBM Plex Sans, sans-serif" font-size="11.5" fill="#737373">' + escText(lbl.nonStakerNote || 'Real purchasing-power dilution / yr') + '</text>' +
-        '<line x1="' + padL + '" y1="90" x2="' + (w - padR) + '" y2="90" stroke="#EFEFEF" stroke-width="1"/>' +
-        '<text x="' + padL + '" y="108" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600" letter-spacing="0.05em" fill="#000000">' + escText(lbl.staker || 'ACTIVE STAKER (AVG VALIDATOR · NOMINAL APY MINUS INFLATION)') + '</text>' +
+        '<line x1="' + padL + '" y1="90" x2="' + (w - padR) + '" y2="90" stroke="#ECECEC" stroke-width="1"/>' +
+        '<text x="' + padL + '" y="108" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" letter-spacing="0.05em" fill="#000000">' + escText(lbl.staker || 'ACTIVE STAKER (AVG VALIDATOR · NOMINAL APY MINUS INFLATION)') + '</text>' +
         '<rect x="' + zeroX.toFixed(1) + '" y="' + row2Y + '" width="' + (nomX - zeroX).toFixed(1) + '" height="24" fill="#1E40AF" fill-opacity="0.07" stroke="#1E40AF" stroke-width="1.2" stroke-dasharray="3 2"/>' +
         '<line x1="' + realX.toFixed(1) + '" y1="' + (row2Y + 12) + '" x2="' + nomX.toFixed(1) + '" y2="' + (row2Y + 12) + '" stroke="#B45309" stroke-width="1" stroke-dasharray="2 2"/>' +
-        '<text x="' + ((realX + nomX) / 2).toFixed(1) + '" y="' + (row2Y + 37) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#B45309">−' + infl.toFixed(2) + '% ' + escText(lbl.inflShort || 'INFL. DRAG') + '</text>' +
+        '<text x="' + ((realX + nomX) / 2).toFixed(1) + '" y="' + (row2Y + 37) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#B45309">−' + infl.toFixed(2) + '% ' + escText(lbl.inflShort || 'INFL. DRAG') + '</text>' +
         '<text x="' + (nomX + 6).toFixed(1) + '" y="' + (row2Y + 15.5) + '" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="500" fill="#1E40AF">+' + nom.toFixed(2) + '%</text>' +
         '<rect x="' + zeroX.toFixed(1) + '" y="' + row2Y + '" width="' + (realX - zeroX).toFixed(1) + '" height="24" fill="#15803D" fill-opacity="0.22" stroke="#15803D" stroke-width="1.6"/>' +
         '<text x="' + ((zeroX + realX) / 2).toFixed(1) + '" y="' + (row2Y + 15.5) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11.5" font-weight="600" fill="#15803D">+' + real.toFixed(2) + '%</text>' +
-        '<text x="' + (zeroX + 2).toFixed(1) + '" y="' + (row2Y + 37) + '" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#15803D">' + escText(lbl.realShort || 'NET REAL YIELD') + '</text>' +
+        '<text x="' + (zeroX + 2).toFixed(1) + '" y="' + (row2Y + 37) + '" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#15803D">' + escText(lbl.realShort || 'NET REAL YIELD') + '</text>' +
       '</svg>'
     );
   }
@@ -1486,8 +1486,8 @@
       gridSvg += '<text x="' + (w - padR + 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="' + (t === 0 ? '#000000' : cumLineColor) + '">' + fmtCompactAxis(vc) + '</text>';
     }
 
-    gridSvg += '<text x="' + padL + '" y="15" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="' + (isStacked ? '600' : '400') + '" fill="' + leftAxisColor + '">' + escText(isStacked ? (isDe ? 'TAGES-GAS-BURN GESTAPELT (IOTA)' : 'DAILY GAS BURNED · STACKED (IOTA)') : (isDe ? 'TAGES-GAS-BURN (IOTA)' : 'DAILY GAS BURNED (IOTA)')) + '</text>';
-    gridSvg += '<text x="' + (w - padR) + '" y="15" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="' + (isStacked ? '600' : '400') + '" fill="' + cumLineColor + '">' + escText(isDe ? 'KUMULIERTER BURN (IOTA)' : 'CUMULATIVE BURN (IOTA)') + '</text>';
+    gridSvg += '<text x="' + padL + '" y="15" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="' + (isStacked ? '600' : '400') + '" fill="' + leftAxisColor + '">' + escText(isStacked ? (isDe ? 'TAGES-GAS-BURN GESTAPELT (IOTA)' : 'DAILY GAS BURNED · STACKED (IOTA)') : (isDe ? 'TAGES-GAS-BURN (IOTA)' : 'DAILY GAS BURNED (IOTA)')) + '</text>';
+    gridSvg += '<text x="' + (w - padR) + '" y="15" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="' + (isStacked ? '600' : '400') + '" fill="' + cumLineColor + '">' + escText(isDe ? 'KUMULIERTER BURN (IOTA)' : 'CUMULATIVE BURN (IOTA)') + '</text>';
 
     const slotW = plotW / n;
     const barW = n <= 10 ? Math.min(38, slotW * 0.44) : n <= 35 ? Math.max(8, slotW * 0.58) : n <= 100 ? Math.max(3, slotW * 0.62) : Math.max(1.2, slotW * 0.74);
@@ -1512,7 +1512,7 @@
         if (showBarLabels && (val > 0 || acc > 0)) {
           const dispVal = val > 0 ? val : acc;
           const lblVal = dispVal >= 100 ? fmtInt(dispVal) : dispVal >= 1 ? dispVal.toFixed(1) : dispVal.toFixed(3);
-          barsSvg += '<text x="' + cx.toFixed(1) + '" y="' + Math.max(padT + 9, yBurn(acc) - 6).toFixed(1) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="500" fill="#000000">' + lblVal + '</text>';
+          barsSvg += '<text x="' + cx.toFixed(1) + '" y="' + Math.max(padT + 9, yBurn(acc) - 6).toFixed(1) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="500" fill="#000000">' + lblVal + '</text>';
         }
       } else {
         const topY = yBurn(val);
@@ -1526,7 +1526,7 @@
         }
         if (showBarLabels && val > 0) {
           const lblVal = val >= 100 ? fmtInt(val) : val >= 1 ? val.toFixed(1) : val.toFixed(3);
-          barsSvg += '<text x="' + cx.toFixed(1) + '" y="' + (topY - 7).toFixed(1) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="500" fill="#000000">' + lblVal + '</text>';
+          barsSvg += '<text x="' + cx.toFixed(1) + '" y="' + (topY - 7).toFixed(1) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="500" fill="#000000">' + lblVal + '</text>';
         }
       }
       cumPts.push([cx, yCum(Number(e.cumulative_burned_iota || 0))]);
@@ -1558,7 +1558,7 @@
         ? fmtDateAxis(e.date_utc, showYear)
         : (n <= 10 ? ('E' + e.epoch + ' · ' + fmtDateAxis(e.date_utc, false)) : ('E' + e.epoch + ' (' + fmtDateAxis(e.date_utc, showYear) + ')'));
       xSvg += '<line x1="' + cx.toFixed(1) + '" y1="' + baseY + '" x2="' + cx.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="#000000" stroke-width="1"/>';
-      xSvg += '<text x="' + cx.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + lbl + '</text>';
+      xSvg += '<text x="' + cx.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" fill="#737373">' + lbl + '</text>';
     });
 
     let hitsSvg = '';
@@ -1666,7 +1666,7 @@
       gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
       gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#737373">' + fmtCompactAxis(v) + '</text>';
     }
-    gridSvg += '<text x="' + padL + '" y="14" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#0F766E">STORAGE FUND BALANCE (IOTA · 100% REFUNDABLE)</text>';
+    gridSvg += '<text x="' + padL + '" y="14" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#0F766E">STORAGE FUND BALANCE (IOTA · 100% REFUNDABLE)</text>';
 
     const pts = rows.map(function (r, i) { return [xPos(i), yPos(Number(r.balance_iota || 0))]; });
     const poly = pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
@@ -1686,7 +1686,7 @@
       const r = rows[i];
       const x = xPos(i);
       xSvg += '<line x1="' + x.toFixed(1) + '" y1="' + (padT + plotH) + '" x2="' + x.toFixed(1) + '" y2="' + (padT + plotH + 4) + '" stroke="#000000" stroke-width="1"/>';
-      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">E' + r.epoch + ' (' + fmtDateAxis(r.d, showYear) + ')</text>';
+      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" fill="#737373">E' + r.epoch + ' (' + fmtDateAxis(r.d, showYear) + ')</text>';
     });
 
     const bandW = n > 1 ? plotW / (n - 1) : plotW;
@@ -1761,7 +1761,7 @@
       gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
       gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#737373">' + fmtCompactAxis(v) + '</text>';
     }
-    gridSvg += '<text x="' + padL + '" y="14" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#1E40AF">VALIDATOR STAKED BALANCE (IOTA)</text>';
+    gridSvg += '<text x="' + padL + '" y="14" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#1E40AF">VALIDATOR STAKED BALANCE (IOTA)</text>';
 
     const pts = vals.map(function (v, i) { return [xPos(i), yPos(v)]; });
     const poly = pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
@@ -1781,7 +1781,7 @@
       const p = points[i];
       const x = xPos(i);
       xSvg += '<line x1="' + x.toFixed(1) + '" y1="' + (padT + plotH) + '" x2="' + x.toFixed(1) + '" y2="' + (padT + plotH + 4) + '" stroke="#000000" stroke-width="1"/>';
-      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">E' + p.e + ' (' + fmtDateAxis(p.d, showYear) + ')</text>';
+      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" fill="#737373">E' + p.e + ' (' + fmtDateAxis(p.d, showYear) + ')</text>';
     });
 
     const firstStake = vals[0];
@@ -1889,7 +1889,7 @@
       '<polyline points="' + rmPoly + '" fill="none" stroke="#1E40AF" stroke-width="1.85"/>' +
       '<polyline points="' + combPoly + '" fill="none" stroke="#000000" stroke-width="2.1"/>' +
       '<rect x="' + (peakPt[0] - 2.8).toFixed(1) + '" y="' + (peakPt[1] - 2.8).toFixed(1) + '" width="5.6" height="5.6" fill="#000000"/>' +
-      '<text x="' + peakLabelX.toFixed(1) + '" y="' + Math.max(14, peakPt[1] - 8).toFixed(1) + '" text-anchor="' + peakAnchor + '" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="500" fill="#000000">PEAK ' + fmtUsdPeak(peakVal) + ' (' + rows[peakIdx].d + ')</text>' +
+      '<text x="' + peakLabelX.toFixed(1) + '" y="' + Math.max(14, peakPt[1] - 8).toFixed(1) + '" text-anchor="' + peakAnchor + '" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="500" fill="#000000">PEAK ' + fmtUsdPeak(peakVal) + ' (' + rows[peakIdx].d + ')</text>' +
       '<rect x="' + (lastComb[0] - 2.8).toFixed(1) + '" y="' + (lastComb[1] - 2.8).toFixed(1) + '" width="5.6" height="5.6" fill="#000000"/>' +
       '<rect x="' + (lastRm[0] - 2.4).toFixed(1) + '" y="' + (lastRm[1] - 2.4).toFixed(1) + '" width="4.8" height="4.8" fill="#1E40AF"/>' +
       '<rect x="' + (lastDl[0] - 2.2).toFixed(1) + '" y="' + (lastDl[1] - 2.2).toFixed(1) + '" width="4.4" height="4.4" fill="#0F766E"/>';
@@ -1993,7 +1993,7 @@
       '<polygon points="' + area + '" fill="#1E40AF" fill-opacity="0.08"/>' +
       '<polyline points="' + poly + '" fill="none" stroke="#1E40AF" stroke-width="2"/>' +
       '<rect x="' + (peakPt[0] - 2.8).toFixed(1) + '" y="' + (peakPt[1] - 2.8).toFixed(1) + '" width="5.6" height="5.6" fill="#1E40AF"/>' +
-      '<text x="' + peakLabelX.toFixed(1) + '" y="' + Math.max(14, peakPt[1] - 8).toFixed(1) + '" text-anchor="' + peakAnchor + '" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="500" fill="#1E40AF">PEAK ' + fmtUsdPeak(peakVal) + ' (' + rows[peakIdx].d + ')</text>' +
+      '<text x="' + peakLabelX.toFixed(1) + '" y="' + Math.max(14, peakPt[1] - 8).toFixed(1) + '" text-anchor="' + peakAnchor + '" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="500" fill="#1E40AF">PEAK ' + fmtUsdPeak(peakVal) + ' (' + rows[peakIdx].d + ')</text>' +
       '<rect x="' + (lastPt[0] - 3).toFixed(1) + '" y="' + (lastPt[1] - 3).toFixed(1) + '" width="6" height="6" fill="#1E40AF"/>';
 
     const xIdx = pickLabelIndices(n, 7);
@@ -2095,7 +2095,7 @@
       '<polygon points="' + area + '" fill="#0F766E" fill-opacity="0.07"/>' +
       '<polyline points="' + poly + '" fill="none" stroke="#0F766E" stroke-width="1.85"/>' +
       '<rect x="' + (peakPt[0] - 2.8).toFixed(1) + '" y="' + (peakPt[1] - 2.8).toFixed(1) + '" width="5.6" height="5.6" fill="#0F766E"/>' +
-      '<text x="' + peakLabelX.toFixed(1) + '" y="' + Math.max(14, peakPt[1] - 8).toFixed(1) + '" text-anchor="' + peakAnchor + '" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#0F766E">PEAK ' + fmtUsdPeak(peakVal) + ' (' + rows[peakIdx].date_utc + ')</text>' +
+      '<text x="' + peakLabelX.toFixed(1) + '" y="' + Math.max(14, peakPt[1] - 8).toFixed(1) + '" text-anchor="' + peakAnchor + '" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#0F766E">PEAK ' + fmtUsdPeak(peakVal) + ' (' + rows[peakIdx].date_utc + ')</text>' +
       '<rect x="' + (lastPt[0] - 2.8).toFixed(1) + '" y="' + (lastPt[1] - 2.8).toFixed(1) + '" width="5.6" height="5.6" fill="#0F766E"/>';
 
     const showYear = n > 190;
@@ -2255,7 +2255,7 @@
         const y = yPos(val);
         const isBase = e === logMinExp;
         gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (isBase ? '#000000' : '#E8E8E8') + '" stroke-width="1"/>';
-        gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + fmtCompactAxis(val) + '</text>';
+        gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" fill="#737373">' + fmtCompactAxis(val) + '</text>';
       }
     } else {
       const steps = 4;
@@ -2265,7 +2265,7 @@
         const isZero = t === 0;
         const lbl = yMax >= 10000 ? fmtCompactAxis(v) : fmtInt(v);
         gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (isZero ? '#000000' : '#EAEAEA') + '" stroke-width="1"/>';
-        gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="' + (isZero ? '#000000' : '#737373') + '">' + lbl + '</text>';
+        gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" fill="' + (isZero ? '#000000' : '#737373') + '">' + lbl + '</text>';
       }
     }
 
@@ -2276,16 +2276,16 @@
     const cutoffStamp = (isDe ? 'STICHTAG ' : 'ON-CHAIN CUTOFF ') + (cutoffDate || '');
 
     let headerSvg = '';
-    headerSvg += '<text x="' + (padL - 10) + '" y="24" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9" font-weight="600" letter-spacing="0.04em" fill="#737373">' + escText(yUnitLbl) + '</text>';
+    headerSvg += '<text x="' + (padL - 10) + '" y="24" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" letter-spacing="0.04em" fill="#737373">' + escText(yUnitLbl) + '</text>';
     if (nHist > 0) {
-      headerSvg += '<text x="' + (cutoffX - 8).toFixed(1) + '" y="18" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" letter-spacing="0.04em" fill="#15803D">' + escText(leftHeader) + '</text>';
-      headerSvg += '<text x="' + (cutoffX - 8).toFixed(1) + '" y="32" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="#737373">' + escText(cutoffStamp) + '</text>';
+      headerSvg += '<text x="' + (cutoffX - 8).toFixed(1) + '" y="18" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" letter-spacing="0.04em" fill="#15803D">' + escText(leftHeader) + '</text>';
+      headerSvg += '<text x="' + (cutoffX - 8).toFixed(1) + '" y="32" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + escText(cutoffStamp) + '</text>';
     }
-    headerSvg += '<text x="' + (cutoffX + 8).toFixed(1) + '" y="18" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" letter-spacing="0.04em" fill="' + activeColor + '">' + escText(rightHeader) + '</text>';
+    headerSvg += '<text x="' + (cutoffX + 8).toFixed(1) + '" y="18" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" letter-spacing="0.04em" fill="' + activeColor + '">' + escText(rightHeader) + '</text>';
     const envLegend = isDe
       ? 'Konservativ–Ambitioniert Band · 24M Katalysator-Szenario'
       : 'Conservative–Ambitious Envelope · 24M Catalyst Scenario';
-    headerSvg += '<text x="' + (cutoffX + 8).toFixed(1) + '" y="32" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="#737373">' + escText(envLegend) + '</text>';
+    headerSvg += '<text x="' + (cutoffX + 8).toFixed(1) + '" y="32" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + escText(envLegend) + '</text>';
 
     // Catalyst Milestone vertical ticks (non-overlapping staggered rows)
     let milestoneSvg = '';
@@ -2299,9 +2299,9 @@
       if (row === 0) lastMsRow0X = mx;
       const my = padT + (row === 0 ? 13 : 25);
       const lbl = isDe ? (ms.short_de || ms.label_de) : (ms.short_en || ms.label_en);
-      milestoneSvg += '<line x1="' + mx.toFixed(1) + '" y1="' + padT + '" x2="' + mx.toFixed(1) + '" y2="' + baseY + '" stroke="#E2E2E2" stroke-width="1" stroke-dasharray="2 3"/>';
+      milestoneSvg += '<line x1="' + mx.toFixed(1) + '" y1="' + padT + '" x2="' + mx.toFixed(1) + '" y2="' + baseY + '" stroke="#E5E7EB" stroke-width="1" stroke-dasharray="2 3"/>';
       milestoneSvg += '<rect x="' + (mx - 1.5).toFixed(1) + '" y="' + (padT - 1.5).toFixed(1) + '" width="3" height="3" fill="#A3A3A3"/>';
-      milestoneSvg += '<text x="' + (mx + 4).toFixed(1) + '" y="' + my.toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="#737373">' + escText(lbl) + '</text>';
+      milestoneSvg += '<text x="' + (mx + 4).toFixed(1) + '" y="' + my.toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + escText(lbl) + '</text>';
     });
 
     // Layer 3 Envelope: Shaded Conservative -> Ambitious Cobalt 10% polygon
@@ -2433,7 +2433,7 @@
       const boxY = b.y - 9.5;
       calloutsSvg += '<line x1="' + (projEndX + 2).toFixed(1) + '" y1="' + b.naturalY.toFixed(1) + '" x2="' + (badgeX - 2).toFixed(1) + '" y2="' + b.y.toFixed(1) + '" stroke="' + b.border + '" stroke-width="1"/>';
       calloutsSvg += '<rect x="' + badgeX + '" y="' + boxY.toFixed(1) + '" width="' + badgeW + '" height="19" fill="' + b.bg + '" stroke="' + b.border + '" stroke-width="1"/>';
-      calloutsSvg += '<text x="' + (badgeX + 6) + '" y="' + (b.y + 3.2).toFixed(1) + '" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="' + (b.bold ? '600' : '500') + '" fill="' + b.color + '">' + escText(b.label) + '</text>';
+      calloutsSvg += '<text x="' + (badgeX + 6) + '" y="' + (b.y + 3.2).toFixed(1) + '" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="' + (b.bold ? '600' : '500') + '" fill="' + b.color + '">' + escText(b.label) + '</text>';
     });
 
     // X-Axis Labels (clean, non-overlapping across History & Forecast)
@@ -2457,7 +2457,7 @@
       const rec = isHistIdx ? hist[idx] : projMonths[idx - nHist];
       const lbl = isDe ? (rec.label_de || rec.label_short || rec.ym) : (rec.label_en || rec.label_short || rec.ym);
       xSvg += '<line x1="' + x.toFixed(1) + '" y1="' + baseY + '" x2="' + x.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="#000000" stroke-width="1"/>';
-      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 12) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="' + (isHistIdx ? '#15803D' : '#525252') + '">' + escText(lbl) + '</text>';
+      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 12) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" fill="' + (isHistIdx ? '#15803D' : '#525252') + '">' + escText(lbl) + '</text>';
     });
 
     // Interactive Hover Hit Columns (Verified On-Chain History + Modeled Projection)
@@ -2606,7 +2606,7 @@
     if (!rows.length) {
       const emptySvg =
         '<svg class="uptime-barcode-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Uptime Barcode">' +
-          '<line x1="2" y1="' + (barTop + barH / 2).toFixed(1) + '" x2="' + (w - 2) + '" y2="' + (barTop + barH / 2).toFixed(1) + '" stroke="#E2E2E2" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '<line x1="2" y1="' + (barTop + barH / 2).toFixed(1) + '" x2="' + (w - 2) + '" y2="' + (barTop + barH / 2).toFixed(1) + '" stroke="#E5E7EB" stroke-width="1" stroke-dasharray="2 2"/>' +
         '</svg>';
       if (container) container.innerHTML = emptySvg;
       return emptySvg;
@@ -2676,10 +2676,10 @@
       const midSummary = isDe
         ? (metDays + '/' + fullDays + ' VOLLE UTC-TAGE · ' + uptimePct.toFixed(1) + '% TAKT')
         : (metDays + '/' + fullDays + ' FULL UTC DAYS · ' + uptimePct.toFixed(1) + '% CADENCE');
-      footerSvg += '<line x1="' + padX + '" y1="' + ruleY + '" x2="' + (w - padX) + '" y2="' + ruleY + '" stroke="#E2E2E2" stroke-width="1"/>';
-      footerSvg += '<text x="' + padX + '" y="' + textY + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#737373">' + escText(rows[0].d) + '</text>';
-      footerSvg += '<text x="' + (w / 2).toFixed(1) + '" y="' + textY + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="500" fill="' + (metDays === fullDays ? '#15803D' : '#DC2626') + '">' + escText(midSummary) + '</text>';
-      footerSvg += '<text x="' + (w - padX) + '" y="' + textY + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#737373">' + escText(rows[n - 1].d) + '</text>';
+      footerSvg += '<line x1="' + padX + '" y1="' + ruleY + '" x2="' + (w - padX) + '" y2="' + ruleY + '" stroke="#E5E7EB" stroke-width="1"/>';
+      footerSvg += '<text x="' + padX + '" y="' + textY + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#737373">' + escText(rows[0].d) + '</text>';
+      footerSvg += '<text x="' + (w / 2).toFixed(1) + '" y="' + textY + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="500" fill="' + (metDays === fullDays ? '#15803D' : '#DC2626') + '">' + escText(midSummary) + '</text>';
+      footerSvg += '<text x="' + (w - padX) + '" y="' + textY + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#737373">' + escText(rows[n - 1].d) + '</text>';
     }
 
     const svgHtml =
@@ -2975,8 +2975,8 @@
       '</style>';
 
     // Subtle top architectural bar
-    svg += '<text x="' + railX + '" y="20" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" letter-spacing="0.06em" fill="#737373">' + escText(isDe ? 'IOTA MAINNET ARCHITEKTUR-STACK · 4 EBENEN' : 'IOTA MAINNET ARCHITECTURE STACK · 4 LAYERS') + '</text>';
-    svg += '<text x="' + (w - 16) + '" y="20" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#1E40AF">' + escText(isDe ? 'KLICKBAR · LIVE-METRIKEN AUS SNAPSHOT' : 'INTERACTIVE · LIVE SNAPSHOT METRICS') + '</text>';
+    svg += '<text x="' + railX + '" y="20" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" letter-spacing="0.06em" fill="#737373">' + escText(isDe ? 'IOTA MAINNET ARCHITEKTUR-STACK · 4 EBENEN' : 'IOTA MAINNET ARCHITECTURE STACK · 4 LAYERS') + '</text>';
+    svg += '<text x="' + (w - 16) + '" y="20" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#1E40AF">' + escText(isDe ? 'KLICKBAR · LIVE-METRIKEN AUS SNAPSHOT' : 'INTERACTIVE · LIVE SNAPSHOT METRICS') + '</text>';
     svg += '<line x1="' + railX + '" y1="28" x2="' + (w - 16) + '" y2="28" stroke="#000000" stroke-width="1"/>';
 
     function renderLayerRail(yTop, boxH, numTag, title, sub, accentColor, navTarget) {
@@ -2984,7 +2984,7 @@
       const tipRows = [[isDe ? 'Ebene' : 'Architecture Layer', numTag + ' · ' + title, accentColor]];
       return (
         '<g class="eco-stack-layer eco-stack-node tip-trigger" role="button" tabindex="0" data-nav-target="' + escAttr(navTarget) + '" aria-label="' + escAttr(title) + '" data-tip-title="' + escAttr(tipTitle) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '" data-tip-note="' + escAttr(clickTabNote) + '">' +
-          '<rect class="eco-node-bg" x="' + railX + '" y="' + yTop + '" width="' + railW + '" height="' + boxH + '" fill="#FAFAFA" stroke="#E2E2E2" stroke-width="1"/>' +
+          '<rect class="eco-node-bg" x="' + railX + '" y="' + yTop + '" width="' + railW + '" height="' + boxH + '" fill="#FAFAFA" stroke="#E5E7EB" stroke-width="1"/>' +
           '<rect x="' + railX + '" y="' + yTop + '" width="2.5" height="' + boxH + '" fill="' + accentColor + '"/>' +
           '<text x="' + (railX + 12) + '" y="' + (yTop + 20) + '" font-family="IBM Plex Mono, monospace" font-size="9" font-weight="600" letter-spacing="0.06em" fill="' + accentColor + '">' + escText(numTag) + '</text>' +
           '<text class="eco-node-title" x="' + (railX + 12) + '" y="' + (yTop + 37) + '" font-family="IBM Plex Sans, sans-serif" font-size="12.5" font-weight="500" fill="#000000">' + escText(title) + '</text>' +
@@ -2994,7 +2994,7 @@
     }
 
     function renderFlowConnector(yLine) {
-      let out = '<line x1="' + gridX + '" y1="' + yLine + '" x2="' + (gridX + gridW) + '" y2="' + yLine + '" stroke="#EFEFEF" stroke-width="1" stroke-dasharray="3 3"/>';
+      let out = '<line x1="' + gridX + '" y1="' + yLine + '" x2="' + (gridX + gridW) + '" y2="' + yLine + '" stroke="#ECECEC" stroke-width="1" stroke-dasharray="3 3"/>';
       [0.18, 0.5, 0.82].forEach(function (frac) {
         const cx = gridX + gridW * frac;
         out += '<text x="' + cx.toFixed(1) + '" y="' + (yLine + 3.5) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="#A3A3A3">▲</text>';
@@ -3009,7 +3009,7 @@
         : clickProjectNote;
       return (
         '<g class="eco-stack-node tip-trigger" role="button" tabindex="0" data-project-id="' + escAttr(item.projectId) + '"' + routeAttr + ' aria-label="' + escAttr(item.title) + '" data-tip-title="' + escAttr(item.title) + '" data-tip-rows="' + escAttr(JSON.stringify(item.tipRows || [])) + '" data-tip-note="' + escAttr(note) + '">' +
-          '<rect class="eco-node-bg" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1) + '" fill="#FFFFFF" stroke="#E2E2E2" stroke-width="1"/>' +
+          '<rect class="eco-node-bg" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1) + '" fill="#FFFFFF" stroke="#E5E7EB" stroke-width="1"/>' +
           '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="2" height="' + bh.toFixed(1) + '" fill="' + item.accent + '"/>' +
           '<text class="eco-node-title" x="' + (x + 10).toFixed(1) + '" y="' + (y + 18).toFixed(1) + '" font-family="IBM Plex Sans, sans-serif" font-size="11.5" font-weight="500" fill="#000000">' + escText(item.title) + '</text>' +
           '<text x="' + (x + 10).toFixed(1) + '" y="' + (y + 33.5).toFixed(1) + '" font-family="IBM Plex Mono, monospace" font-size="9.2" fill="#525252">' + escText(item.sub) + '</text>' +
@@ -3079,7 +3079,7 @@
       const fillW = Math.max(2, (Math.min(100, item.pct) / 100) * barInnerW);
       svg +=
         '<g class="eco-stack-node tip-trigger" role="button" tabindex="0" data-project-id="' + escAttr(item.projectId) + '" aria-label="' + escAttr(item.title) + '" data-tip-title="' + escAttr(item.title) + '" data-tip-rows="' + escAttr(JSON.stringify(item.tipRows)) + '" data-tip-note="' + escAttr(clickProjectNote) + '">' +
-          '<rect class="eco-node-bg" x="' + nx.toFixed(1) + '" y="' + l2Y + '" width="' + l2ColW.toFixed(1) + '" height="' + l2H + '" fill="#FFFFFF" stroke="#E2E2E2" stroke-width="1"/>' +
+          '<rect class="eco-node-bg" x="' + nx.toFixed(1) + '" y="' + l2Y + '" width="' + l2ColW.toFixed(1) + '" height="' + l2H + '" fill="#FFFFFF" stroke="#E5E7EB" stroke-width="1"/>' +
           '<rect x="' + nx.toFixed(1) + '" y="' + l2Y + '" width="2" height="' + l2H + '" fill="#1E40AF"/>' +
           '<text class="eco-node-title" x="' + (nx + 10).toFixed(1) + '" y="' + (l2Y + 20) + '" font-family="IBM Plex Sans, sans-serif" font-size="11.5" font-weight="500" fill="#000000">' + escText(item.title) + '</text>' +
           '<text x="' + (nx + 10).toFixed(1) + '" y="' + (l2Y + 37) + '" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600" fill="#1E40AF">' + escText(item.pctStr) + ' <tspan font-weight="400" font-size="8.5" fill="#737373">' + escText((isDe ? 'ZUGEORDNET · ' : 'ATTRIBUTED · ') + item.win) + '</tspan></text>' +
@@ -3123,7 +3123,7 @@
     l1Cells.forEach(function (cell, idx) {
       const cx = gridX + idx * cellW;
       if (idx > 0) {
-        l1Inner += '<line x1="' + cx.toFixed(1) + '" y1="' + (l1Y + 10) + '" x2="' + cx.toFixed(1) + '" y2="' + (l1Y + l1H - 10) + '" stroke="#E2E2E2" stroke-width="1"/>';
+        l1Inner += '<line x1="' + cx.toFixed(1) + '" y1="' + (l1Y + 10) + '" x2="' + cx.toFixed(1) + '" y2="' + (l1Y + l1H - 10) + '" stroke="#E5E7EB" stroke-width="1"/>';
       }
       l1Inner += '<text x="' + (cx + 14).toFixed(1) + '" y="' + (l1Y + 21) + '" font-family="IBM Plex Mono, monospace" font-size="8.5" letter-spacing="0.04em" fill="#737373">' + escText(cell.k) + '</text>';
       l1Inner += '<text class="eco-node-title" x="' + (cx + 14).toFixed(1) + '" y="' + (l1Y + 45) + '" font-family="IBM Plex Mono, monospace" font-size="18" font-weight="600" fill="' + cell.c + '">' + escText(cell.v) + '</text>';
@@ -3229,7 +3229,7 @@
           const v = (yMax / 4) * t;
           const y = yPosW(v);
           gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
-          gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="' + (t === 0 ? '#000000' : '#737373') + '">' + fmtCompactAxis(v) + '</text>';
+          gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" fill="' + (t === 0 ? '#000000' : '#737373') + '">' + fmtCompactAxis(v) + '</text>';
         }
         const wauLegSpans =
           '<tspan fill="#1E40AF">' + escText(isDe ? '■ WIEDERKEHREND' : '■ RETURNING') + '</tspan>' +
@@ -3239,8 +3239,8 @@
             ? '<tspan fill="#A3A3A3"> · </tspan><tspan fill="#0F766E">■ TURINGCERTS</tspan>'
             : '') +
           '<tspan fill="#737373" font-weight="400"> · WAU</tspan>';
-        gridSvg += '<text x="' + padL + '" y="16" font-family="IBM Plex Mono, monospace" font-size="9.2" font-weight="600">' + wauLegSpans + '</text>';
-        gridSvg += '<text x="' + (w - padR) + '" y="16" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9" fill="#737373">' + escText(isDe ? 'GESTRICHELT = TEILWOCHE (<7T)' : 'DASHED OUTLINE = PARTIAL EDGE WEEK (<7D)') + '</text>';
+        gridSvg += '<text x="' + padL + '" y="16" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600">' + wauLegSpans + '</text>';
+        gridSvg += '<text x="' + (w - padR) + '" y="16" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#737373">' + escText(isDe ? 'GESTRICHELT = TEILWOCHE (<7T)' : 'DASHED OUTLINE = PARTIAL EDGE WEEK (<7D)') + '</text>';
 
         const slotW = plotW / n;
         const barW = Math.max(14, Math.min(44, slotW * 0.64));
@@ -3281,7 +3281,7 @@
           lastTickX = cx;
           const wk = wRows[i].week_utc || wRows[i].week || '';
           xSvg += '<line x1="' + cx.toFixed(1) + '" y1="' + baseY + '" x2="' + cx.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="#000000" stroke-width="1"/>';
-          xSvg += '<text x="' + cx.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + fmtDateAxis(wk, false) + '</text>';
+          xSvg += '<text x="' + cx.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" fill="#737373">' + fmtDateAxis(wk, false) + '</text>';
         });
 
         let hitsSvg = '';
@@ -3361,7 +3361,7 @@
         const v = (yMax / 4) * t;
         const y = yPos(v);
         gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
-        gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="' + (t === 0 ? '#000000' : '#737373') + '">' + fmtCompactAxis(v) + '</text>';
+        gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" fill="' + (t === 0 ? '#000000' : '#737373') + '">' + fmtCompactAxis(v) + '</text>';
       }
 
       const dauLegSpans =
@@ -3371,8 +3371,8 @@
         (scope === 'all_non_hft'
           ? '<tspan fill="#A3A3A3"> · </tspan><tspan fill="#0F766E">■ TURINGCERTS</tspan>'
           : '');
-      gridSvg += '<text x="' + padL + '" y="16" font-family="IBM Plex Mono, monospace" font-size="9.2" font-weight="600">' + dauLegSpans + '</text>';
-      gridSvg += '<text x="' + (w - padR) + '" y="16" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.2" font-weight="600" fill="#000000">' + escText(isDe ? '━ 7T GLEITENDER Ø' : '━ 7D MOVING AVG') + '</text>';
+      gridSvg += '<text x="' + padL + '" y="16" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600">' + dauLegSpans + '</text>';
+      gridSvg += '<text x="' + (w - padR) + '" y="16" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#000000">' + escText(isDe ? '━ 7T GLEITENDER Ø' : '━ 7D MOVING AVG') + '</text>';
 
       const slotW = plotW / n;
       const barW = n <= 35 ? Math.max(8, slotW * 0.62) : Math.max(3.5, slotW * 0.68);
@@ -3418,7 +3418,7 @@
         const placeLeft = px > (w - padR - 235);
         const lx = placeLeft ? (px - barW / 2 - 6) : (px + barW / 2 + 6);
         const ly = Math.max(padT + 12, Math.min(padT + 26, py + 10));
-        seriesSvg += '<text x="' + lx.toFixed(1) + '" y="' + ly.toFixed(1) + '" text-anchor="' + (placeLeft ? 'end' : 'start') + '" font-family="IBM Plex Mono, monospace" font-size="9" font-weight="600" fill="#B45309">' + escText(placeLeft ? (peakLbl + ' ▸') : ('◀ ' + peakLbl)) + '</text>';
+        seriesSvg += '<text x="' + lx.toFixed(1) + '" y="' + ly.toFixed(1) + '" text-anchor="' + (placeLeft ? 'end' : 'start') + '" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#B45309">' + escText(placeLeft ? (peakLbl + ' ▸') : ('◀ ' + peakLbl)) + '</text>';
       }
 
       const xIdx = pickLabelIndices(n, 7);
@@ -3429,7 +3429,7 @@
         if (cx - lastTickX < 72) return;
         lastTickX = cx;
         xSvg += '<line x1="' + cx.toFixed(1) + '" y1="' + baseY + '" x2="' + cx.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="#000000" stroke-width="1"/>';
-        xSvg += '<text x="' + cx.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + fmtDateAxis(rows[i].d, false) + '</text>';
+        xSvg += '<text x="' + cx.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" fill="#737373">' + fmtDateAxis(rows[i].d, false) + '</text>';
       });
 
       let hitsSvg = '';
@@ -3483,10 +3483,10 @@
         const v = (yMax / 4) * t;
         const y = yPos(v);
         gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
-        gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + fmtInt(v) + '</text>';
+        gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" fill="#737373">' + fmtInt(v) + '</text>';
       }
-      gridSvg += '<text x="' + padL + '" y="16" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#1E40AF">' + escText(isDe ? '■ MOVE-PAKETE (OHNE SALUS-BATCHES)' : '■ MOVE PACKAGES (NON-SALUS)') + '</text>';
-      gridSvg += '<text x="' + (w - padR) + '" y="16" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#B45309">' + escText(isDe ? '■ SALUS BATCH-PAKETE' : '■ SALUS BATCH PUBLISHES') + '</text>';
+      gridSvg += '<text x="' + padL + '" y="16" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#1E40AF">' + escText(isDe ? '■ MOVE-PAKETE (OHNE SALUS-BATCHES)' : '■ MOVE PACKAGES (NON-SALUS)') + '</text>';
+      gridSvg += '<text x="' + (w - padR) + '" y="16" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#B45309">' + escText(isDe ? '■ SALUS BATCH-PAKETE' : '■ SALUS BATCH PUBLISHES') + '</text>';
 
       const slotW = plotW / n;
       const barW = Math.max(12, Math.min(34, slotW * 0.62));
@@ -3509,14 +3509,14 @@
       const peakX = xPos(peakIdx);
       const peakY = yPos(peakVal);
       const peakAnchor = peakX > w - 180 ? 'end' : peakX < padL + 120 ? 'start' : 'middle';
-      barsSvg += '<text x="' + peakX.toFixed(1) + '" y="' + Math.max(padT + 10, peakY - 6).toFixed(1) + '" text-anchor="' + peakAnchor + '" font-family="IBM Plex Mono, monospace" font-size="9" font-weight="600" fill="#000000">PEAK ' + fmtInt(peakVal) + ' (' + escText(mRows[peakIdx].month_utc) + ')</text>';
+      barsSvg += '<text x="' + peakX.toFixed(1) + '" y="' + Math.max(padT + 10, peakY - 6).toFixed(1) + '" text-anchor="' + peakAnchor + '" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#000000">PEAK ' + fmtInt(peakVal) + ' (' + escText(mRows[peakIdx].month_utc) + ')</text>';
 
       const xIdx = pickLabelIndices(n, 7);
       let xSvg = '';
       xIdx.forEach(function (i) {
         const x = xPos(i);
         xSvg += '<line x1="' + x.toFixed(1) + '" y1="' + baseY + '" x2="' + x.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="#000000" stroke-width="1"/>';
-        xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + escText(fmtYmLabel(mRows[i].month_utc, lang)) + '</text>';
+        xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" fill="#737373">' + escText(fmtYmLabel(mRows[i].month_utc, lang)) + '</text>';
       });
 
       let hitsSvg = '';
@@ -3557,7 +3557,7 @@
     [0, 25, 50, 75, 100].forEach(function (pct) {
       const y = yPosG(pct);
       gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (pct === 0 ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
-      gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + pct + '%</text>';
+      gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" fill="#737373">' + pct + '%</text>';
     });
     const avgGasless = (na.tx_economics && na.tx_economics.window_30d && na.tx_economics.window_30d.gasless_ptb_pct != null)
       ? Number(na.tx_economics.window_30d.gasless_ptb_pct)
@@ -3565,9 +3565,9 @@
     const organicGasless = gs30.organic_gasless_pct != null ? Number(gs30.organic_gasless_pct) : null;
     const rwGasless = gs30.real_world_gasless_pct != null ? Number(gs30.real_world_gasless_pct) : null;
 
-    gridSvg += '<text x="' + padL + '" y="16" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#1E40AF">' + escText((isDe ? 'MAINNET GASLOS-ANTEIL (30T Ø ' : 'MAINNET GAS-SPONSORED SHARE (30D AVG ') + avgGasless.toFixed(2) + '%)') + '</text>';
+    gridSvg += '<text x="' + padL + '" y="16" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#1E40AF">' + escText((isDe ? 'MAINNET GASLOS-ANTEIL (30T Ø ' : 'MAINNET GAS-SPONSORED SHARE (30D AVG ') + avgGasless.toFixed(2) + '%)') + '</text>';
     if (rwGasless != null) {
-      gridSvg += '<text x="' + (w - padR) + '" y="16" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#15803D">' + escText((isDe ? 'REALWELT GASLOS: ' : 'REAL-WORLD GASLESS: ') + rwGasless.toFixed(2) + '%') + '</text>';
+      gridSvg += '<text x="' + (w - padR) + '" y="16" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#15803D">' + escText((isDe ? 'REALWELT GASLOS: ' : 'REAL-WORLD GASLESS: ') + rwGasless.toFixed(2) + '%') + '</text>';
     }
 
     const gPts = gRows.map(function (r, i) { return [xPosG(i), yPosG(r.gasless_ptb_pct)]; });
@@ -3582,7 +3582,7 @@
     if (organicGasless != null && organicGasless > 0) {
       const yOrg = yPosG(organicGasless);
       seriesSvg += '<line x1="' + padL + '" y1="' + yOrg.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + yOrg.toFixed(1) + '" stroke="#15803D" stroke-width="1.3" stroke-dasharray="5 3"/>';
-      seriesSvg += '<text x="' + (w - padR - 4) + '" y="' + (yOrg - 5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="500" fill="#15803D">' + escText((isDe ? 'NON-HFT ORGANISCH GASLOS (30T): ' : 'NON-HFT ORGANIC GASLESS (30D): ') + organicGasless.toFixed(2) + '%') + '</text>';
+      seriesSvg += '<text x="' + (w - padR - 4) + '" y="' + (yOrg - 5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="500" fill="#15803D">' + escText((isDe ? 'NON-HFT ORGANISCH GASLOS (30T): ' : 'NON-HFT ORGANIC GASLESS (30D): ') + organicGasless.toFixed(2) + '%') + '</text>';
     }
 
     const xIdx = pickLabelIndices(n, 7);
@@ -3590,7 +3590,7 @@
     xIdx.forEach(function (i) {
       const x = xPosG(i);
       xSvg += '<line x1="' + x.toFixed(1) + '" y1="' + baseY + '" x2="' + x.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="#000000" stroke-width="1"/>';
-      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + fmtDateAxis(gRows[i].d, false) + '</text>';
+      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" fill="#737373">' + fmtDateAxis(gRows[i].d, false) + '</text>';
     });
 
     const bandW = n > 1 ? plotW / (n - 1) : plotW;
@@ -3698,15 +3698,15 @@
       const y = yFlow(vd);
       const isZ = f === 0;
       gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (isZ ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
-      gridSvg += '<text x="' + (padL - 9) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="' + (isZ ? '#000000' : '#15803D') + '">' + (isZ ? '$0' : '+' + fmtUsdAxis(vd)) + '</text>';
-      gridSvg += '<text x="' + (w - padR + 9) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="10" fill="' + (isZ ? '#000000' : '#1E40AF') + '">' + fmtUsdAxis(vc) + '</text>';
+      gridSvg += '<text x="' + (padL - 9) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" fill="' + (isZ ? '#000000' : '#15803D') + '">' + (isZ ? '$0' : '+' + fmtUsdAxis(vd)) + '</text>';
+      gridSvg += '<text x="' + (w - padR + 9) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="11" fill="' + (isZ ? '#000000' : '#1E40AF') + '">' + fmtUsdAxis(vc) + '</text>';
     });
     const yNeg = yFlow(-negBound);
-    gridSvg += '<line x1="' + padL + '" y1="' + yNeg.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + yNeg.toFixed(1) + '" stroke="#EFEFEF" stroke-width="1"/>';
-    gridSvg += '<text x="' + (padL - 9) + '" y="' + (yNeg + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="#DC2626">-' + fmtUsdAxis(negBound) + '</text>';
+    gridSvg += '<line x1="' + padL + '" y1="' + yNeg.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + yNeg.toFixed(1) + '" stroke="#ECECEC" stroke-width="1"/>';
+    gridSvg += '<text x="' + (padL - 9) + '" y="' + (yNeg + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" fill="#DC2626">-' + fmtUsdAxis(negBound) + '</text>';
 
-    gridSvg += '<text x="' + padL + '" y="15" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#15803D">' + escText(isDe ? '↑ ZUFLUSS MINT (+) / ↓ ABFLUSS BURN (−)' : '↑ INBOUND MINT (+) / ↓ OUTBOUND BURN (−)') + '</text>';
-    gridSvg += '<text x="' + (w - padR) + '" y="15" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#1E40AF">' + escText(isDe ? 'KUMULIERTER NETTO-ZUFLUSS (USD)' : 'CUMULATIVE NET FLOW (USD)') + '</text>';
+    gridSvg += '<text x="' + padL + '" y="15" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#15803D">' + escText(isDe ? '↑ ZUFLUSS MINT (+) / ↓ ABFLUSS BURN (−)' : '↑ INBOUND MINT (+) / ↓ OUTBOUND BURN (−)') + '</text>';
+    gridSvg += '<text x="' + (w - padR) + '" y="15" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#1E40AF">' + escText(isDe ? 'KUMULIERTER NETTO-ZUFLUSS (USD)' : 'CUMULATIVE NET FLOW (USD)') + '</text>';
 
     const stemW = n <= 35 ? 4.2 : 2.3;
     let stemsSvg = '';
@@ -3743,7 +3743,7 @@
     xIdx.forEach(function (i) {
       const x = xPos(i);
       xSvg += '<line x1="' + x.toFixed(1) + '" y1="' + (padT + plotH) + '" x2="' + x.toFixed(1) + '" y2="' + (padT + plotH + 4) + '" stroke="#000000" stroke-width="1"/>';
-      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + fmtDateAxis(rows[i].d, false) + '</text>';
+      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" fill="#737373">' + fmtDateAxis(rows[i].d, false) + '</text>';
     });
 
     const bandW = n > 1 ? (plotW - 16) / (n - 1) : plotW;
@@ -3856,7 +3856,7 @@
     if (live) {
       const sepX = padL + histPlotW + 10;
       bgSvg += '<rect x="' + sepX.toFixed(1) + '" y="' + padT + '" width="' + (w - padR - sepX + 4).toFixed(1) + '" height="' + plotH + '" fill="#FFFBEB" fill-opacity="0.65"/>';
-      bgSvg += '<line x1="' + sepX.toFixed(1) + '" y1="' + padT + '" x2="' + sepX.toFixed(1) + '" y2="' + baseY + '" stroke="#E2E2E2" stroke-width="1" stroke-dasharray="3 3"/>';
+      bgSvg += '<line x1="' + sepX.toFixed(1) + '" y1="' + padT + '" x2="' + sepX.toFixed(1) + '" y2="' + baseY + '" stroke="#E5E7EB" stroke-width="1" stroke-dasharray="3 3"/>';
     }
 
     // Gridlines + dual axes
@@ -3868,12 +3868,12 @@
       const y = yNak(vn);
       const isZ = t === 0;
       gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (isZ ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
-      gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="' + (isZ ? '#000000' : '#1E40AF') + '">' + (Number.isInteger(vn) ? vn : vn.toFixed(1)) + '</text>';
-      gridSvg += '<text x="' + (w - padR + 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="10" fill="' + (isZ ? '#000000' : '#64748B') + '">' + Math.round(vp) + '%</text>';
+      gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" fill="' + (isZ ? '#000000' : '#1E40AF') + '">' + (Number.isInteger(vn) ? vn : vn.toFixed(1)) + '</text>';
+      gridSvg += '<text x="' + (w - padR + 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="11" fill="' + (isZ ? '#000000' : '#64748B') + '">' + Math.round(vp) + '%</text>';
     }
 
-    gridSvg += '<text x="' + padL + '" y="17" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#1E40AF">' + escText(isDe ? '━ NAKAMOTO-KOEFFIZIENT (STAKE-BASIS · LINKS)' : '━ NAKAMOTO COEFFICIENT (STAKE BASIS · LEFT)') + '</text>';
-    gridSvg += '<text x="' + (w - padR) + '" y="17" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#64748B">' + escText(isDe ? '┄ TOP-5 STAKE-ANTEIL % (RECHTS)' : '┄ TOP-5 STAKE SHARE % (RIGHT)') + '</text>';
+    gridSvg += '<text x="' + padL + '" y="17" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#1E40AF">' + escText(isDe ? '━ NAKAMOTO-KOEFFIZIENT (STAKE-BASIS · LINKS)' : '━ NAKAMOTO COEFFICIENT (STAKE BASIS · LEFT)') + '</text>';
+    gridSvg += '<text x="' + (w - padR) + '" y="17" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#64748B">' + escText(isDe ? '┄ TOP-5 STAKE-ANTEIL % (RECHTS)' : '┄ TOP-5 STAKE SHARE % (RIGHT)') + '</text>';
 
     // Historical step-line (Nakamoto) & dashed line (Top-5 Share %)
     const histCoords = epochs.map(function (e) {
@@ -3918,7 +3918,7 @@
         ? (' (' + live.top_validator_name + ' ' + Number(live.top_validator_stake_share_pct || 0).toFixed(1) + '%)')
         : '';
       seriesSvg += '<rect x="' + (w - padR - 332) + '" y="' + (padT + 5) + '" width="326" height="19" fill="#FFFFFF" stroke="#B45309" stroke-width="1"/>';
-      seriesSvg += '<text x="' + (w - padR - 12) + '" y="' + (padT + 17.5) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9" font-weight="600" fill="#B45309">' + escText(liveNote + topValNote) + '</text>';
+      seriesSvg += '<text x="' + (w - padR - 12) + '" y="' + (padT + 17.5) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#B45309">' + escText(liveNote + topValNote) + '</text>';
     }
 
     // X-Axis Labels across Epoch 1..595 + Live tag
@@ -3939,11 +3939,11 @@
       const tickAnchor = nearLive ? 'end' : 'middle';
       const labelX = nearLive ? Math.min(best.x + 2, xLive - 24) : best.x;
       xSvg += '<line x1="' + best.x.toFixed(1) + '" y1="' + baseY + '" x2="' + best.x.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="#000000" stroke-width="1"/>';
-      xSvg += '<text x="' + labelX.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="' + tickAnchor + '" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#737373">E' + best.e.epoch + ' (' + fmtDateAxis(best.e.date_utc, true) + ')</text>';
+      xSvg += '<text x="' + labelX.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="' + tickAnchor + '" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#737373">E' + best.e.epoch + ' (' + fmtDateAxis(best.e.date_utc, true) + ')</text>';
     });
     if (live) {
       xSvg += '<line x1="' + xLive.toFixed(1) + '" y1="' + baseY + '" x2="' + xLive.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="#B45309" stroke-width="1.2"/>';
-      xSvg += '<text x="' + xLive.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#B45309">E' + live.epoch + '</text>';
+      xSvg += '<text x="' + xLive.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#B45309">E' + live.epoch + '</text>';
     }
 
     // Midpoint-bounded hover hit columns across all epochs + live epoch
@@ -4070,18 +4070,18 @@
         const isZero = v === 0;
         const isPeg = Math.abs(v - 1.0) < 1e-6;
         gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (isZero ? '#000000' : isPeg ? '#15803D' : '#EFEFEF') + '" stroke-width="' + (isPeg ? '1.3' : '1') + '"' + (isPeg ? ' stroke-dasharray="5 3"' : '') + '/>';
-        gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="' + (isPeg ? '600' : '400') + '" fill="' + (isPeg ? '#15803D' : isZero ? '#000000' : '#737373') + '">$' + v.toFixed(2) + '</text>';
+        gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="' + (isPeg ? '600' : '400') + '" fill="' + (isPeg ? '#15803D' : isZero ? '#000000' : '#737373') + '">$' + v.toFixed(2) + '</text>';
       });
-      gridSvg += '<text x="' + (padL + 6) + '" y="' + (yPos(1.0) - 5).toFixed(1) + '" font-family="IBM Plex Mono, monospace" font-size="9" font-weight="600" fill="#15803D">$1.00 PEG</text>';
-      gridSvg += '<text x="' + padL + '" y="17" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#1E40AF">' + escText(isDe ? 'VUSD / USD (IOTA/VUSD POOL × BINANCE IOTAUSDT CLOSE)' : 'VUSD / USD (IOTA/VUSD POOL × BINANCE IOTAUSDT CLOSE)') + '</text>';
+      gridSvg += '<text x="' + (padL + 6) + '" y="' + (yPos(1.0) - 5).toFixed(1) + '" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#15803D">$1.00 PEG</text>';
+      gridSvg += '<text x="' + padL + '" y="17" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#1E40AF">' + escText(isDe ? 'VUSD / USD (IOTA/VUSD POOL × BINANCE IOTAUSDT CLOSE)' : 'VUSD / USD (IOTA/VUSD POOL × BINANCE IOTAUSDT CLOSE)') + '</text>';
     } else {
       for (let t = 0; t <= 4; t++) {
         const v = (yMax / 4) * t;
         const y = yPos(v);
         gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
-        gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="' + (t === 0 ? '#000000' : '#737373') + '">' + v.toFixed(v >= 10 ? 0 : 1) + '</text>';
+        gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" fill="' + (t === 0 ? '#000000' : '#737373') + '">' + v.toFixed(v >= 10 ? 0 : 1) + '</text>';
       }
-      gridSvg += '<text x="' + padL + '" y="17" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#1E40AF">' + escText(isDe ? 'VUSD IN IOTA (IOTA PRO 1 VUSD · POOL-KURS)' : 'VUSD IN IOTA (IOTA PER 1 VUSD · POOL RATE)') + '</text>';
+      gridSvg += '<text x="' + padL + '" y="17" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#1E40AF">' + escText(isDe ? 'VUSD IN IOTA (IOTA PRO 1 VUSD · POOL-KURS)' : 'VUSD IN IOTA (IOTA PER 1 VUSD · POOL RATE)') + '</text>';
     }
 
     let incIdx = -1;
@@ -4123,7 +4123,7 @@
       const incLbl = isDe ? '28. AUG VORFALL' : 'AUG 28 INCIDENT';
       const incAnchor = ix > w - 180 ? 'end' : 'start';
       const incLx = incAnchor === 'end' ? ix - 6 : ix + 6;
-      seriesSvg += '<text x="' + incLx.toFixed(1) + '" y="' + (padT + 12) + '" text-anchor="' + incAnchor + '" font-family="IBM Plex Mono, monospace" font-size="9" font-weight="600" fill="#DC2626">' + escText(incLbl) + '</text>';
+      seriesSvg += '<text x="' + incLx.toFixed(1) + '" y="' + (padT + 12) + '" text-anchor="' + incAnchor + '" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#DC2626">' + escText(incLbl) + '</text>';
     }
 
     // Callouts (pre-depeg avg, trough, latest)
@@ -4134,19 +4134,19 @@
       const preAvg = hist.pre_depeg_avg_usd != null ? Number(hist.pre_depeg_avg_usd) : 0.9912;
       const latestUsd = hist.latest_usd != null ? Number(hist.latest_usd) : vals[n - 1];
       const troughDisp = hist.trough_usd != null ? Number(hist.trough_usd) : troughRawVal;
-      seriesSvg += '<text x="' + (w - padR) + '" y="17" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#525252">' + escText((isDe ? 'VOR DEPEG Ø $' : 'PRE-DEPEG AVG $') + preAvg.toFixed(2) + ' · ' + (isDe ? 'TIEF $' : 'TROUGH $') + troughDisp.toFixed(3) + ' · ' + (isDe ? 'AKTUELL $' : 'LATEST $') + latestUsd.toFixed(2)) + '</text>';
+      seriesSvg += '<text x="' + (w - padR) + '" y="17" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#525252">' + escText((isDe ? 'VOR DEPEG Ø $' : 'PRE-DEPEG AVG $') + preAvg.toFixed(2) + ' · ' + (isDe ? 'TIEF $' : 'TROUGH $') + troughDisp.toFixed(3) + ' · ' + (isDe ? 'AKTUELL $' : 'LATEST $') + latestUsd.toFixed(2)) + '</text>';
       if (troughIdx >= 0) {
         const tp = pts[troughIdx];
         seriesSvg += '<rect x="' + (tp[0] - 2.6).toFixed(1) + '" y="' + (tp[1] - 2.6).toFixed(1) + '" width="5.2" height="5.2" fill="#DC2626"/>';
-        seriesSvg += '<text x="' + Math.min(w - padR - 4, tp[0] + 6).toFixed(1) + '" y="' + Math.min(baseY - 4, tp[1] + 3).toFixed(1) + '" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="#DC2626">' + escText((isDe ? 'TAGESTIEF $' : 'RAW LOW $') + troughRawVal.toFixed(3)) + '</text>';
+        seriesSvg += '<text x="' + Math.min(w - padR - 4, tp[0] + 6).toFixed(1) + '" y="' + Math.min(baseY - 4, tp[1] + 3).toFixed(1) + '" font-family="IBM Plex Mono, monospace" font-size="10" fill="#DC2626">' + escText((isDe ? 'TAGESTIEF $' : 'RAW LOW $') + troughRawVal.toFixed(3)) + '</text>';
       }
       const badgeX = lastPt[0] + 7;
       const badgeY = Math.max(padT + 2, Math.min(baseY - 18, lastPt[1] - 9));
       seriesSvg += '<rect x="' + badgeX.toFixed(1) + '" y="' + badgeY.toFixed(1) + '" width="48" height="18" fill="#FFFFFF" stroke="#B45309" stroke-width="1"/>';
-      seriesSvg += '<text x="' + (badgeX + 24).toFixed(1) + '" y="' + (badgeY + 12.5).toFixed(1) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#B45309">$' + latestUsd.toFixed(2) + '</text>';
+      seriesSvg += '<text x="' + (badgeX + 24).toFixed(1) + '" y="' + (badgeY + 12.5).toFixed(1) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#B45309">$' + latestUsd.toFixed(2) + '</text>';
     } else {
       const latestIota = hist.latest_iota != null ? Number(hist.latest_iota) : vals[n - 1];
-      seriesSvg += '<text x="' + (w - padR) + '" y="17" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#1E40AF">' + escText((isDe ? 'AKTUELL: ' : 'LATEST: ') + latestIota.toFixed(2) + ' IOTA / VUSD') + '</text>';
+      seriesSvg += '<text x="' + (w - padR) + '" y="17" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#1E40AF">' + escText((isDe ? 'AKTUELL: ' : 'LATEST: ') + latestIota.toFixed(2) + ' IOTA / VUSD') + '</text>';
     }
 
     // X-Axis Labels (non-overlapping)
@@ -4158,7 +4158,7 @@
       if (x - lastTickX < 74) return;
       lastTickX = x;
       xSvg += '<line x1="' + x.toFixed(1) + '" y1="' + baseY + '" x2="' + x.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="#000000" stroke-width="1"/>';
-      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + fmtDateAxis(rows[i].d, true) + '</text>';
+      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" fill="#737373">' + fmtDateAxis(rows[i].d, true) + '</text>';
     });
 
     const bandW = n > 1 ? plotW / (n - 1) : plotW;
@@ -4337,8 +4337,8 @@
       const y = yVol(vv);
       const isZ = t === 0;
       gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (isZ ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
-      gridSvg += '<text x="' + (padL - 9) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="' + (isZ ? '#000000' : srcMode === 'real_markets' ? '#0F766E' : '#1E40AF') + '">' + fmtUsdAxis(vv) + '</text>';
-      gridSvg += '<text x="' + (w - padR + 9) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="10" fill="' + (isZ ? '#000000' : '#15803D') + '">' + fmtUsdAxis(vc) + '</text>';
+      gridSvg += '<text x="' + (padL - 9) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" fill="' + (isZ ? '#000000' : srcMode === 'real_markets' ? '#0F766E' : '#1E40AF') + '">' + fmtUsdAxis(vv) + '</text>';
+      gridSvg += '<text x="' + (w - padR + 9) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="11" fill="' + (isZ ? '#000000' : '#15803D') + '">' + fmtUsdAxis(vc) + '</text>';
     }
 
     const leftTitle = srcMode === 'real_markets'
@@ -4347,8 +4347,8 @@
         ? (isDe ? '■ POOLS (KOBALT) + REAL MARKETS (TEAL) · WOCHE' : '■ POOLS (COBALT) + REAL MARKETS (TEAL) · WEEKLY')
         : (isDe ? '■ WOCHEN-VOLUMEN POOLS FINANCE (USD · LINKS)' : '■ WEEKLY POOLS FINANCE VOLUME (USD · LEFT)');
     const rightTitle = isDe ? '━ KUMULIERTES VOLUMEN (USD · RECHTS)' : '━ CUMULATIVE VOLUME (USD · RIGHT)';
-    gridSvg += '<text x="' + padL + '" y="17" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="' + (srcMode === 'real_markets' ? '#0F766E' : '#1E40AF') + '">' + escText(leftTitle) + '</text>';
-    gridSvg += '<text x="' + (w - padR) + '" y="17" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#15803D">' + escText(rightTitle) + '</text>';
+    gridSvg += '<text x="' + padL + '" y="17" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="' + (srcMode === 'real_markets' ? '#0F766E' : '#1E40AF') + '">' + escText(leftTitle) + '</text>';
+    gridSvg += '<text x="' + (w - padR) + '" y="17" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#15803D">' + escText(rightTitle) + '</text>';
 
     const slotW = plotW / n;
     const barW = Math.max(3, Math.min(18, slotW * 0.68));
@@ -4385,12 +4385,12 @@
     if (srcMode === 'real_markets' && v7Idx >= 0) {
       const vx = xPos(v7Idx);
       overlaySvg += '<line x1="' + vx.toFixed(1) + '" y1="' + padT + '" x2="' + vx.toFixed(1) + '" y2="' + baseY + '" stroke="#B45309" stroke-width="1.3" stroke-dasharray="4 3"/>';
-      overlaySvg += '<text x="' + (vx - 6).toFixed(1) + '" y="' + (padT + 13) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9" font-weight="600" fill="#B45309">' + escText(isDe ? '17. DEZ v7 UMSTELLUNG →' : 'DEC 17 v7 CUTOVER →') + '</text>';
+      overlaySvg += '<text x="' + (vx - 6).toFixed(1) + '" y="' + (padT + 13) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#B45309">' + escText(isDe ? '17. DEZ v7 UMSTELLUNG →' : 'DEC 17 v7 CUTOVER →') + '</text>';
     } else if (peakVol > 0) {
       const px = xPos(peakIdx);
       const py = yVol(peakVol);
       const pAnc = px > w - 210 ? 'end' : px < padL + 140 ? 'start' : 'middle';
-      overlaySvg += '<text x="' + px.toFixed(1) + '" y="' + Math.max(padT + 11, py - 6).toFixed(1) + '" text-anchor="' + pAnc + '" font-family="IBM Plex Mono, monospace" font-size="9" font-weight="600" fill="#000000">PEAK ' + fmtUsdPeak(peakVol) + ' (' + escText(plotRows[peakIdx].date) + ')</text>';
+      overlaySvg += '<text x="' + px.toFixed(1) + '" y="' + Math.max(padT + 11, py - 6).toFixed(1) + '" text-anchor="' + pAnc + '" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#000000">PEAK ' + fmtUsdPeak(peakVol) + ' (' + escText(plotRows[peakIdx].date) + ')</text>';
     }
 
     const xIdx = pickLabelIndices(n, 7);
@@ -4401,7 +4401,7 @@
       if (x - lastTickX < 74) return;
       lastTickX = x;
       xSvg += '<line x1="' + x.toFixed(1) + '" y1="' + baseY + '" x2="' + x.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="#000000" stroke-width="1"/>';
-      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + fmtDateAxis(plotRows[i].date, !isDaily) + '</text>';
+      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" fill="#737373">' + fmtDateAxis(plotRows[i].date, !isDaily) + '</text>';
     });
 
     let hitsSvg = '';
@@ -4523,8 +4523,8 @@
         : (isDe ? 'NOTIONAL-VOLUMEN IN USD (13 PRIMÄRMÄRKTE)' : 'ALL-TIME NOTIONAL VOLUME IN USD (13 PRIMARY PERPS)');
 
     let svg =
-      '<text x="' + padL + '" y="16" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" letter-spacing="0.04em" fill="#000000">' + escText(metricHead) + '</text>' +
-      '<text x="' + (w - 16) + '" y="16" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#737373">' + escText(isDe ? 'WERT · ANTEIL' : 'VALUE · SHARE') + '</text>' +
+      '<text x="' + padL + '" y="16" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" letter-spacing="0.04em" fill="#000000">' + escText(metricHead) + '</text>' +
+      '<text x="' + (w - 16) + '" y="16" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#737373">' + escText(isDe ? 'WERT · ANTEIL' : 'VALUE · SHARE') + '</text>' +
       '<line x1="' + padL + '" y1="' + (padT - 5) + '" x2="' + (w - 16) + '" y2="' + (padT - 5) + '" stroke="#000000" stroke-width="1"/>';
 
     sorted.forEach(function (m, i) {
@@ -4560,8 +4560,8 @@
           '<text x="' + (padL - 10) + '" y="' + (y + 16.5) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="' + (isNvda || i < 3 ? '600' : '400') + '" fill="' + (isNvda ? '#15803D' : '#000000') + '">' + escText(m.symbol) + '</text>' +
           '<rect x="' + padL + '" y="' + (y + 5) + '" width="' + barMaxW + '" height="15" fill="#FAFAFA"/>' +
           '<rect x="' + padL + '" y="' + (y + 5) + '" width="' + bw.toFixed(1) + '" height="15" fill="' + barColor + '" fill-opacity="' + (isNvda ? '0.9' : '0.78') + '"/>' +
-          (isNvda ? '<text x="' + (padL + bw + 8).toFixed(1) + '" y="' + (y + 16) + '" font-family="IBM Plex Mono, monospace" font-size="8.5" font-weight="600" fill="#15803D">' + escText(isDe ? 'NEU · TAG-1 RWA $285,8K' : 'NEW · DAY-1 RWA $285.8K') + '</text>' : '') +
-          '<text x="' + (w - 16) + '" y="' + (y + 16.5) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="500" fill="#000000">' + escText(valLabel) + ' <tspan fill="#737373" font-weight="400">(' + shareStr + ')</tspan></text>' +
+          (isNvda ? '<text x="' + (padL + bw + 8).toFixed(1) + '" y="' + (y + 16) + '" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600" fill="#15803D">' + escText(isDe ? 'NEU · TAG-1 RWA $285,8K' : 'NEW · DAY-1 RWA $285.8K') + '</text>' : '') +
+          '<text x="' + (w - 16) + '" y="' + (y + 16.5) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="500" fill="#000000">' + escText(valLabel) + ' <tspan fill="#737373" font-weight="400">(' + shareStr + ')</tspan></text>' +
         '</g>';
     });
 
@@ -4570,7 +4570,7 @@
       const stgTxt = isDe
         ? ('Hinweis: Secondary Staging (' + stg.symbol + ', ' + fmtInt(stg.fills || 0) + ' Test-Fills, $0 Gebühren) getrennt ausgewiesen.')
         : ('Note: Secondary staging instance (' + stg.symbol + ', ' + fmtInt(stg.fills || 0) + ' staging fills, $0 fees) excluded from primary ranking.');
-      svg += '<text x="' + padL + '" y="' + (h - 9) + '" font-family="Courier Prime, monospace" font-size="9.5" fill="#737373">' + escText(stgTxt) + '</text>';
+      svg += '<text x="' + padL + '" y="' + (h - 9) + '" font-family="Courier Prime, monospace" font-size="10.5" fill="#737373">' + escText(stgTxt) + '</text>';
     }
 
     const svgHtml =
@@ -4690,7 +4690,7 @@
       list.forEach(function (b) {
         out += '<line x1="' + (b.endX + 3).toFixed(1) + '" y1="' + b.naturalY.toFixed(1) + '" x2="' + (badgeX - 2).toFixed(1) + '" y2="' + b.y.toFixed(1) + '" stroke="' + b.color + '" stroke-width="1" stroke-opacity="0.65"/>';
         out += '<rect x="' + badgeX + '" y="' + (b.y - 9).toFixed(1) + '" width="' + badgeW + '" height="18" fill="#FFFFFF" stroke="' + b.color + '" stroke-width="1"/>';
-        out += '<text x="' + (badgeX + 6) + '" y="' + (b.y + 3.2).toFixed(1) + '" font-family="IBM Plex Mono, monospace" font-size="9.2" font-weight="600" fill="' + b.color + '">' + escText(b.label) + '</text>';
+        out += '<text x="' + (badgeX + 6) + '" y="' + (b.y + 3.2).toFixed(1) + '" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="' + b.color + '">' + escText(b.label) + '</text>';
       });
       return out;
     }
@@ -4713,12 +4713,12 @@
         const v = yMin + ((yMax - yMin) / 4) * t;
         const y = yPos(v);
         gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
-        gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + v.toFixed(3) + '</text>';
+        gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" fill="#737373">' + v.toFixed(3) + '</text>';
       }
       const yPar = yPos(1.0);
       gridSvg += '<line x1="' + padL + '" y1="' + yPar.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + yPar.toFixed(1) + '" stroke="#737373" stroke-width="1" stroke-dasharray="4 3"/>';
-      gridSvg += '<text x="' + (padL + 6) + '" y="' + (yPar - 4).toFixed(1) + '" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="#737373">1.0000 IOTA PAR</text>';
-      gridSvg += '<text x="' + padL + '" y="17" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#000000">' + escText(isDe ? 'LST WECHSELKURS-WACHSTUM (IOTA PRO 1 LST)' : 'LST EXCHANGE RATE APPRECIATION (IOTA PER 1 LST)') + '</text>';
+      gridSvg += '<text x="' + (padL + 6) + '" y="' + (yPar - 4).toFixed(1) + '" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">1.0000 IOTA PAR</text>';
+      gridSvg += '<text x="' + padL + '" y="17" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#000000">' + escText(isDe ? 'LST WECHSELKURS-WACHSTUM (IOTA PRO 1 LST)' : 'LST EXCHANGE RATE APPRECIATION (IOTA PER 1 LST)') + '</text>';
 
       let seriesSvg = '';
       const rawBadges = [];
@@ -4757,7 +4757,7 @@
         if (x - lastTickX < 74) return;
         lastTickX = x;
         xSvg += '<line x1="' + x.toFixed(1) + '" y1="' + baseY + '" x2="' + x.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="#000000" stroke-width="1"/>';
-        xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + fmtDateAxis(dates[i], winMode === 'all') + '</text>';
+        xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" fill="#737373">' + fmtDateAxis(dates[i], winMode === 'all') + '</text>';
       });
 
       const bandW = n > 1 ? plotW / (n - 1) : plotW;
@@ -4825,12 +4825,12 @@
       const y = yFlow(v);
       const isZ = v === 0;
       gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (isZ ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
-      gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="' + (isZ ? '#000000' : '#737373') + '">' + fmtSignedAxis(v) + '</text>';
+      gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" fill="' + (isZ ? '#000000' : '#737373') + '">' + fmtSignedAxis(v) + '</text>';
     });
     const tvlHead = winMode === 'recent'
       ? (isDe ? 'NOV–DEZ NETTOFLUSS-DELTA SEIT 2026-11-01 (ALLE 4 LSTS · IOTA)' : 'NOV–DEC NET FLOW DELTA SINCE 2026-11-01 (ALL 4 LSTS · IOTA)')
       : (isDe ? 'KUMULIERTER NETTO-STAKE-FLUSS ALL-TIME (ALLE 4 LSTS · IOTA)' : 'CUMULATIVE NET STAKED FLOW ALL-TIME (ALL 4 LSTS · IOTA)');
-    gridSvg += '<text x="' + padL + '" y="17" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#000000">' + escText(tvlHead) + '</text>';
+    gridSvg += '<text x="' + padL + '" y="17" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#000000">' + escText(tvlHead) + '</text>';
 
     let seriesSvg = '';
     if (winMode === 'all') {
@@ -4838,7 +4838,7 @@
       if (novIdx >= 0) {
         const nx = xPos(novIdx);
         seriesSvg += '<line x1="' + nx.toFixed(1) + '" y1="' + padT + '" x2="' + nx.toFixed(1) + '" y2="' + baseY + '" stroke="#DC2626" stroke-width="1.2" stroke-dasharray="4 3"/>';
-        seriesSvg += '<text x="' + (nx - 6).toFixed(1) + '" y="' + (padT + 13) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9" font-weight="600" fill="#DC2626">' + escText(isDe ? 'NOV–DEZ SWIRL -97,9M IOTA →' : 'NOV–DEC SWIRL -97.9M IOTA →') + '</text>';
+        seriesSvg += '<text x="' + (nx - 6).toFixed(1) + '" y="' + (padT + 13) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#DC2626">' + escText(isDe ? 'NOV–DEZ SWIRL -97,9M IOTA →' : 'NOV–DEC SWIRL -97.9M IOTA →') + '</text>';
       }
     }
 
@@ -4873,7 +4873,7 @@
       if (x - lastTickX < 74) return;
       lastTickX = x;
       xSvg += '<line x1="' + x.toFixed(1) + '" y1="' + baseY + '" x2="' + x.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="#000000" stroke-width="1"/>';
-      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + fmtDateAxis(dates[i], winMode === 'all') + '</text>';
+      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" fill="#737373">' + fmtDateAxis(dates[i], winMode === 'all') + '</text>';
     });
 
     const bandW = n > 1 ? plotW / (n - 1) : plotW;
@@ -4980,10 +4980,10 @@
         const v = (yMax / 4) * t;
         const y = yPos(v);
         gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
-        gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + fmtInt(v) + '</text>';
+        gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" fill="#737373">' + fmtInt(v) + '</text>';
       }
-      gridSvg += '<text x="' + padL + '" y="17" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#DC2626">' + escText(isDe ? '■ 2027-Q1 VERLÄNGERUNGS-KLIPPE (KRITISCH)' : '■ 2027-Q1 RENEWAL CLIFF (CRITICAL)') + '</text>';
-      gridSvg += '<text x="' + (w - padR) + '" y="17" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#1E40AF">' + escText(isDe ? '■ SPÄTERE QUARTALE' : '■ LATER EXPIRATION QUARTERS') + '</text>';
+      gridSvg += '<text x="' + padL + '" y="17" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#DC2626">' + escText(isDe ? '■ 2027-Q1 VERLÄNGERUNGS-KLIPPE (KRITISCH)' : '■ 2027-Q1 RENEWAL CLIFF (CRITICAL)') + '</text>';
+      gridSvg += '<text x="' + (w - padR) + '" y="17" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#1E40AF">' + escText(isDe ? '■ SPÄTERE QUARTALE' : '■ LATER EXPIRATION QUARTERS') + '</text>';
 
       const slotW = plotW / n;
       const barW = Math.max(12, Math.min(36, slotW * 0.66));
@@ -5006,7 +5006,7 @@
         const cx = xPos(cliffIdx);
         const cy = yPos(cr.all_records);
         const calloutTxt = cr.quarter + ': ' + fmtInt(cr.all_records) + ' (' + Number(cr.share_of_expiring_pct || 0).toFixed(1) + '%)';
-        barsSvg += '<text x="' + (cx + barW / 2 + 8).toFixed(1) + '" y="' + Math.max(padT + 14, cy + 12).toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600" fill="#DC2626">◀ ' + escText(calloutTxt) + '</text>';
+        barsSvg += '<text x="' + (cx + barW / 2 + 8).toFixed(1) + '" y="' + Math.max(padT + 14, cy + 12).toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="#DC2626">◀ ' + escText(calloutTxt) + '</text>';
       }
 
       // Non-overlapping X-axis labels (always show cliff quarter + evenly spaced quarters)
@@ -5020,7 +5020,7 @@
         if (isLast && (cx - lastTickX) < 58) return;
         lastTickX = cx;
         xSvg += '<line x1="' + cx.toFixed(1) + '" y1="' + baseY + '" x2="' + cx.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="' + (isCliff ? '#DC2626' : '#000000') + '" stroke-width="1"/>';
-        xSvg += '<text x="' + cx.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="' + (isCliff ? '600' : '400') + '" fill="' + (isCliff ? '#DC2626' : '#737373') + '">' + escText(r.quarter) + '</text>';
+        xSvg += '<text x="' + cx.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="' + (isCliff ? '600' : '400') + '" fill="' + (isCliff ? '#DC2626' : '#737373') + '">' + escText(r.quarter) + '</text>';
       });
 
       let hitsSvg = '';
@@ -5071,8 +5071,8 @@
 
     const maxCnt = Math.max.apply(null, dist.map(function (d) { return Number(d.count || 0); }).concat([1]));
     let svg =
-      '<text x="' + padL + '" y="18" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#000000">' + escText(isDe ? 'TOP-LEVEL .IOTA NAMENSLÄNGE & JAHRESPREIS (IOTA)' : 'TOP-LEVEL .IOTA NAME LENGTH & ANNUAL PRICING (IOTA)') + '</text>' +
-      '<text x="' + (w - 16) + '" y="18" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#737373">' + escText(isDe ? 'ANZAHL · ANTEIL · PREIS' : 'COUNT · SHARE · ANNUAL FEE') + '</text>' +
+      '<text x="' + padL + '" y="18" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#000000">' + escText(isDe ? 'TOP-LEVEL .IOTA NAMENSLÄNGE & JAHRESPREIS (IOTA)' : 'TOP-LEVEL .IOTA NAME LENGTH & ANNUAL PRICING (IOTA)') + '</text>' +
+      '<text x="' + (w - 16) + '" y="18" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#737373">' + escText(isDe ? 'ANZAHL · ANTEIL · PREIS' : 'COUNT · SHARE · ANNUAL FEE') + '</text>' +
       '<line x1="' + padL + '" y1="' + (padT - 6) + '" x2="' + (w - 16) + '" y2="' + (padT - 6) + '" stroke="#000000" stroke-width="1"/>';
 
     dist.forEach(function (d, i) {
@@ -5093,7 +5093,7 @@
       svg +=
         '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(lbl + ' · .iota') + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
           '<rect x="0" y="' + y + '" width="' + w + '" height="' + rowH + '" fill="transparent"/>' +
-          '<line x1="' + padL + '" y1="' + (y + rowH) + '" x2="' + (w - 16) + '" y2="' + (y + rowH) + '" stroke="#EFEFEF" stroke-width="1"/>' +
+          '<line x1="' + padL + '" y1="' + (y + rowH) + '" x2="' + (w - 16) + '" y2="' + (y + rowH) + '" stroke="#ECECEC" stroke-width="1"/>' +
           '<text x="' + (padL - 12) + '" y="' + (y + 24) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="#000000">' + escText(lbl) + '</text>' +
           '<rect x="' + padL + '" y="' + (y + 10) + '" width="' + barMaxW + '" height="20" fill="#FAFAFA"/>' +
           '<rect x="' + padL + '" y="' + (y + 10) + '" width="' + bw.toFixed(1) + '" height="20" fill="' + col + '" fill-opacity="0.82"/>' +
@@ -5214,7 +5214,7 @@
       const v = (yMax / 4) * t;
       const y = yPos(v);
       gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
-      gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="' + (t === 0 ? '#000000' : '#737373') + '">' + fmtGasVal(v) + '</text>';
+      gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="' + (t === 0 ? '#000000' : '#737373') + '">' + fmtGasVal(v) + '</text>';
     }
 
     const scopeTxt = scope === 'all_ptb'
@@ -5223,8 +5223,8 @@
     const typeTxt = gasType === 'net'
       ? (isDe ? 'NETTO-GAS (INKL. SPEICHER-KAUTION)' : 'NET GAS (INCL. STORAGE DEPOSIT)')
       : (isDe ? 'RECHEN-GAS (COMP)' : 'COMPUTATION GAS');
-    gridSvg += '<text x="' + padL + '" y="17" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#000000">' + escText(scopeTxt + ' · ' + typeTxt + ' (' + (unit === 'usd' ? 'USD' : 'IOTA') + ')') + '</text>';
-    gridSvg += '<text x="' + (w - padR) + '" y="17" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9" fill="#737373">' + escText('P50 · ' + (hasP75 ? 'P75 · ' : '') + 'P95 · P99') + '</text>';
+    gridSvg += '<text x="' + padL + '" y="17" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#000000">' + escText(scopeTxt + ' · ' + typeTxt + ' (' + (unit === 'usd' ? 'USD' : 'IOTA') + ')') + '</text>';
+    gridSvg += '<text x="' + (w - padR) + '" y="17" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#737373">' + escText('P50 · ' + (hasP75 ? 'P75 · ' : '') + 'P95 · P99') + '</text>';
 
     let seriesSvg = '';
     const badges = [];
@@ -5261,7 +5261,7 @@
     badges.forEach(function (b) {
       seriesSvg += '<line x1="' + (endX + 3).toFixed(1) + '" y1="' + b.naturalY.toFixed(1) + '" x2="' + (badgeX - 2).toFixed(1) + '" y2="' + b.y.toFixed(1) + '" stroke="' + b.color + '" stroke-width="1" stroke-opacity="0.6"/>';
       seriesSvg += '<rect x="' + badgeX + '" y="' + (b.y - 8.5).toFixed(1) + '" width="' + badgeW + '" height="17" fill="#FFFFFF" stroke="' + b.color + '" stroke-width="1"/>';
-      seriesSvg += '<text x="' + (badgeX + 5) + '" y="' + (b.y + 3).toFixed(1) + '" font-family="IBM Plex Mono, monospace" font-size="8.8" font-weight="600" fill="' + b.color + '">' + escText(b.label) + '</text>';
+      seriesSvg += '<text x="' + (badgeX + 5) + '" y="' + (b.y + 3).toFixed(1) + '" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600" fill="' + b.color + '">' + escText(b.label) + '</text>';
     });
 
     const xIdx = pickLabelIndices(n, 7);
@@ -5272,7 +5272,7 @@
       if (x - lastTickX < 74) return;
       lastTickX = x;
       xSvg += '<line x1="' + x.toFixed(1) + '" y1="' + baseY + '" x2="' + x.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="#000000" stroke-width="1"/>';
-      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + fmtDateAxis(rows[i].week_utc, false) + '</text>';
+      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" fill="#737373">' + fmtDateAxis(rows[i].week_utc, false) + '</text>';
     });
 
     const bandW = n > 1 ? plotW / (n - 1) : plotW;
@@ -5406,14 +5406,14 @@
       const v = (yMax / 4) * t;
       const y = yPos(v);
       gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
-      gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="' + (t === 0 ? '#000000' : '#737373') + '">' + (yMax >= 10000 ? fmtCompactAxis(v) : fmtInt(v)) + '</text>';
+      gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" fill="' + (t === 0 ? '#000000' : '#737373') + '">' + (yMax >= 10000 ? fmtCompactAxis(v) : fmtInt(v)) + '</text>';
     }
 
     const titleTxt = mode === 'residual'
       ? (isDe ? 'SHARED FRAMEWORKS · UNZUGEORDNETER REST (TX/TAG)' : 'SHARED FRAMEWORKS · UNATTRIBUTED RESIDUAL (TX/DAY)')
       : (isDe ? 'SHARED FRAMEWORKS · GESAMTER RAIL (TX/TAG)' : 'SHARED FRAMEWORKS · FULL RAIL ACTIVITY (TX/DAY)');
-    gridSvg += '<text x="' + padL + '" y="17" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#000000">' + escText(titleTxt) + '</text>';
-    gridSvg += '<text x="' + (w - padR) + '" y="17" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9" fill="#525252">' +
+    gridSvg += '<text x="' + padL + '" y="17" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#000000">' + escText(titleTxt) + '</text>';
+    gridSvg += '<text x="' + (w - padR) + '" y="17" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#525252">' +
       '<tspan fill="#1E40AF" font-weight="600">■ Notarization</tspan>  ' +
       '<tspan fill="#15803D" font-weight="600">■ Identity</tspan>  ' +
       '<tspan fill="#B45309" font-weight="600">■ WoT-ID</tspan>  ' +
@@ -5462,7 +5462,7 @@
         const placeLeft = px > (w - padR - 230);
         const lx = placeLeft ? (px - barW / 2 - 6) : (px + barW / 2 + 6);
         const ly = Math.max(padT + 12, Math.min(padT + 26, py + 10));
-        peakSvg += '<text x="' + lx.toFixed(1) + '" y="' + ly.toFixed(1) + '" text-anchor="' + (placeLeft ? 'end' : 'start') + '" font-family="IBM Plex Mono, monospace" font-size="9" font-weight="600" fill="#B45309">' + escText(placeLeft ? (peakTxt + ' ▸') : ('◀ ' + peakTxt)) + '</text>';
+        peakSvg += '<text x="' + lx.toFixed(1) + '" y="' + ly.toFixed(1) + '" text-anchor="' + (placeLeft ? 'end' : 'start') + '" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#B45309">' + escText(placeLeft ? (peakTxt + ' ▸') : ('◀ ' + peakTxt)) + '</text>';
       }
     }
 
@@ -5474,7 +5474,7 @@
       if (cx - lastTickX < 74) return;
       lastTickX = cx;
       xSvg += '<line x1="' + cx.toFixed(1) + '" y1="' + baseY + '" x2="' + cx.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="#000000" stroke-width="1"/>';
-      xSvg += '<text x="' + cx.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + fmtDateAxis(rows[i].d, false) + '</text>';
+      xSvg += '<text x="' + cx.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" fill="#737373">' + fmtDateAxis(rows[i].d, false) + '</text>';
     });
 
     let hitsSvg = '';
@@ -5693,7 +5693,7 @@
         : 'No verified Salus Mainnet DWR timeline data available';
       const emptySvg =
         '<svg class="chart-svg salus-trade-timeline-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="' + escAttr(isDe ? 'Salus Mainnet DWR Zeitachse' : 'Salus Mainnet DWR Timeline Chart') + '">' +
-          '<rect x="' + padL + '" y="' + padT + '" width="' + plotW + '" height="' + plotH + '" fill="#FAFAFA" stroke="#E2E2E2" stroke-width="1"/>' +
+          '<rect x="' + padL + '" y="' + padT + '" width="' + plotW + '" height="' + plotH + '" fill="#FAFAFA" stroke="#E5E7EB" stroke-width="1"/>' +
           '<text x="' + (padL + plotW / 2).toFixed(1) + '" y="' + (padT + plotH / 2 + 4).toFixed(1) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" fill="#737373">' + escText(emptyMsg) + '</text>' +
         '</svg>';
       if (container) container.innerHTML = emptySvg;
@@ -5773,8 +5773,8 @@
       const vCum = (yMaxCum / 4) * t;
       const y = yPosBar(vBar);
       gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
-      gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="' + (t === 0 ? '#000000' : '#525252') + '">' + fmtInt(vBar) + '</text>';
-      gridSvg += '<text x="' + (w - padR + 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="10" fill="' + (t === 0 ? '#000000' : '#737373') + '">' + fmtInt(vCum) + '</text>';
+      gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" fill="' + (t === 0 ? '#000000' : '#525252') + '">' + fmtInt(vBar) + '</text>';
+      gridSvg += '<text x="' + (w - padR + 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="11" fill="' + (t === 0 ? '#000000' : '#737373') + '">' + fmtInt(vCum) + '</text>';
     }
 
     const titleLeft = isDe
@@ -5784,10 +5784,10 @@
       ? 'LINKS: MONATLICHE DWRs · RECHTS: KUMULIERT'
       : 'LEFT: MONTHLY DWRs · RIGHT: CUMULATIVE';
 
-    gridSvg += '<text x="' + padL + '" y="16" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#000000">' + escText(titleLeft) + '</text>';
-    gridSvg += '<text x="' + (w - padR) + '" y="16" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="#737373">' + escText(axisHintRight) + '</text>';
+    gridSvg += '<text x="' + padL + '" y="16" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#000000">' + escText(titleLeft) + '</text>';
+    gridSvg += '<text x="' + (w - padR) + '" y="16" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + escText(axisHintRight) + '</text>';
     gridSvg +=
-      '<text x="' + padL + '" y="32" font-family="IBM Plex Mono, monospace" font-size="9" fill="#525252">' +
+      '<text x="' + padL + '" y="32" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#525252">' +
         '<tspan fill="#525252" font-weight="600">■ Legacy v1</tspan>   ' +
         '<tspan fill="#737373" font-weight="600">' + escText(isDe ? '□ v2 Test (Burned)' : '□ v2 Burned Test') + '</tspan>   ' +
         '<tspan fill="#1E40AF" font-weight="600">■ v2 Live</tspan>   ' +
@@ -5844,7 +5844,7 @@
 
       const topY = yPosBar(acc);
       const labelFill = m.v2FinancedCount > 0 ? '#15803D' : m.v2LiveUnfinancedCount > 0 ? '#1E40AF' : m.v2BurnedCount > 0 && m.v1Count === 0 ? '#737373' : '#262626';
-      barsSvg += '<text x="' + cx.toFixed(1) + '" y="' + Math.max(padT + 10, topY - 5.5).toFixed(1) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9" font-weight="600" fill="' + labelFill + '" paint-order="stroke" stroke="#FFFFFF" stroke-width="2.5">' + fmtInt(m.total) + '</text>';
+      barsSvg += '<text x="' + cx.toFixed(1) + '" y="' + Math.max(padT + 10, topY - 5.5).toFixed(1) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="' + labelFill + '" paint-order="stroke" stroke="#FFFFFF" stroke-width="2.5">' + fmtInt(m.total) + '</text>';
     });
 
     // 3. Cumulative Mainnet DWR Line (Right Y-Axis)
@@ -5862,7 +5862,7 @@
 
     const cumBadgeTxt = fmtInt(totalCum) + (isDe ? ' GESAMT' : ' TOTAL');
     const cumBadgeY = Math.max(padT + 14, lastPt[1] - 11);
-    cumSvg += '<text x="' + (w - padR - 4) + '" y="' + cumBadgeY.toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9" font-weight="600" fill="#000000" paint-order="stroke" stroke="#FFFFFF" stroke-width="3">' + escText(cumBadgeTxt) + '</text>';
+    cumSvg += '<text x="' + (w - padR - 4) + '" y="' + cumBadgeY.toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#000000" paint-order="stroke" stroke="#FFFFFF" stroke-width="3">' + escText(cumBadgeTxt) + '</text>';
 
     // 4. Editorial Milestone & Callout Annotations
     let annoSvg = '';
@@ -5885,8 +5885,8 @@
       if (leaderBottom > genY2 + 8) {
         annoSvg += '<line x1="' + gx.toFixed(1) + '" y1="' + (genY2 + 5).toFixed(1) + '" x2="' + gx.toFixed(1) + '" y2="' + leaderBottom.toFixed(1) + '" stroke="#B45309" stroke-opacity="0.5" stroke-width="1" stroke-dasharray="2 2"/>';
       }
-      annoSvg += '<text x="' + genX.toFixed(1) + '" y="' + genY1.toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="8.5" font-weight="600" fill="#B45309" paint-order="stroke" stroke="#FFFFFF" stroke-width="2.5">' + escText(genTitle) + '</text>';
-      annoSvg += '<text x="' + genX.toFixed(1) + '" y="' + genY2.toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="8" fill="#525252" paint-order="stroke" stroke="#FFFFFF" stroke-width="2.5">' + escText(genSub) + '</text>';
+      annoSvg += '<text x="' + genX.toFixed(1) + '" y="' + genY1.toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600" fill="#B45309" paint-order="stroke" stroke="#FFFFFF" stroke-width="2.5">' + escText(genTitle) + '</text>';
+      annoSvg += '<text x="' + genX.toFixed(1) + '" y="' + genY2.toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="10" fill="#525252" paint-order="stroke" stroke="#FFFFFF" stroke-width="2.5">' + escText(genSub) + '</text>';
     }
 
     // 4b. v2 Single-Package Cutover Milestone Line (Cobalt #1E40AF)
@@ -5902,8 +5902,8 @@
       const cutSub = fmtSalusYmShort(months[v2StartIdx].ym) + (isDe ? ' · 1 Paket / alle DWRs' : ' · 1 pkg / all DWRs');
 
       annoSvg += '<line x1="' + cutX.toFixed(1) + '" y1="' + padT + '" x2="' + cutX.toFixed(1) + '" y2="' + baseY + '" stroke="#1E40AF" stroke-width="1.2" stroke-dasharray="4 3"/>';
-      annoSvg += '<text x="' + lx.toFixed(1) + '" y="' + (padT + 14).toFixed(1) + '" text-anchor="' + anchor + '" font-family="IBM Plex Mono, monospace" font-size="8.5" font-weight="600" fill="#1E40AF" paint-order="stroke" stroke="#FFFFFF" stroke-width="3">' + escText(cutTitle) + '</text>';
-      annoSvg += '<text x="' + lx.toFixed(1) + '" y="' + (padT + 25).toFixed(1) + '" text-anchor="' + anchor + '" font-family="IBM Plex Mono, monospace" font-size="8" fill="#525252" paint-order="stroke" stroke="#FFFFFF" stroke-width="3">' + escText(cutSub) + '</text>';
+      annoSvg += '<text x="' + lx.toFixed(1) + '" y="' + (padT + 14).toFixed(1) + '" text-anchor="' + anchor + '" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600" fill="#1E40AF" paint-order="stroke" stroke="#FFFFFF" stroke-width="3">' + escText(cutTitle) + '</text>';
+      annoSvg += '<text x="' + lx.toFixed(1) + '" y="' + (padT + 25).toFixed(1) + '" text-anchor="' + anchor + '" font-family="IBM Plex Mono, monospace" font-size="10" fill="#525252" paint-order="stroke" stroke="#FFFFFF" stroke-width="3">' + escText(cutSub) + '</text>';
     }
 
     // 4c. Latest Active v2 Month / FHC Highlight (Emerald #15803D)
@@ -5930,8 +5930,8 @@
         if (leaderEnd > y2 + 6) {
           annoSvg += '<line x1="' + lxCenter.toFixed(1) + '" y1="' + (y2 + 4).toFixed(1) + '" x2="' + lxCenter.toFixed(1) + '" y2="' + leaderEnd.toFixed(1) + '" stroke="#15803D" stroke-opacity="0.55" stroke-width="1" stroke-dasharray="2 2"/>';
         }
-        annoSvg += '<text x="' + txtX.toFixed(1) + '" y="' + y1.toFixed(1) + '" text-anchor="' + txtAnchor + '" font-family="IBM Plex Mono, monospace" font-size="8.5" font-weight="600" fill="#15803D" paint-order="stroke" stroke="#FFFFFF" stroke-width="2.5">' + escText(line1) + '</text>';
-        annoSvg += '<text x="' + txtX.toFixed(1) + '" y="' + y2.toFixed(1) + '" text-anchor="' + txtAnchor + '" font-family="IBM Plex Mono, monospace" font-size="8" fill="#15803D" paint-order="stroke" stroke="#FFFFFF" stroke-width="2.5">' + escText(line2) + '</text>';
+        annoSvg += '<text x="' + txtX.toFixed(1) + '" y="' + y1.toFixed(1) + '" text-anchor="' + txtAnchor + '" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600" fill="#15803D" paint-order="stroke" stroke="#FFFFFF" stroke-width="2.5">' + escText(line1) + '</text>';
+        annoSvg += '<text x="' + txtX.toFixed(1) + '" y="' + y2.toFixed(1) + '" text-anchor="' + txtAnchor + '" font-family="IBM Plex Mono, monospace" font-size="10" fill="#15803D" paint-order="stroke" stroke="#FFFFFF" stroke-width="2.5">' + escText(line2) + '</text>';
       }
     }
 
@@ -5970,7 +5970,7 @@
       const cx = xPos(i);
       const isHighlightTick = i === v2StartIdx || i === latestV2LiveIdx;
       xSvg += '<line x1="' + cx.toFixed(1) + '" y1="' + baseY + '" x2="' + cx.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="#000000" stroke-width="1"/>';
-      xSvg += '<text x="' + cx.toFixed(1) + '" y="' + (h - 11) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="' + (isHighlightTick ? '600' : '400') + '" fill="' + (i === latestV2LiveIdx ? '#15803D' : i === v2StartIdx ? '#1E40AF' : '#525252') + '">' + escText(fmtSalusYmShort(months[i].ym)) + '</text>';
+      xSvg += '<text x="' + cx.toFixed(1) + '" y="' + (h - 11) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="' + (isHighlightTick ? '600' : '400') + '" fill="' + (i === latestV2LiveIdx ? '#15803D' : i === v2StartIdx ? '#1E40AF' : '#525252') + '">' + escText(fmtSalusYmShort(months[i].ym)) + '</text>';
     });
 
     // 6. Interactive Crosshair & Rich Tooltip Hit Targets
@@ -6063,6 +6063,1565 @@
     return svgHtml;
   }
 
+  /* ------------------------------------------------------------------------
+     11. Compact Swiss Gallery Hero Chart Renderer (Wave 7 · R06-C / R03-C / R08-A)
+         Gallery-proportioned SVG (viewBox="0 0 640 270", 0 box clutter, seamless
+         #FFFFFF paper, >= 10.5px typography, color-matched <tspan> legends, rich
+         hover .tip-trigger tooltips, EN & DE, strictly IOTA units ONLY).
+         Supports BOTH (kind, snapshot, opts) and (containerEl, kind, snapshot, opts).
+         14 canonical kinds:
+           realworld | monetary | defi | exchanges | whales | salus | usdt0 |
+           vusd | lst | wallets | gasless | names | realmarkets | pools
+     ------------------------------------------------------------------------ */
+  function renderCompactHeroChart(arg1, arg2, arg3, arg4) {
+    let container = null;
+    let rawKind = '';
+    let snapshot = null;
+    let opts = {};
+    if (isDomContainer(arg1)) {
+      container = arg1;
+      rawKind = arg2;
+      snapshot = arg3;
+      opts = arg4 || {};
+    } else {
+      rawKind = arg1;
+      snapshot = arg2;
+      opts = arg3 || {};
+    }
+
+    const lang = (opts && opts.lang) || 'en';
+    const isDe = lang === 'de';
+    const snap = (snapshot && typeof snapshot === 'object') ? snapshot : {};
+    const sh = snap.sentio_historical || {};
+    const partialDay = (sh.partial_today_utc && sh.partial_today_utc.date_utc) || '';
+
+    const KIND_ALIAS = {
+      'realworld': 'realworld',
+      'real-world': 'realworld',
+      'rw': 'realworld',
+      'monetary': 'monetary',
+      'staking': 'monetary',
+      'yield': 'monetary',
+      'defi': 'defi',
+      'tvl': 'defi',
+      'exchanges': 'exchanges',
+      'cex': 'exchanges',
+      'exchange': 'exchanges',
+      'whales': 'whales',
+      'whale': 'whales',
+      'salus': 'salus',
+      'salus-platform': 'salus',
+      'usdt0': 'usdt0',
+      'bridge': 'usdt0',
+      'usdt0-bridge': 'usdt0',
+      'vusd': 'vusd',
+      'vusd-peg': 'vusd',
+      'lst': 'lst',
+      'lst-staking': 'lst',
+      'wallets': 'wallets',
+      'wallets-builders': 'wallets',
+      'adoption': 'wallets',
+      'gasless': 'gasless',
+      'gasless-ux': 'gasless',
+      'sponsorship': 'gasless',
+      'names': 'names',
+      'iota-names': 'names',
+      'realmarkets': 'realmarkets',
+      'real-markets': 'realmarkets',
+      'pools': 'pools',
+      'pools-finance': 'pools'
+    };
+    const kindKey = String(rawKind || '').trim().toLowerCase();
+    const kind = KIND_ALIAS[kindKey] || kindKey || 'realworld';
+
+    const W = 640;
+    const H = 270;
+    const MON_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const MON_DE = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+
+    function fmtDayShort(iso) {
+      if (!iso || String(iso).length < 10) return String(iso || '');
+      const s = String(iso).slice(0, 10);
+      const m = parseInt(s.slice(5, 7), 10) - 1;
+      const d = parseInt(s.slice(8, 10), 10);
+      const mon = (isDe ? MON_DE : MON_EN)[m] || s.slice(5, 7);
+      return isDe ? (d + '. ' + mon) : (mon + ' ' + String(d).padStart(2, '0'));
+    }
+
+    function fmtYmCompact(ym) {
+      if (!ym || String(ym).length < 7) return String(ym || '');
+      const s = String(ym).slice(0, 7);
+      const m = parseInt(s.slice(5, 7), 10) - 1;
+      const mon = (isDe ? MON_DE : MON_EN)[m] || s.slice(5, 7);
+      return mon + " '" + s.slice(2, 4);
+    }
+
+    function fmtUsdShort(v) {
+      const n = Number(v || 0);
+      const sign = n < 0 ? '-' : '';
+      const abs = Math.abs(n);
+      if (abs >= 1e9) return sign + '$' + (abs / 1e9).toFixed(2) + 'B';
+      if (abs >= 1e6) return sign + '$' + (abs / 1e6).toFixed(2) + 'M';
+      if (abs >= 1e3) return sign + '$' + (abs / 1e3).toFixed(1) + 'K';
+      return sign + '$' + Math.round(abs).toLocaleString('en-US');
+    }
+
+    function fmtSignedUsdShort(v) {
+      const n = Number(v || 0);
+      if (n === 0) return '$0';
+      return (n > 0 ? '+' : '-') + fmtUsdShort(Math.abs(n));
+    }
+
+    function fmtIotaShort(v) {
+      const n = Number(v || 0);
+      const sign = n < 0 ? '-' : '';
+      const abs = Math.abs(n);
+      if (abs >= 1e9) return sign + (abs / 1e9).toFixed(2) + 'B IOTA';
+      if (abs >= 1e6) return sign + (abs / 1e6).toFixed(abs >= 100e6 ? 1 : 2).replace(/\.00$/, '') + 'M IOTA';
+      if (abs >= 1e3) return sign + (abs / 1e3).toFixed(abs >= 10e3 ? 1 : 2).replace(/\.00$/, '') + 'K IOTA';
+      if (abs > 0 && abs < 10) return sign + abs.toFixed(2) + ' IOTA';
+      return sign + Math.round(abs).toLocaleString('en-US') + ' IOTA';
+    }
+
+    function fmtSignedIotaShort(v) {
+      const n = Number(v || 0);
+      if (n === 0) return '0 IOTA';
+      return (n > 0 ? '+' : '-') + fmtIotaShort(Math.abs(n));
+    }
+
+    function pickSpacedTicks(n, xFn, minPx) {
+      if (n <= 0) return [];
+      if (n === 1) return [0];
+      const gap = minPx || 74;
+      const maxSlots = Math.max(2, Math.floor((xFn(n - 1) - xFn(0)) / gap) + 1);
+      const raw = pickLabelIndices(n, Math.min(n, maxSlots));
+      const kept = [];
+      const last = n - 1;
+      raw.forEach(function (idx) {
+        const cx = xFn(idx);
+        if (idx === last) {
+          while (kept.length > 0 && (cx - xFn(kept[kept.length - 1])) < gap && kept[kept.length - 1] !== 0) {
+            kept.pop();
+          }
+          if (kept.length === 0 || (cx - xFn(kept[kept.length - 1])) >= Math.min(54, gap)) {
+            kept.push(idx);
+          }
+          return;
+        }
+        if (kept.length === 0 || (cx - xFn(kept[kept.length - 1])) >= gap) {
+          kept.push(idx);
+        }
+      });
+      return kept;
+    }
+
+    function wrapSvg(innerHtml, ariaLabel) {
+      const svg =
+        '<svg class="chart-svg compact-hero-svg compact-hero-' + escAttr(kind) + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + escAttr(ariaLabel) + '">' +
+          innerHtml +
+        '</svg>';
+      if (container) container.innerHTML = svg;
+      return svg;
+    }
+
+    function renderGalleryEmpty(title, subtitle) {
+      const msg = subtitle || (isDe ? 'Keine verifizierten Mainnet-Daten für diese Ansicht verfügbar.' : 'No verified Mainnet data available for this view.');
+      return wrapSvg(
+        '<text x="16" y="18" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="#111827">' + escText(title) + '</text>' +
+        '<line x1="16" y1="34" x2="624" y2="34" stroke="#ECECEC" stroke-width="1"/>' +
+        '<line x1="16" y1="242" x2="624" y2="242" stroke="#ECECEC" stroke-width="1"/>' +
+        '<text x="320" y="142" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" fill="#737373">' + escText(msg) + '</text>',
+        title
+      );
+    }
+
+    // Reusable Swiss Gallery Horizontal Bar Template (zero label truncation, zero box clutter)
+    function renderHorizontalGallery(cfg) {
+      const rows = cfg.rows || [];
+      if (!rows.length) return renderGalleryEmpty(cfg.title, cfg.emptyMsg);
+      const xL = 16;
+      const xR = 624;
+      const barW = xR - xL;
+      const topY = 50;
+      const footReserve = cfg.footer ? 24 : 10;
+      const availH = H - topY - footReserve;
+      const rowStep = Math.min(52, availH / rows.length);
+      const maxVal = cfg.maxVal > 0 ? cfg.maxVal : Math.max.apply(null, rows.map(function (r) { return Math.max(0, Number(r.val || 0)); }).concat([1]));
+
+      let svg = '';
+      svg += '<text x="' + xL + '" y="16" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="#111827">' + escText(cfg.title) + '</text>';
+      if (cfg.rightKicker) {
+        svg += '<text x="' + xR + '" y="16" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="' + (cfg.rightKickerColor || '#1E40AF') + '">' + escText(cfg.rightKicker) + '</text>';
+      }
+      if (cfg.legendHtml) {
+        svg += '<text x="' + xL + '" y="33" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#525252">' + cfg.legendHtml + '</text>';
+      }
+      svg += '<line x1="' + xL + '" y1="42" x2="' + xR + '" y2="42" stroke="#ECECEC" stroke-width="1"/>';
+
+      rows.forEach(function (r, idx) {
+        const ry = topY + idx * rowStep;
+        if (r.dividerAbove) {
+          svg += '<line x1="' + xL + '" y1="' + (ry - 4).toFixed(1) + '" x2="' + xR + '" y2="' + (ry - 4).toFixed(1) + '" stroke="#D4D4D8" stroke-width="1"/>';
+        }
+        const pct = Math.max(0, Math.min(1, Number(r.val || 0) / maxVal));
+        const fillW = Math.max(pct > 0 ? 3 : 0, pct * barW);
+        const lblY = ry + 14;
+        const barY = ry + 22;
+        const barH = r.emphasis ? 12 : 10;
+
+        svg += '<text x="' + xL + '" y="' + lblY.toFixed(1) + '" font-family="IBM Plex Sans, sans-serif" font-size="11.5" font-weight="' + (r.emphasis ? '700' : '600') + '" fill="' + (r.emphasis ? '#000000' : '#1F2937') + '">' + escText(r.label) + '</text>';
+        svg += '<text x="' + xR + '" y="' + lblY.toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="' + (r.valColor || r.color || '#111827') + '">' + escText(r.valText) + '</text>';
+        svg += '<rect x="' + xL + '" y="' + barY.toFixed(1) + '" width="' + barW + '" height="' + barH + '" fill="#F4F4F5"/>';
+        if (fillW > 0) {
+          svg += '<rect x="' + xL + '" y="' + barY.toFixed(1) + '" width="' + fillW.toFixed(1) + '" height="' + barH + '" fill="' + (r.color || '#1E40AF') + '" fill-opacity="' + (r.emphasis ? '0.94' : '0.86') + '"/>';
+        }
+        if (r.subBarPct != null && r.subBarPct > 0) {
+          const sbW = Math.max(2, Math.min(1, r.subBarPct) * barW);
+          svg += '<rect x="' + xL + '" y="' + (barY + barH + 2).toFixed(1) + '" width="' + sbW.toFixed(1) + '" height="3" fill="' + (r.subBarColor || '#15803D') + '" fill-opacity="0.85"/>';
+        }
+        if (r.tipRows && r.tipRows.length) {
+          svg +=
+            '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(r.tipTitle || r.label) + '" data-tip-rows="' + escAttr(JSON.stringify(r.tipRows)) + '"' + (r.tipNote ? (' data-tip-note="' + escAttr(r.tipNote) + '"') : '') + '>' +
+              '<rect x="' + (xL - 4) + '" y="' + (ry - 2).toFixed(1) + '" width="' + (barW + 8) + '" height="' + Math.max(28, rowStep - 2).toFixed(1) + '" fill="transparent"/>' +
+              '<rect class="chart-cursor-line" x="' + (xL - 4) + '" y="' + (ry - 2).toFixed(1) + '" width="' + (barW + 8) + '" height="' + Math.max(28, rowStep - 2).toFixed(1) + '" fill="#1E40AF" fill-opacity="0.04" stroke="#E5E7EB" stroke-width="1"/>' +
+            '</g>';
+        }
+      });
+
+      if (cfg.footer) {
+        svg += '<text x="' + xL + '" y="' + (H - 8) + '" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">' + escText(cfg.footer) + '</text>';
+      }
+      return wrapSvg(svg, cfg.aria || cfg.title);
+    }
+
+    /* ======================================================================
+       KIND 1: 'realworld' — 30D Organic Real-World TX Trajectory + 7D MA
+       ====================================================================== */
+    if (kind === 'realworld') {
+      const title = isDe ? 'REALWIRTSCHAFT · 30T ORGANISCHE TX/TAG' : 'REAL WORLD · 30D ORGANIC TX/DAY';
+      const allDays = (Array.isArray(sh.daily_activity_all) ? sh.daily_activity_all : []).filter(function (r) {
+        return r && r.d && (!partialDay || r.d !== partialDay);
+      });
+      const rows = allDays.slice(-30);
+      if (!rows.length) return renderGalleryEmpty(title);
+
+      const padL = 48;
+      const padR = 16;
+      const padT = 48;
+      const padB = 30;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const baseY = padT + plotH;
+      const n = rows.length;
+
+      // Compute 7D MA across available preceding history for accurate left edge
+      const startIdxAll = Math.max(0, allDays.length - n);
+      const pts = rows.map(function (r, i) {
+        const rwp = Math.max(0, Number(r.rwp || 0));
+        const fw = Math.max(0, Number(r.fw || 0));
+        const tot = rwp + fw;
+        const gas = Math.max(0, Number(r.rwp_g || 0) + Number(r.fw_g || 0));
+        const gi = startIdxAll + i;
+        let sum7 = 0;
+        let cnt7 = 0;
+        for (let k = Math.max(0, gi - 6); k <= gi; k++) {
+          sum7 += Math.max(0, Number(allDays[k].rwp || 0)) + Math.max(0, Number(allDays[k].fw || 0));
+          cnt7++;
+        }
+        return { d: r.d, rwp: rwp, fw: fw, tot: tot, gas: gas, ma7: cnt7 ? sum7 / cnt7 : tot };
+      });
+
+      const maxVal = Math.max.apply(null, pts.map(function (p) { return Math.max(p.tot, p.ma7); }).concat([10]));
+      const yMax = niceCeilingDiv4(maxVal * 1.15);
+      const slotW = plotW / n;
+      const barW = Math.max(6, slotW * 0.64);
+      function xPos(i) { return n === 1 ? padL + plotW / 2 : padL + (i + 0.5) * slotW; }
+      function yPos(v) { return padT + (1 - Math.max(0, Number(v || 0)) / yMax) * plotH; }
+
+      const last = pts[n - 1];
+      let svg = '';
+      for (let t = 0; t <= 4; t++) {
+        const v = (yMax / 4) * t;
+        const y = yPos(v);
+        svg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#18181B' : '#ECECEC') + '" stroke-width="1"/>';
+        svg += '<text x="' + (padL - 8) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="' + (t === 0 ? '#111827' : '#737373') + '">' + fmtCompactAxis(v) + '</text>';
+      }
+      svg += '<text x="' + padL + '" y="16" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="#111827">' + escText(title) + '</text>';
+      svg += '<text x="' + (W - padR) + '" y="16" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#15803D">' + escText(fmtDayShort(last.d).toUpperCase() + ': ' + fmtCompactAxis(last.tot) + ' TX') + '</text>';
+      svg += '<text x="' + padL + '" y="33" font-family="IBM Plex Mono, monospace" font-size="10.5">' +
+        '<tspan fill="#15803D" font-weight="600">' + escText(isDe ? '■ RW-Projekte' : '■ RW Projects') + '</tspan>   ' +
+        '<tspan fill="#0F766E" font-weight="600">■ Frameworks</tspan>   ' +
+        '<tspan fill="#000000" font-weight="600">' + escText(isDe ? '━ 7T-Ø' : '━ 7D MA') + ' (' + fmtCompactAxis(last.ma7) + ')</tspan>' +
+      '</text>';
+
+      pts.forEach(function (p, i) {
+        const cx = xPos(i);
+        const bx = cx - barW / 2;
+        if (p.rwp > 0) {
+          const h1 = Math.max(1.5, baseY - yPos(p.rwp));
+          svg += '<rect x="' + bx.toFixed(1) + '" y="' + (baseY - h1).toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + h1.toFixed(1) + '" fill="#15803D" fill-opacity="0.86"/>';
+        }
+        if (p.fw > 0) {
+          const yBot = yPos(p.rwp);
+          const yTop = yPos(p.tot);
+          const h2 = Math.max(1, yBot - yTop);
+          svg += '<rect x="' + bx.toFixed(1) + '" y="' + (yBot - h2).toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + h2.toFixed(1) + '" fill="#0F766E" fill-opacity="0.72"/>';
+        }
+      });
+
+      const maStr = pts.map(function (p, i) { return xPos(i).toFixed(1) + ',' + yPos(p.ma7).toFixed(1); }).join(' ');
+      if (n >= 2) {
+        svg += '<polyline fill="none" stroke="#FFFFFF" stroke-width="3.6" points="' + maStr + '"/>';
+        svg += '<polyline fill="none" stroke="#000000" stroke-width="1.8" points="' + maStr + '"/>';
+      }
+      svg += '<rect x="' + (xPos(n - 1) - 3).toFixed(1) + '" y="' + (yPos(last.ma7) - 3).toFixed(1) + '" width="6" height="6" fill="#000000" stroke="#FFFFFF" stroke-width="1"/>';
+
+      pickSpacedTicks(n, xPos, 86).forEach(function (i) {
+        const cx = xPos(i);
+        svg += '<line x1="' + cx.toFixed(1) + '" y1="' + baseY + '" x2="' + cx.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="#18181B" stroke-width="1"/>';
+        svg += '<text x="' + cx.toFixed(1) + '" y="' + (H - 9) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#525252">' + escText(fmtDayShort(pts[i].d)) + '</text>';
+      });
+
+      pts.forEach(function (p, i) {
+        const cx = xPos(i);
+        const rx = Math.max(padL, cx - slotW / 2);
+        const rw = Math.min(W - padR, cx + slotW / 2) - rx;
+        const ty = yPos(p.tot);
+        const tipRows = [
+          [isDe ? 'Realwirtschaft Gesamt' : 'Total Real-World TX', fmtInt(p.tot) + ' TX', '#000000'],
+          [isDe ? 'RW-Projekte' : 'RW Projects', fmtInt(p.rwp) + ' TX', '#15803D'],
+          ['IOTA Frameworks', fmtInt(p.fw) + ' TX', '#0F766E'],
+          [isDe ? '7T-Durchschnitt' : '7D Moving Avg', fmtInt(p.ma7) + ' TX/d', '#000000'],
+          [isDe ? 'Gas Verbrannt' : 'Gas Burned', fmtIotaExact(p.gas, 2), '#B45309']
+        ];
+        svg +=
+          '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(formatDateWithWeekday(p.d, lang)) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
+            '<rect x="' + rx.toFixed(1) + '" y="' + padT + '" width="' + Math.max(2, rw).toFixed(1) + '" height="' + plotH + '" fill="transparent"/>' +
+            '<line class="chart-cursor-line" x1="' + cx.toFixed(1) + '" y1="' + padT + '" x2="' + cx.toFixed(1) + '" y2="' + baseY + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
+            '<rect class="chart-cursor-line" x="' + (cx - 3).toFixed(1) + '" y="' + (ty - 3).toFixed(1) + '" width="6" height="6" fill="#15803D" stroke="#FFFFFF" stroke-width="1"/>' +
+          '</g>';
+      });
+      return wrapSvg(svg, title);
+    }
+
+    /* ======================================================================
+       KIND 2: 'monetary' — Fisher Real Yield + 7-Epoch Burn Split Visual
+       ====================================================================== */
+    if (kind === 'monetary') {
+      const titleL = isDe ? 'FISHER-REALRENDITE (STAKING)' : 'FISHER REAL STAKING YIELD';
+      const titleR = isDe ? '7-EPOCHEN GAS-BURN' : '7-EPOCH GAS BURN';
+      const nm = snap.network_and_monetary || {};
+      const defl = nm.deflation_reality_check || {};
+      const epochsRaw = (Array.isArray(nm.completed_epochs_7d) && nm.completed_epochs_7d.length)
+        ? nm.completed_epochs_7d
+        : (Array.isArray(nm.recent_epochs) ? nm.recent_epochs.slice(-7) : []);
+
+      const nomApy = Number(defl.nominal_staking_apy_pct);
+      const netInf = Number(defl.net_annualized_inflation_pct);
+      const realYld = Number(defl.real_staking_yield_pct);
+      const hasYield = !Number.isNaN(nomApy) && !Number.isNaN(netInf) && !Number.isNaN(realYld);
+      if (!hasYield && !epochsRaw.length) return renderGalleryEmpty(titleL);
+
+      let svg = '';
+      // Left zone (x = 16..328): 3 yield bars
+      const lxL = 16;
+      const lxR = 328;
+      const lBarW = lxR - lxL;
+      svg += '<text x="' + lxL + '" y="16" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="#111827">' + escText(titleL) + '</text>';
+      svg += '<line x1="' + lxL + '" y1="30" x2="' + lxR + '" y2="30" stroke="#ECECEC" stroke-width="1"/>';
+
+      if (hasYield) {
+        const yMaxPct = Math.max(14, Math.ceil(Math.max(nomApy, netInf, Math.abs(realYld)) * 1.15));
+        const yBars = [
+          {
+            label: isDe ? 'Nominale Staking-APY' : 'Nominal Staking APY',
+            val: nomApy,
+            txt: '+' + nomApy.toFixed(2) + '%',
+            color: '#1E40AF',
+            note: isDe ? 'Brutto-Validator-Rendite vor Verwässerung.' : 'Gross validator staking APY before supply dilution.'
+          },
+          {
+            label: isDe ? 'Netto-Inflation (Emission)' : 'Net Issuance Inflation',
+            val: netInf,
+            txt: '-' + netInf.toFixed(2) + '%',
+            color: '#B45309',
+            note: isDe ? 'Annualisierte Netto-Neuausgabe nach Gas-Burn.' : 'Annualized net supply growth after gas burn.'
+          },
+          {
+            label: isDe ? 'Fisher-Realrendite' : 'Fisher Real Yield',
+            val: Math.max(0, realYld),
+            txt: (realYld >= 0 ? '+' : '') + realYld.toFixed(2) + '%',
+            color: realYld >= 0 ? '#15803D' : '#DC2626',
+            emphasis: true,
+            note: isDe ? 'Exakte Fisher-Formel: (1 + APY) / (1 + Infl.) - 1.' : 'Exact Fisher formula: (1 + APY) / (1 + Infl.) - 1.'
+          }
+        ];
+
+        yBars.forEach(function (b, idx) {
+          const ry = 46 + idx * 62;
+          if (b.emphasis) {
+            svg += '<line x1="' + lxL + '" y1="' + (ry - 8) + '" x2="' + lxR + '" y2="' + (ry - 8) + '" stroke="#D4D4D8" stroke-width="1"/>';
+          }
+          const fw = Math.max(4, Math.min(1, b.val / yMaxPct) * lBarW);
+          svg += '<text x="' + lxL + '" y="' + (ry + 12) + '" font-family="IBM Plex Sans, sans-serif" font-size="11.5" font-weight="' + (b.emphasis ? '700' : '600') + '" fill="' + (b.emphasis ? '#000000' : '#374151') + '">' + escText(b.label) + '</text>';
+          svg += '<text x="' + lxR + '" y="' + (ry + 12) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11.5" font-weight="700" fill="' + b.color + '">' + escText(b.txt) + '</text>';
+          svg += '<rect x="' + lxL + '" y="' + (ry + 20) + '" width="' + lBarW + '" height="' + (b.emphasis ? 13 : 10) + '" fill="#F4F4F5"/>';
+          svg += '<rect x="' + lxL + '" y="' + (ry + 20) + '" width="' + fw.toFixed(1) + '" height="' + (b.emphasis ? 13 : 10) + '" fill="' + b.color + '" fill-opacity="' + (b.emphasis ? '0.94' : '0.84') + '"/>';
+          const tipRows = [
+            [b.label, b.txt, b.color],
+            [isDe ? 'Nominal-APY' : 'Nominal APY', '+' + nomApy.toFixed(2) + '%', '#1E40AF'],
+            [isDe ? 'Netto-Inflation' : 'Net Inflation', '-' + netInf.toFixed(2) + '%', '#B45309'],
+            [isDe ? 'Fisher-Realrendite' : 'Fisher Real Yield', (realYld >= 0 ? '+' : '') + realYld.toFixed(2) + '%', '#15803D']
+          ];
+          svg +=
+            '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(b.label) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '" data-tip-note="' + escAttr(b.note) + '">' +
+              '<rect x="' + (lxL - 4) + '" y="' + (ry - 4) + '" width="' + (lBarW + 8) + '" height="48" fill="transparent"/>' +
+              '<rect class="chart-cursor-line" x="' + (lxL - 4) + '" y="' + (ry - 4) + '" width="' + (lBarW + 8) + '" height="48" fill="#1E40AF" fill-opacity="0.04" stroke="#E5E7EB" stroke-width="1"/>' +
+            '</g>';
+        });
+        svg += '<text x="' + lxL + '" y="' + (H - 12) + '" font-family="IBM Plex Mono, monospace" font-size="10" fill="#737373">Fisher: (1 + ' + nomApy.toFixed(2) + '%) / (1 + ' + netInf.toFixed(2) + '%) - 1</text>';
+      }
+
+      // Subtle vertical gallery divider
+      svg += '<line x1="344" y1="10" x2="344" y2="' + (H - 10) + '" stroke="#ECECEC" stroke-width="1"/>';
+
+      // Right zone (x = 362..624): 7-Epoch Burn trend
+      const rxL = 398;
+      const rxR = 624;
+      const rPlotW = rxR - rxL;
+      const rPadT = 54;
+      const rBaseY = 236;
+      const rPlotH = rBaseY - rPadT;
+      svg += '<text x="360" y="16" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="#111827">' + escText(titleR) + '</text>';
+      const burnPctIss = Number(defl.burn_to_issuance_pct || 0);
+      const avgBurn = Number(defl.avg_epoch_burn_iota || 0);
+      svg += '<text x="360" y="33" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#B45309" font-weight="600">' + escText((isDe ? 'Ø ' : 'Avg ') + fmtInt(avgBurn) + ' IOTA/Ep · ' + burnPctIss.toFixed(2) + '% Iss.') + '</text>';
+
+      if (epochsRaw.length) {
+        const epData = epochsRaw.slice(-7).map(function (e) {
+          const epId = e.epoch_id != null ? e.epoch_id : e.epoch;
+          const burn = Number(e.burn_iota != null ? e.burn_iota : (e.gas_burned_iota || 0));
+          const rew = Number(e.rewards_iota || 767000);
+          const ratio = Number(e.burn_to_issuance_pct != null ? e.burn_to_issuance_pct : (rew > 0 ? (burn / rew) * 100 : 0));
+          const dt = String(e.start_timestamp_utc || e.date_utc || '').slice(0, 10);
+          return { ep: epId, burn: burn, rew: rew, ratio: ratio, dt: dt };
+        });
+        const maxB = Math.max.apply(null, epData.map(function (e) { return e.burn; }).concat([100]));
+        const yMaxB = niceCeilingDiv4(maxB * 1.18);
+        const en = epData.length;
+        const slotW = rPlotW / en;
+        const barW = Math.min(22, Math.max(10, slotW * 0.58));
+        function exPos(i) { return rxL + (i + 0.5) * slotW; }
+        function eyPos(v) { return rPadT + (1 - Math.max(0, v) / yMaxB) * rPlotH; }
+
+        for (let t = 0; t <= 4; t++) {
+          const v = (yMaxB / 4) * t;
+          const y = eyPos(v);
+          svg += '<line x1="' + rxL + '" y1="' + y.toFixed(1) + '" x2="' + rxR + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#18181B' : '#ECECEC') + '" stroke-width="1"/>';
+          svg += '<text x="' + (rxL - 6) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="' + (t === 0 ? '#111827' : '#737373') + '">' + fmtCompactAxis(v) + '</text>';
+        }
+        if (avgBurn > 0) {
+          const ay = eyPos(avgBurn);
+          svg += '<line x1="' + rxL + '" y1="' + ay.toFixed(1) + '" x2="' + rxR + '" y2="' + ay.toFixed(1) + '" stroke="#525252" stroke-width="1" stroke-dasharray="3 3"/>';
+        }
+        epData.forEach(function (e, i) {
+          const cx = exPos(i);
+          const bh = Math.max(2, rBaseY - eyPos(e.burn));
+          const by = rBaseY - bh;
+          svg += '<rect x="' + (cx - barW / 2).toFixed(1) + '" y="' + by.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + bh.toFixed(1) + '" fill="#B45309" fill-opacity="0.84"/>';
+          if (i === 0 || i === Math.floor(en / 2) || i === en - 1) {
+            svg += '<text x="' + cx.toFixed(1) + '" y="' + (H - 12) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#525252">E' + e.ep + '</text>';
+          }
+          const tipRows = [
+            [isDe ? 'Gas Verbrannt' : 'Gas Burned', fmtIotaExact(e.burn, 2), '#B45309'],
+            [isDe ? 'Epochen-Emission' : 'Epoch Issuance', fmtIotaExact(e.rew, 0), '#525252'],
+            [isDe ? 'Burn / Emission' : 'Burn / Issuance', e.ratio.toFixed(3) + '%', '#1E40AF']
+          ];
+          svg +=
+            '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr((isDe ? 'Epoche ' : 'Epoch ') + e.ep + (e.dt ? (' · ' + formatDateWithWeekdayShort(e.dt, lang)) : '')) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
+              '<rect x="' + (cx - slotW / 2).toFixed(1) + '" y="' + rPadT + '" width="' + slotW.toFixed(1) + '" height="' + rPlotH + '" fill="transparent"/>' +
+              '<line class="chart-cursor-line" x1="' + cx.toFixed(1) + '" y1="' + rPadT + '" x2="' + cx.toFixed(1) + '" y2="' + rBaseY + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
+            '</g>';
+        });
+      }
+      return wrapSvg(svg, titleL + ' & ' + titleR);
+    }
+
+    /* ======================================================================
+       KIND 3: 'defi' — Adjusted L1 TVL & 4-LST Reconciliation Gallery Bars
+       ====================================================================== */
+    if (kind === 'defi') {
+      const dab = snap.defi_and_bridges || {};
+      const dlBase = Number(dab.defillama_reported_chain_tvl_usd || 0);
+      const rmVaults = Number((dab.unindexed_real_markets_vaults && dab.unindexed_real_markets_vaults.total_unindexed_usdt0_usd) || 0);
+      const lstTot = Number(dab.direct_rpc_lst_total_usd || 0);
+      const grossTot = Number(dab.adjusted_total_defi_incl_lst_usd || (dlBase + rmVaults + lstTot));
+      const title = isDe ? 'DEFI-TVL-ABGLEICH · DEFILLAMA VS. DIRECT RPC' : 'DEFI TVL RECONCILIATION · DEFILLAMA VS. DIRECT RPC';
+      if (grossTot <= 0) return renderGalleryEmpty(title);
+
+      const mult = dlBase > 0 ? (grossTot / dlBase).toFixed(1) + '×' : '';
+      const lstCount = Array.isArray(dab.lst_tvl_breakdown) ? dab.lst_tvl_breakdown.length : 4;
+      const rows = [
+        {
+          label: isDe ? 'REAL Markets Tresore (Direct RPC)' : 'REAL Markets Vaults (Direct RPC)',
+          val: rmVaults,
+          valText: fmtUsdShort(rmVaults) + ' (' + ((rmVaults / grossTot) * 100).toFixed(1) + '%)',
+          color: '#1E40AF',
+          tipRows: [
+            ['REAL Markets Vaults', fmtUsdExact(rmVaults), '#1E40AF'],
+            [isDe ? 'Anteil Gesamt-DeFi' : 'Share of Gross DeFi', ((rmVaults / grossTot) * 100).toFixed(1) + '%', '#525252'],
+            [isDe ? 'Datenquelle' : 'Source', isDe ? 'Direkter IOTA-RPC (nicht in DefiLlama)' : 'Direct IOTA RPC (unindexed by DefiLlama)', '#737373']
+          ]
+        },
+        {
+          label: isDe ? ('Liquid Staking (' + lstCount + ' LSTs · RPC)') : ('Liquid Staking (' + lstCount + ' LSTs · RPC)'),
+          val: lstTot,
+          valText: fmtUsdShort(lstTot) + ' (' + ((lstTot / grossTot) * 100).toFixed(1) + '%)',
+          color: '#0F766E',
+          tipRows: [
+            [isDe ? '4 LST-Pools (RPC)' : '4 LST Pools (RPC)', fmtUsdExact(lstTot), '#0F766E'],
+            [isDe ? 'Anteil Gesamt-DeFi' : 'Share of Gross DeFi', ((lstTot / grossTot) * 100).toFixed(1) + '%', '#525252']
+          ]
+        },
+        {
+          label: isDe ? 'DefiLlama Indexierte Basis' : 'DefiLlama Indexed Base',
+          val: dlBase,
+          valText: fmtUsdShort(dlBase) + ' (' + ((dlBase / grossTot) * 100).toFixed(1) + '%)',
+          color: '#525252',
+          tipRows: [
+            ['DefiLlama Headline', fmtUsdExact(dlBase), '#525252'],
+            [isDe ? 'Anteil Gesamt-DeFi' : 'Share of Gross DeFi', ((dlBase / grossTot) * 100).toFixed(1) + '%', '#525252']
+          ]
+        },
+        {
+          label: isDe ? 'Bereinigtes L1-DeFi Gesamt (inkl. LST)' : 'Adjusted Gross L1 DeFi (incl. LSTs)',
+          val: grossTot,
+          valText: fmtUsdShort(grossTot) + (mult ? (' · ' + mult + ' DL') : ''),
+          color: '#15803D',
+          emphasis: true,
+          dividerAbove: true,
+          tipRows: [
+            [isDe ? 'Bereinigt Gesamt' : 'Adjusted Gross Total', fmtUsdExact(grossTot), '#15803D'],
+            [isDe ? 'Faktor vs. DefiLlama' : 'Multiple vs. DefiLlama', mult || '—', '#1E40AF']
+          ]
+        }
+      ];
+      return renderHorizontalGallery({
+        title: title,
+        rightKicker: fmtUsdShort(grossTot) + (mult ? (' (' + mult + ' DL)') : ''),
+        rightKickerColor: '#15803D',
+        legendHtml: '<tspan fill="#1E40AF" font-weight="600">■ RPC Vaults</tspan>   <tspan fill="#0F766E" font-weight="600">■ 4 LSTs</tspan>   <tspan fill="#525252" font-weight="600">■ DefiLlama</tspan>   <tspan fill="#15803D" font-weight="600">' + escText(isDe ? '■ Gesamt' : '■ Gross Total') + '</tspan>',
+        rows: rows,
+        maxVal: grossTot,
+        aria: title
+      });
+    }
+
+    /* ======================================================================
+       KIND 4: 'exchanges' — 14D Tracked Exchange Netflow Stem Plot
+       ====================================================================== */
+    if (kind === 'exchanges') {
+      const title = isDe ? 'BÖRSEN-NETTOFLÜSSE · 14 TAGE (GETRACKTE CEX)' : 'TRACKED EXCHANGE NETFLOW · 14D STEM PLOT';
+      const cf = sh.cex_flows || {};
+      const rawAll = Array.isArray(cf.daily_cex_flows_all) ? cf.daily_cex_flows_all : [];
+      const byDay = {};
+      rawAll.forEach(function (r) {
+        if (!r || !r.d || (partialDay && r.d === partialDay)) return;
+        if (!byDay[r.d]) byDay[r.d] = { d: r.d, inflow: 0, outflow: 0, net: 0 };
+        byDay[r.d].inflow += Number(r['in'] || 0);
+        byDay[r.d].outflow += Number(r.out || 0);
+        byDay[r.d].net += Number(r.net || 0);
+      });
+      const days = Object.keys(byDay).sort().map(function (k) { return byDay[k]; }).slice(-14);
+      if (!days.length) return renderGalleryEmpty(title);
+
+      const padL = 56;
+      const padR = 16;
+      const padT = 48;
+      const padB = 30;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const zeroY = padT + plotH / 2;
+      const n = days.length;
+      const sumNet14 = cf.summary_14d && cf.summary_14d.all_tracked_total && cf.summary_14d.all_tracked_total.netflow_iota != null
+        ? Number(cf.summary_14d.all_tracked_total.netflow_iota)
+        : days.reduce(function (a, b) { return a + b.net; }, 0);
+      const maxAbs = Math.max.apply(null, days.map(function (r) { return Math.abs(r.net); }).concat([1000]));
+      const yAbs = niceCeiling(maxAbs * 1.18);
+      const slotW = plotW / n;
+      function xPos(i) { return n === 1 ? padL + plotW / 2 : padL + (i + 0.5) * slotW; }
+      function yPos(v) { return zeroY - (v / yAbs) * (plotH / 2); }
+
+      let svg = '';
+      [-yAbs, -yAbs / 2, 0, yAbs / 2, yAbs].forEach(function (v) {
+        const y = yPos(v);
+        svg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (v === 0 ? '#18181B' : '#ECECEC') + '" stroke-width="1"/>';
+        svg += '<text x="' + (padL - 8) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="' + (v === 0 ? '#111827' : '#737373') + '">' + fmtSignedAxis(v) + '</text>';
+      });
+
+      const netColor = sumNet14 > 0 ? '#DC2626' : '#15803D';
+      svg += '<text x="' + padL + '" y="16" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="#111827">' + escText(title) + '</text>';
+      svg += '<text x="' + (W - padR) + '" y="16" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="' + netColor + '">' + escText((isDe ? '14T NETTO: ' : '14D NET: ') + fmtSignedIotaShort(sumNet14)) + '</text>';
+      svg += '<text x="' + padL + '" y="33" font-family="IBM Plex Mono, monospace" font-size="10.5">' +
+        '<tspan fill="#DC2626" font-weight="600">' + escText(isDe ? '↑ Zufluss auf CEX (+)' : '↑ Inflow to CEX (+)') + '</tspan>   ' +
+        '<tspan fill="#15803D" font-weight="600">' + escText(isDe ? '↓ Abfluss in Self-Custody (-)' : '↓ Outflow to Self-Custody (-)') + '</tspan>' +
+      '</text>';
+
+      days.forEach(function (r, i) {
+        const cx = xPos(i);
+        const yv = yPos(r.net);
+        const col = r.net >= 0 ? '#DC2626' : '#15803D';
+        svg += '<line x1="' + cx.toFixed(1) + '" y1="' + zeroY.toFixed(1) + '" x2="' + cx.toFixed(1) + '" y2="' + yv.toFixed(1) + '" stroke="' + col + '" stroke-width="2.6"/>';
+        svg += '<rect x="' + (cx - 3.5).toFixed(1) + '" y="' + (yv - 3.5).toFixed(1) + '" width="7" height="7" fill="' + col + '"/>';
+      });
+
+      pickSpacedTicks(n, xPos, 88).forEach(function (i) {
+        const cx = xPos(i);
+        svg += '<text x="' + cx.toFixed(1) + '" y="' + (H - 9) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#525252">' + escText(fmtDayShort(days[i].d)) + '</text>';
+      });
+
+      days.forEach(function (r, i) {
+        const cx = xPos(i);
+        const rx = Math.max(padL, cx - slotW / 2);
+        const rw = Math.min(W - padR, cx + slotW / 2) - rx;
+        const col = r.net >= 0 ? '#DC2626' : '#15803D';
+        const tipRows = [
+          [isDe ? 'Netto-Fluss (Tag)' : 'Daily Netflow', fmtSignedIota(r.net, 0), col],
+          [isDe ? 'Zufluss auf CEX' : 'CEX Inflow', fmtIotaExact(r.inflow, 0), '#DC2626'],
+          [isDe ? 'Abfluss von CEX' : 'CEX Outflow', fmtIotaExact(r.outflow, 0), '#15803D']
+        ];
+        svg +=
+          '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(formatDateWithWeekday(r.d, lang)) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
+            '<rect x="' + rx.toFixed(1) + '" y="' + padT + '" width="' + Math.max(2, rw).toFixed(1) + '" height="' + plotH + '" fill="transparent"/>' +
+            '<line class="chart-cursor-line" x1="' + cx.toFixed(1) + '" y1="' + padT + '" x2="' + cx.toFixed(1) + '" y2="' + (padT + plotH) + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '</g>';
+      });
+      return wrapSvg(svg, title);
+    }
+
+    /* ======================================================================
+       KIND 5: 'whales' — 30D Daily Whale-CEX Trajectory + 30D vs 90D Summary
+       ====================================================================== */
+    if (kind === 'whales') {
+      const title = isDe ? 'WHALE ↔ CEX NETTOFLUSS · 30T VERLAUF VS. 90T' : 'WHALE ↔ CEX NETFLOW · 30D TRAJECTORY VS. 90D';
+      const ww = sh.whale_watcher || {};
+      const daily = (Array.isArray(ww.daily_90d) ? ww.daily_90d : []).filter(function (r) {
+        return r && r.d && (!partialDay || r.d !== partialDay);
+      }).slice(-30);
+      if (!daily.length) return renderGalleryEmpty(title);
+
+      const net30 = Number(ww.whale_to_cex_net_30d_iota != null ? ww.whale_to_cex_net_30d_iota : (ww.summary_30d && ww.summary_30d.whale_to_cex_net_iota) || 0);
+      const net90 = Number(ww.whale_to_cex_net_90d_iota != null ? ww.whale_to_cex_net_90d_iota : (ww.summary_90d && ww.summary_90d.whale_to_cex_net_iota) || 0);
+
+      const rows = daily.map(function (r) {
+        const toCex = Number(r.whale_to_cex_iota || 0);
+        const fromCex = Number(r.cex_to_whale_iota || 0);
+        return { d: r.d, toCex: toCex, fromCex: fromCex, w2w: Number(r.whale_to_whale_iota || 0), net: toCex - fromCex };
+      });
+      const padL = 56;
+      const padR = 16;
+      const padT = 48;
+      const padB = 30;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const zeroY = padT + plotH / 2;
+      const n = rows.length;
+      const maxAbs = Math.max.apply(null, rows.map(function (r) { return Math.abs(r.net); }).concat([1000]));
+      const yAbs = niceCeiling(maxAbs * 1.18);
+      const slotW = plotW / n;
+      const barW = Math.max(5, slotW * 0.62);
+      function xPos(i) { return n === 1 ? padL + plotW / 2 : padL + (i + 0.5) * slotW; }
+      function yPos(v) { return zeroY - (v / yAbs) * (plotH / 2); }
+
+      let svg = '';
+      [-yAbs, -yAbs / 2, 0, yAbs / 2, yAbs].forEach(function (v) {
+        const y = yPos(v);
+        svg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (v === 0 ? '#18181B' : '#ECECEC') + '" stroke-width="1"/>';
+        svg += '<text x="' + (padL - 8) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="' + (v === 0 ? '#111827' : '#737373') + '">' + fmtSignedAxis(v) + '</text>';
+      });
+
+      svg += '<text x="' + padL + '" y="16" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="#111827">' + escText(title) + '</text>';
+      svg += '<text x="' + padL + '" y="33" font-family="IBM Plex Mono, monospace" font-size="10.5">' +
+        '<tspan fill="' + (net30 > 0 ? '#DC2626' : '#15803D') + '" font-weight="600">30D: ' + escText(fmtSignedIotaShort(net30)) + '</tspan>   ' +
+        '<tspan fill="' + (net90 > 0 ? '#DC2626' : '#15803D') + '" font-weight="600">90D: ' + escText(fmtSignedIotaShort(net90)) + '</tspan>   ' +
+        '<tspan fill="#737373">' + escText(isDe ? '(+ = an CEX)' : '(+ = to CEX)') + '</tspan>' +
+      '</text>';
+
+      rows.forEach(function (r, i) {
+        const cx = xPos(i);
+        const yv = yPos(r.net);
+        const col = r.net >= 0 ? '#DC2626' : '#15803D';
+        const top = Math.min(zeroY, yv);
+        const bh = Math.max(Math.abs(r.net) > 0 ? 1.5 : 0, Math.abs(yv - zeroY));
+        if (bh > 0) {
+          svg += '<rect x="' + (cx - barW / 2).toFixed(1) + '" y="' + top.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + bh.toFixed(1) + '" fill="' + col + '" fill-opacity="0.82"/>';
+        }
+      });
+
+      pickSpacedTicks(n, xPos, 88).forEach(function (i) {
+        const cx = xPos(i);
+        svg += '<text x="' + cx.toFixed(1) + '" y="' + (H - 9) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#525252">' + escText(fmtDayShort(rows[i].d)) + '</text>';
+      });
+
+      rows.forEach(function (r, i) {
+        const cx = xPos(i);
+        const rx = Math.max(padL, cx - slotW / 2);
+        const rw = Math.min(W - padR, cx + slotW / 2) - rx;
+        const col = r.net >= 0 ? '#DC2626' : '#15803D';
+        const tipRows = [
+          [isDe ? 'Netto Whale → CEX' : 'Net Whale → CEX', fmtSignedIota(r.net, 0), col],
+          ['Whale → CEX', fmtIotaExact(r.toCex, 0), '#DC2626'],
+          ['CEX → Whale', fmtIotaExact(r.fromCex, 0), '#15803D'],
+          ['Whale ↔ Whale', fmtIotaExact(r.w2w, 0), '#525252']
+        ];
+        svg +=
+          '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(formatDateWithWeekday(r.d, lang)) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
+            '<rect x="' + rx.toFixed(1) + '" y="' + padT + '" width="' + Math.max(2, rw).toFixed(1) + '" height="' + plotH + '" fill="transparent"/>' +
+            '<line class="chart-cursor-line" x1="' + cx.toFixed(1) + '" y1="' + padT + '" x2="' + cx.toFixed(1) + '" y2="' + (padT + plotH) + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '</g>';
+      });
+      return wrapSvg(svg, title);
+    }
+
+    /* ======================================================================
+       KIND 6: 'salus' — Compact 33-NFT Mainnet DWR Cadence Preview
+       ====================================================================== */
+    if (kind === 'salus') {
+      const title = isDe ? 'SALUS MAINNET DWRs · MONATLICHE KADENZ' : 'SALUS MAINNET DWRs · MONTHLY CADENCE';
+      const st = snap.salus_trades || {};
+      const v1 = (st.v1_legacy && Array.isArray(st.v1_legacy.parcels)) ? st.v1_legacy.parcels : [];
+      const v2 = Array.isArray(st.v2_trades) ? st.v2_trades : [];
+      const byYm = {};
+      function getYm(ts) { const s = String(ts || ''); return /^\d{4}-\d{2}/.test(s) ? s.slice(0, 7) : ''; }
+      function ensureYm(ym) {
+        if (!byYm[ym]) byYm[ym] = { ym: ym, v1: 0, v2Burn: 0, v2Live: 0, v2Fin: 0, tot: 0, cum: 0, fhcs: [] };
+        return byYm[ym];
+      }
+      v1.forEach(function (p) {
+        const ym = getYm(p && (p.date_created_utc || p.minted_date_utc));
+        if (ym) ensureYm(ym).v1 += 1;
+      });
+      let firstV2Ym = '';
+      v2.forEach(function (t) {
+        const ym = getYm(t && (t.minted_at_utc || t.date_created_utc));
+        if (!ym) return;
+        if (!firstV2Ym || ym < firstV2Ym) firstV2Ym = ym;
+        const b = ensureYm(ym);
+        const isBurn = String(t.status || '').toLowerCase() === 'burned' || t.is_likely_test === true;
+        const fhcs = Array.isArray(t.funder_holding_certificates) ? t.funder_holding_certificates : [];
+        const isFin = !isBurn && (Boolean(t.dwr_page && t.dwr_page.financing_accepted) || fhcs.length > 0);
+        if (isBurn) b.v2Burn += 1;
+        else if (isFin) b.v2Fin += 1;
+        else b.v2Live += 1;
+        fhcs.forEach(function (f) { if (f && f.number && b.fhcs.indexOf(f.number) === -1) b.fhcs.push(f.number); });
+      });
+      const keys = Object.keys(byYm).sort();
+      if (!keys.length) return renderGalleryEmpty(title);
+
+      function stepYm(ym) {
+        let y = parseInt(ym.slice(0, 4), 10);
+        let m = parseInt(ym.slice(5, 7), 10) + 1;
+        if (m > 12) { m = 1; y += 1; }
+        return y + '-' + String(m).padStart(2, '0');
+      }
+      const months = [];
+      let cur = keys[0];
+      let guard = 0;
+      while (cur <= keys[keys.length - 1] && guard < 180) {
+        months.push(ensureYm(cur));
+        cur = stepYm(cur);
+        guard++;
+      }
+      let cumRun = 0;
+      let maxM = 0;
+      let v2Idx = -1;
+      months.forEach(function (m, i) {
+        m.tot = m.v1 + m.v2Burn + m.v2Live + m.v2Fin;
+        cumRun += m.tot;
+        m.cum = cumRun;
+        if (m.tot > maxM) maxM = m.tot;
+        if (firstV2Ym && m.ym === firstV2Ym) v2Idx = i;
+      });
+
+      const padL = 40;
+      const padR = 40;
+      const padT = 48;
+      const padB = 30;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const baseY = padT + plotH;
+      const n = months.length;
+      const yMaxM = Math.max(4, Math.ceil(Math.max(maxM * 1.25, 4) / 4) * 4);
+      const yMaxC = Math.max(8, Math.ceil(Math.max(cumRun * 1.18, 8) / 4) * 4);
+      const slotW = plotW / n;
+      const barW = Math.min(24, Math.max(7, slotW * 0.56));
+      function xPos(i) { return n === 1 ? padL + plotW / 2 : padL + (i + 0.5) * slotW; }
+      function yBar(v) { return padT + (1 - v / yMaxM) * plotH; }
+      function yCum(v) { return padT + (1 - v / yMaxC) * plotH; }
+
+      let svg = '';
+      for (let t = 0; t <= 4; t++) {
+        const vm = (yMaxM / 4) * t;
+        const vc = (yMaxC / 4) * t;
+        const y = yBar(vm);
+        svg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#18181B' : '#ECECEC') + '" stroke-width="1"/>';
+        svg += '<text x="' + (padL - 7) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="' + (t === 0 ? '#111827' : '#737373') + '">' + fmtInt(vm) + '</text>';
+        svg += '<text x="' + (W - padR + 7) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="' + (t === 0 ? '#111827' : '#737373') + '">' + fmtInt(vc) + '</text>';
+      }
+      svg += '<text x="' + padL + '" y="16" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="#111827">' + escText(title) + '</text>';
+      svg += '<text x="' + (W - padR) + '" y="16" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#000000">' + escText(fmtInt(cumRun) + (isDe ? ' MAINNET DWRs' : ' MAINNET DWRs')) + '</text>';
+      svg += '<text x="' + padL + '" y="33" font-family="IBM Plex Mono, monospace" font-size="10.5">' +
+        '<tspan fill="#525252" font-weight="600">■ v1</tspan>   ' +
+        '<tspan fill="#737373" font-weight="600">□ v2 Test</tspan>   ' +
+        '<tspan fill="#1E40AF" font-weight="600">■ v2 Live</tspan>   ' +
+        '<tspan fill="#15803D" font-weight="600">■ FHC</tspan>   ' +
+        '<tspan fill="#000000" font-weight="600">' + escText(isDe ? '━ Kumuliert' : '━ Cumulative') + '</tspan>' +
+      '</text>';
+
+      if (v2Idx > 0) {
+        const cxCut = xPos(v2Idx) - slotW / 2;
+        svg += '<line x1="' + cxCut.toFixed(1) + '" y1="' + padT + '" x2="' + cxCut.toFixed(1) + '" y2="' + baseY + '" stroke="#1E40AF" stroke-width="1.2" stroke-dasharray="4 3"/>';
+        svg += '<text x="' + (cxCut - 6).toFixed(1) + '" y="' + (padT + 14) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600" fill="#1E40AF" paint-order="stroke" stroke="#FFFFFF" stroke-width="2.5">' + escText(isDe ? 'v2-WECHSEL →' : 'v2 CUTOVER →') + '</text>';
+      }
+
+      months.forEach(function (m, i) {
+        const cx = xPos(i);
+        const bx = cx - barW / 2;
+        let acc = 0;
+        if (m.v1 > 0) {
+          const sh = Math.max(2, yBar(acc) - yBar(acc + m.v1));
+          svg += '<rect x="' + bx.toFixed(1) + '" y="' + (yBar(acc) - sh).toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + sh.toFixed(1) + '" fill="#525252" fill-opacity="0.82"/>';
+          if (i === 0) svg += '<rect x="' + bx.toFixed(1) + '" y="' + (yBar(acc) - sh).toFixed(1) + '" width="' + barW.toFixed(1) + '" height="2.5" fill="#B45309"/>';
+          acc += m.v1;
+        }
+        if (m.v2Burn > 0) {
+          const sh = Math.max(3, yBar(acc) - yBar(acc + m.v2Burn));
+          svg += '<rect x="' + (bx + 0.5).toFixed(1) + '" y="' + (yBar(acc) - sh + 0.5).toFixed(1) + '" width="' + Math.max(2, barW - 1).toFixed(1) + '" height="' + Math.max(2, sh - 1).toFixed(1) + '" fill="#E5E5E5" stroke="#737373" stroke-width="1" stroke-dasharray="2 2"/>';
+          acc += m.v2Burn;
+        }
+        if (m.v2Live > 0) {
+          const sh = Math.max(2, yBar(acc) - yBar(acc + m.v2Live));
+          svg += '<rect x="' + bx.toFixed(1) + '" y="' + (yBar(acc) - sh).toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + sh.toFixed(1) + '" fill="#1E40AF" fill-opacity="0.88"/>';
+          acc += m.v2Live;
+        }
+        if (m.v2Fin > 0) {
+          const sh = Math.max(2, yBar(acc) - yBar(acc + m.v2Fin));
+          svg += '<rect x="' + bx.toFixed(1) + '" y="' + (yBar(acc) - sh).toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + sh.toFixed(1) + '" fill="#15803D" fill-opacity="0.92"/>';
+          acc += m.v2Fin;
+        }
+      });
+
+      const poly = months.map(function (m, i) { return xPos(i).toFixed(1) + ',' + yCum(m.cum).toFixed(1); }).join(' ');
+      if (n >= 2) {
+        svg += '<polyline fill="none" stroke="#FFFFFF" stroke-width="3.6" points="' + poly + '"/>';
+        svg += '<polyline fill="none" stroke="#000000" stroke-width="1.8" points="' + poly + '"/>';
+      }
+      svg += '<rect x="' + (xPos(n - 1) - 3).toFixed(1) + '" y="' + (yCum(cumRun) - 3).toFixed(1) + '" width="6" height="6" fill="#000000" stroke="#FFFFFF" stroke-width="1"/>';
+
+      pickSpacedTicks(n, xPos, 86).forEach(function (i) {
+        const cx = xPos(i);
+        svg += '<line x1="' + cx.toFixed(1) + '" y1="' + baseY + '" x2="' + cx.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="#18181B" stroke-width="1"/>';
+        svg += '<text x="' + cx.toFixed(1) + '" y="' + (H - 9) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#525252">' + escText(fmtYmCompact(months[i].ym)) + '</text>';
+      });
+
+      months.forEach(function (m, i) {
+        const cx = xPos(i);
+        const rx = Math.max(padL, cx - slotW / 2);
+        const rw = Math.min(W - padR, cx + slotW / 2) - rx;
+        const tipRows = [
+          [isDe ? 'Monatliche DWRs' : 'Monthly DWRs', fmtInt(m.tot) + (m.tot === 1 ? ' NFT' : ' NFTs'), '#000000'],
+          [isDe ? 'Kumuliert' : 'Cumulative', fmtInt(m.cum) + (m.cum === 1 ? ' DWR' : ' DWRs'), '#000000']
+        ];
+        if (m.v1 > 0) tipRows.push(['Legacy v1', fmtInt(m.v1) + ' Live', '#525252']);
+        if (m.v2Fin > 0) tipRows.push([isDe ? 'v2 Finanziert (FHC)' : 'v2 Financed (FHC)', fmtInt(m.v2Fin) + (m.fhcs.length ? (' · ' + m.fhcs.join(', ')) : ''), '#15803D']);
+        if (m.v2Live > 0) tipRows.push(['v2 Live', fmtInt(m.v2Live) + ' Live', '#1E40AF']);
+        if (m.v2Burn > 0) tipRows.push(['v2 Test Burned', fmtInt(m.v2Burn), '#737373']);
+        svg +=
+          '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(fmtYmCompact(m.ym) + ' · SALUS DWRs') + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
+            '<rect x="' + rx.toFixed(1) + '" y="' + padT + '" width="' + Math.max(2, rw).toFixed(1) + '" height="' + plotH + '" fill="transparent"/>' +
+            '<line class="chart-cursor-line" x1="' + cx.toFixed(1) + '" y1="' + padT + '" x2="' + cx.toFixed(1) + '" y2="' + baseY + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '</g>';
+      });
+      return wrapSvg(svg, title);
+    }
+
+    /* ======================================================================
+       KIND 7: 'usdt0' — USDT0 Bridge Supply & 30D Daily Netflow
+       ====================================================================== */
+    if (kind === 'usdt0') {
+      const title = isDe ? 'USDT0-BRIDGE · ANGEBOT & 30T NETTOFLUSS' : 'USDT0 BRIDGE · SUPPLY & 30D NETFLOW';
+      const ub = (snap.defi_deep_dive && snap.defi_deep_dive.usdt0_bridge) || {};
+      const series = (Array.isArray(ub.daily_series) ? ub.daily_series : []).filter(function (r) {
+        return r && r.d && (!partialDay || r.d !== partialDay);
+      }).slice(-30);
+      if (!series.length) return renderGalleryEmpty(title);
+
+      const padL = 54;
+      const padR = 16;
+      const padT = 48;
+      const padB = 30;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const baseY = padT + plotH;
+      const n = series.length;
+      const liveSup = Number(ub.live_supply_usd || series[n - 1].cumulative_net_usd || 0);
+      const maxSup = Math.max.apply(null, series.map(function (r) { return Number(r.cumulative_net_usd || 0); }).concat([liveSup, 1000]));
+      const yMax = niceCeilingDiv4(maxSup * 1.12);
+      const maxNet = Math.max.apply(null, series.map(function (r) { return Math.abs(Number(r.net_usd || 0)); }).concat([1]));
+      const slotW = plotW / n;
+      function xPos(i) { return n === 1 ? padL + plotW / 2 : padL + (i + 0.5) * slotW; }
+      function yPos(v) { return padT + (1 - Math.max(0, Number(v || 0)) / yMax) * plotH; }
+
+      let svg = '';
+      for (let t = 0; t <= 4; t++) {
+        const v = (yMax / 4) * t;
+        const y = yPos(v);
+        svg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#18181B' : '#ECECEC') + '" stroke-width="1"/>';
+        svg += '<text x="' + (padL - 8) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="' + (t === 0 ? '#111827' : '#737373') + '">' + fmtUsdAxis(v) + '</text>';
+      }
+      svg += '<text x="' + padL + '" y="16" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="#111827">' + escText(title) + '</text>';
+      svg += '<text x="' + (W - padR) + '" y="16" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#1E40AF">' + escText((isDe ? 'LIVE: ' : 'SUPPLY: ') + fmtUsdShort(liveSup)) + '</text>';
+      svg += '<text x="' + padL + '" y="33" font-family="IBM Plex Mono, monospace" font-size="10.5">' +
+        '<tspan fill="#1E40AF" font-weight="600">' + escText(isDe ? '━ Kumuliertes Angebot' : '━ Cumulative Supply') + '</tspan>   ' +
+        '<tspan fill="#15803D" font-weight="600">' + escText(isDe ? '■ Tages-Zufluss' : '■ Daily Inflow') + '</tspan>   ' +
+        '<tspan fill="#DC2626" font-weight="600">' + escText(isDe ? '■ Abfluss' : '■ Outflow') + '</tspan>' +
+      '</text>';
+
+      // Subtle daily netflow bars along baseline (max 34px tall)
+      const bw = Math.max(4, slotW * 0.56);
+      series.forEach(function (r, i) {
+        const net = Number(r.net_usd || 0);
+        if (net === 0) return;
+        const bh = Math.max(2, (Math.abs(net) / maxNet) * 34);
+        svg += '<rect x="' + (xPos(i) - bw / 2).toFixed(1) + '" y="' + (baseY - bh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1) + '" fill="' + (net > 0 ? '#15803D' : '#DC2626') + '" fill-opacity="0.48"/>';
+      });
+
+      const ptsStr = series.map(function (r, i) { return xPos(i).toFixed(1) + ',' + yPos(r.cumulative_net_usd).toFixed(1); }).join(' ');
+      if (n >= 2) {
+        const areaStr = xPos(0).toFixed(1) + ',' + baseY + ' ' + ptsStr + ' ' + xPos(n - 1).toFixed(1) + ',' + baseY;
+        svg += '<polygon fill="#1E40AF" fill-opacity="0.08" points="' + areaStr + '"/>';
+        svg += '<polyline fill="none" stroke="#1E40AF" stroke-width="2" points="' + ptsStr + '"/>';
+      }
+      const lastY = yPos(series[n - 1].cumulative_net_usd);
+      svg += '<rect x="' + (xPos(n - 1) - 3).toFixed(1) + '" y="' + (lastY - 3).toFixed(1) + '" width="6" height="6" fill="#1E40AF" stroke="#FFFFFF" stroke-width="1"/>';
+
+      pickSpacedTicks(n, xPos, 88).forEach(function (i) {
+        const cx = xPos(i);
+        svg += '<line x1="' + cx.toFixed(1) + '" y1="' + baseY + '" x2="' + cx.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="#18181B" stroke-width="1"/>';
+        svg += '<text x="' + cx.toFixed(1) + '" y="' + (H - 9) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#525252">' + escText(fmtDayShort(series[i].d)) + '</text>';
+      });
+
+      series.forEach(function (r, i) {
+        const cx = xPos(i);
+        const rx = Math.max(padL, cx - slotW / 2);
+        const rw = Math.min(W - padR, cx + slotW / 2) - rx;
+        const net = Number(r.net_usd || 0);
+        const tipRows = [
+          [isDe ? 'Kumuliertes Angebot' : 'Cumulative Supply', fmtUsdExact(r.cumulative_net_usd), '#1E40AF'],
+          [isDe ? 'Tages-Nettofluss' : 'Daily Netflow', fmtSignedUsdShort(net), net >= 0 ? '#15803D' : '#DC2626'],
+          [isDe ? 'Bridge-Zufluss' : 'Inbound', fmtUsdExact(r.in_usd) + ' (' + fmtInt(r.in_tx) + ' TX)', '#15803D'],
+          [isDe ? 'Bridge-Abfluss' : 'Outbound', fmtUsdExact(r.out_usd) + ' (' + fmtInt(r.out_tx) + ' TX)', '#DC2626']
+        ];
+        svg +=
+          '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(formatDateWithWeekday(r.d, lang)) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
+            '<rect x="' + rx.toFixed(1) + '" y="' + padT + '" width="' + Math.max(2, rw).toFixed(1) + '" height="' + plotH + '" fill="transparent"/>' +
+            '<line class="chart-cursor-line" x1="' + cx.toFixed(1) + '" y1="' + padT + '" x2="' + cx.toFixed(1) + '" y2="' + baseY + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
+            '<rect class="chart-cursor-line" x="' + (cx - 3).toFixed(1) + '" y="' + (yPos(r.cumulative_net_usd) - 3).toFixed(1) + '" width="6" height="6" fill="#1E40AF" stroke="#FFFFFF" stroke-width="1"/>' +
+          '</g>';
+      });
+      return wrapSvg(svg, title);
+    }
+
+    /* ======================================================================
+       KIND 8: 'vusd' — vUSD AMM Peg History vs. $1.00 Reference Line
+       ====================================================================== */
+    if (kind === 'vusd') {
+      const title = isDe ? 'vUSD AMM-PEG VS. $1.00-ZIELWERT' : 'vUSD AMM PEG VS. $1.00 PAR';
+      const vp = (snap.defi_deep_dive && snap.defi_deep_dive.vusd_peg_history) || {};
+      const series = (Array.isArray(vp.daily_series) ? vp.daily_series : []).filter(function (r) {
+        return r && r.d && r.vusd_in_usd != null && (!partialDay || r.d !== partialDay);
+      });
+      if (!series.length) return renderGalleryEmpty(title);
+
+      const padL = 50;
+      const padR = 16;
+      const padT = 48;
+      const padB = 30;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const baseY = padT + plotH;
+      const n = series.length;
+
+      const vals = series.map(function (r) { return Number(r.vusd_in_usd || 0); });
+      const minV = Math.min.apply(null, vals);
+      const yMin = Math.max(0, Math.floor((minV - 0.08) * 5) / 5);
+      const yMax = Math.max(1.10, Math.ceil((Math.max.apply(null, vals) + 0.04) * 10) / 10);
+      const ySpan = Math.max(0.2, yMax - yMin);
+      function xPos(i) { return n === 1 ? padL + plotW / 2 : padL + (i / (n - 1)) * plotW; }
+      function yPos(v) { return padT + (1 - (Number(v || 0) - yMin) / ySpan) * plotH; }
+
+      const latestVal = Number(vp.latest_usd != null ? vp.latest_usd : vals[n - 1]);
+      const devPct = (latestVal - 1.0) * 100;
+      const yPar = yPos(1.0);
+
+      let svg = '';
+      for (let t = 0; t <= 4; t++) {
+        const v = yMin + (ySpan / 4) * t;
+        const y = yPos(v);
+        svg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#18181B' : '#ECECEC') + '" stroke-width="1"/>';
+        svg += '<text x="' + (padL - 8) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="' + (t === 0 ? '#111827' : '#737373') + '">$' + v.toFixed(2) + '</text>';
+      }
+      svg += '<text x="' + padL + '" y="16" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="#111827">' + escText(title) + '</text>';
+      svg += '<text x="' + (W - padR) + '" y="16" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="' + (latestVal < 0.98 ? '#DC2626' : '#15803D') + '">SPOT: $' + latestVal.toFixed(3) + ' (' + (devPct >= 0 ? '+' : '') + devPct.toFixed(1) + '%)</text>';
+      svg += '<text x="' + padL + '" y="33" font-family="IBM Plex Mono, monospace" font-size="10.5">' +
+        '<tspan fill="#15803D" font-weight="600">' + escText(isDe ? '┈ $1.00 Peg-Referenz' : '┈ $1.00 Par Peg') + '</tspan>   ' +
+        '<tspan fill="#DC2626" font-weight="600">' + escText(isDe ? '━ AMM-Kurs (Depeg-Lücke)' : '━ AMM Price (Depeg Gap)') + '</tspan>' +
+      '</text>';
+
+      // $1.00 Reference line
+      svg += '<line x1="' + padL + '" y1="' + yPar.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + yPar.toFixed(1) + '" stroke="#15803D" stroke-width="1.2" stroke-dasharray="4 3"/>';
+
+      // Depeg shaded band below $1.00
+      const linePts = series.map(function (r, i) { return xPos(i).toFixed(1) + ',' + yPos(r.vusd_in_usd).toFixed(1); }).join(' ');
+      if (n >= 2) {
+        const bandPts = xPos(0).toFixed(1) + ',' + yPar.toFixed(1) + ' ' +
+          series.map(function (r, i) { return xPos(i).toFixed(1) + ',' + yPos(Math.min(1.0, Number(r.vusd_in_usd || 1))).toFixed(1); }).join(' ') + ' ' +
+          xPos(n - 1).toFixed(1) + ',' + yPar.toFixed(1);
+        svg += '<polygon fill="#DC2626" fill-opacity="0.08" points="' + bandPts + '"/>';
+        svg += '<polyline fill="none" stroke="#DC2626" stroke-width="1.9" points="' + linePts + '"/>';
+      }
+
+      if (vp.incident_date_utc) {
+        const incIdx = series.findIndex(function (r) { return r.d >= vp.incident_date_utc; });
+        if (incIdx > 0 && incIdx < n - 1) {
+          const ix = xPos(incIdx);
+          svg += '<line x1="' + ix.toFixed(1) + '" y1="' + padT + '" x2="' + ix.toFixed(1) + '" y2="' + baseY + '" stroke="#B45309" stroke-width="1" stroke-dasharray="3 3"/>';
+        }
+      }
+      svg += '<rect x="' + (xPos(n - 1) - 3).toFixed(1) + '" y="' + (yPos(vals[n - 1]) - 3).toFixed(1) + '" width="6" height="6" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>';
+
+      pickSpacedTicks(n, xPos, 88).forEach(function (i) {
+        const cx = xPos(i);
+        svg += '<line x1="' + cx.toFixed(1) + '" y1="' + baseY + '" x2="' + cx.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="#18181B" stroke-width="1"/>';
+        svg += '<text x="' + cx.toFixed(1) + '" y="' + (H - 9) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#525252">' + escText(fmtDayShort(series[i].d)) + '</text>';
+      });
+
+      // Build ~64 crisp hover hit columns (preserving first, last, incident & trough dates) for snappy DOM perf
+      const hitIdxSet = {};
+      hitIdxSet[0] = true;
+      hitIdxSet[n - 1] = true;
+      if (vp.incident_date_utc) {
+        const ii = series.findIndex(function (r) { return r.d >= vp.incident_date_utc; });
+        if (ii >= 0) hitIdxSet[ii] = true;
+      }
+      if (vp.trough_date_utc) {
+        const ti = series.findIndex(function (r) { return r.d >= vp.trough_date_utc; });
+        if (ti >= 0) hitIdxSet[ti] = true;
+      }
+      const maxHits = 64;
+      if (n <= maxHits) {
+        for (let hi = 0; hi < n; hi++) hitIdxSet[hi] = true;
+      } else {
+        const hStep = (n - 1) / (maxHits - 1);
+        for (let k = 0; k < maxHits; k++) hitIdxSet[Math.round(k * hStep)] = true;
+      }
+      const hitIndices = Object.keys(hitIdxSet).map(function (k) { return parseInt(k, 10); }).sort(function (a, b) { return a - b; });
+      hitIndices.forEach(function (i, pos) {
+        const r = series[i];
+        const cx = xPos(i);
+        const leftMid = pos === 0 ? padL : (xPos(hitIndices[pos - 1]) + cx) / 2;
+        const rightMid = pos === hitIndices.length - 1 ? (W - padR) : (cx + xPos(hitIndices[pos + 1])) / 2;
+        const rw = Math.max(2, rightMid - leftMid);
+        const p = Number(r.vusd_in_usd || 0);
+        const dPct = (p - 1.0) * 100;
+        const tipRows = [
+          [isDe ? 'vUSD AMM-Kurs' : 'vUSD AMM Spot', '$' + p.toFixed(4), p < 0.98 ? '#DC2626' : '#15803D'],
+          [isDe ? 'Abweichung vom Peg' : 'Peg Deviation', (dPct >= 0 ? '+' : '') + dPct.toFixed(2) + '%', p < 0.98 ? '#DC2626' : '#15803D'],
+          [isDe ? 'Tages-Volumen' : 'Daily Volume', fmtUsdShort(r.volume_usd || 0) + ' (' + fmtInt(r.swaps || 0) + ' Swaps)', '#525252']
+        ];
+        svg +=
+          '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(formatDateWithWeekday(r.d, lang)) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
+            '<rect x="' + leftMid.toFixed(1) + '" y="' + padT + '" width="' + rw.toFixed(1) + '" height="' + plotH + '" fill="transparent"/>' +
+            '<line class="chart-cursor-line" x1="' + cx.toFixed(1) + '" y1="' + padT + '" x2="' + cx.toFixed(1) + '" y2="' + baseY + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
+            '<rect class="chart-cursor-line" x="' + (cx - 3).toFixed(1) + '" y="' + (yPos(p) - 3).toFixed(1) + '" width="6" height="6" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>' +
+          '</g>';
+      });
+      return wrapSvg(svg, title);
+    }
+
+    /* ======================================================================
+       KIND 9: 'lst' — 4-LST Pool Shares (vIOTA, stIOTA, IDUNN, BALDUR)
+       ====================================================================== */
+    if (kind === 'lst') {
+      const title = isDe ? 'LIQUID STAKING · 4 LST-POOL-ANTEILE (DIRECT RPC)' : 'LIQUID STAKING · 4 LST POOL SHARES (DIRECT RPC)';
+      const dab = snap.defi_and_bridges || {};
+      const breakdown = Array.isArray(dab.lst_tvl_breakdown) ? dab.lst_tvl_breakdown.slice() : [];
+      if (!breakdown.length) return renderGalleryEmpty(title);
+
+      const compProtos = (snap.defi_deep_dive && snap.defi_deep_dive.lst_comparison && Array.isArray(snap.defi_deep_dive.lst_comparison.protocols))
+        ? snap.defi_deep_dive.lst_comparison.protocols : [];
+      const protoMap = {};
+      compProtos.forEach(function (p) { if (p && p.symbol) protoMap[p.symbol] = p; });
+
+      breakdown.sort(function (a, b) { return Number(b.tvl_usd || 0) - Number(a.tvl_usd || 0); });
+      const totUsd = breakdown.reduce(function (acc, item) { return acc + Number(item.tvl_usd || 0); }, 0);
+      const totIota = breakdown.reduce(function (acc, item) { return acc + Number(item.tvl_iota || 0); }, 0);
+      const colBySym = { vIOTA: '#1E40AF', stIOTA: '#B45309', IDUNN: '#15803D', BALDUR: '#0F766E' };
+
+      const rows = breakdown.map(function (item) {
+        const sym = item.symbol || item.name || 'LST';
+        const tvlUsd = Number(item.tvl_usd || 0);
+        const tvlIota = Number(item.tvl_iota || 0);
+        const share = totUsd > 0 ? (tvlUsd / totUsd) * 100 : 0;
+        const meta = protoMap[sym] || null;
+        const col = colBySym[sym] || '#525252';
+        const tipRows = [
+          [isDe ? 'Staked Pool' : 'Staked Pool', fmtIotaExact(tvlIota, 0), col],
+          ['TVL (USD)', fmtUsdExact(tvlUsd), '#111827'],
+          [isDe ? 'LST-Marktanteil' : 'LST Market Share', share.toFixed(1) + '%', '#525252']
+        ];
+        if (meta && meta.implied_apy_since_launch_pct != null) {
+          tipRows.push([isDe ? 'Implizierte APY' : 'Implied APY', Number(meta.implied_apy_since_launch_pct).toFixed(2) + '%', '#15803D']);
+        }
+        if (meta && meta.wallet_holders_gt0 != null) {
+          tipRows.push([isDe ? 'Wallet-Holder' : 'Wallet Holders', fmtInt(meta.wallet_holders_gt0), '#525252']);
+        }
+        return {
+          label: sym + ' · ' + (item.name || ''),
+          val: tvlUsd,
+          valText: share.toFixed(1) + '% · ' + fmtIotaShort(tvlIota) + ' (' + fmtUsdShort(tvlUsd) + ')',
+          color: col,
+          tipTitle: sym + ' (' + (item.name || 'LST') + ')',
+          tipRows: tipRows
+        };
+      });
+
+      return renderHorizontalGallery({
+        title: title,
+        rightKicker: fmtIotaShort(totIota) + ' (' + fmtUsdShort(totUsd) + ')',
+        rightKickerColor: '#1E40AF',
+        legendHtml: '<tspan fill="#1E40AF" font-weight="600">■ vIOTA</tspan>   <tspan fill="#B45309" font-weight="600">■ stIOTA</tspan>   <tspan fill="#15803D" font-weight="600">■ IDUNN</tspan>   <tspan fill="#0F766E" font-weight="600">■ BALDUR</tspan>',
+        rows: rows,
+        maxVal: totUsd > 0 ? Math.max.apply(null, rows.map(function (r) { return r.val; })) * 1.12 : 1,
+        aria: title
+      });
+    }
+
+    /* ======================================================================
+       KIND 10: 'wallets' — 30D Organic DAU (Returning + New + 7D MA, excl. TC)
+       ====================================================================== */
+    if (kind === 'wallets') {
+      const title = isDe ? 'ORGANISCHE DAU · 30 TAGE (OHNE TURINGCERTS)' : 'ORGANIC DAU · 30D (EXCL. TURINGCERTS)';
+      const as = (snap.network_adoption && snap.network_adoption.active_senders) || {};
+      const src = (Array.isArray(as.daily_30d) && as.daily_30d.length) ? as.daily_30d : (Array.isArray(as.daily_90d) ? as.daily_90d : []);
+      const rows = src.filter(function (r) { return r && r.d && (!partialDay || r.d !== partialDay); }).slice(-30);
+      if (!rows.length) return renderGalleryEmpty(title);
+
+      const padL = 44;
+      const padR = 16;
+      const padT = 48;
+      const padB = 30;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const baseY = padT + plotH;
+      const n = rows.length;
+
+      const pts = rows.map(function (r) {
+        const ret = Math.max(0, Number(r.dau_organic_returning || 0));
+        const nw = Math.max(0, Number(r.dau_organic_new || 0));
+        const tot = Math.max(ret + nw, Number(r.dau_organic_total || 0));
+        const ma7 = Number(r.ma7_organic != null ? r.ma7_organic : tot);
+        return { d: r.d, ret: ret, nw: nw, tot: tot, ma7: ma7 };
+      });
+      const maxV = Math.max.apply(null, pts.map(function (p) { return Math.max(p.tot, p.ma7); }).concat([10]));
+      const yMax = niceCeilingDiv4(maxV * 1.16);
+      const slotW = plotW / n;
+      const barW = Math.max(6, slotW * 0.64);
+      function xPos(i) { return n === 1 ? padL + plotW / 2 : padL + (i + 0.5) * slotW; }
+      function yPos(v) { return padT + (1 - Math.max(0, v) / yMax) * plotH; }
+
+      const last = pts[n - 1];
+      let svg = '';
+      for (let t = 0; t <= 4; t++) {
+        const v = (yMax / 4) * t;
+        const y = yPos(v);
+        svg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#18181B' : '#ECECEC') + '" stroke-width="1"/>';
+        svg += '<text x="' + (padL - 7) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="' + (t === 0 ? '#111827' : '#737373') + '">' + fmtInt(v) + '</text>';
+      }
+      svg += '<text x="' + padL + '" y="16" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="#111827">' + escText(title) + '</text>';
+      svg += '<text x="' + (W - padR) + '" y="16" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#1E40AF">' + escText(fmtInt(last.tot) + ' DAU · Ø ' + Math.round(last.ma7)) + '</text>';
+      svg += '<text x="' + padL + '" y="33" font-family="IBM Plex Mono, monospace" font-size="10.5">' +
+        '<tspan fill="#1E40AF" font-weight="600">' + escText(isDe ? '■ Wiederkehrend' : '■ Returning') + '</tspan>   ' +
+        '<tspan fill="#15803D" font-weight="600">' + escText(isDe ? '■ Neu' : '■ New') + '</tspan>   ' +
+        '<tspan fill="#000000" font-weight="600">' + escText(isDe ? '━ 7T-Ø' : '━ 7D MA') + '</tspan>' +
+      '</text>';
+
+      pts.forEach(function (p, i) {
+        const cx = xPos(i);
+        const bx = cx - barW / 2;
+        if (p.ret > 0) {
+          const h1 = Math.max(1.5, baseY - yPos(p.ret));
+          svg += '<rect x="' + bx.toFixed(1) + '" y="' + (baseY - h1).toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + h1.toFixed(1) + '" fill="#1E40AF" fill-opacity="0.86"/>';
+        }
+        if (p.nw > 0) {
+          const yBot = yPos(p.ret);
+          const yTop = yPos(p.ret + p.nw);
+          const h2 = Math.max(1.5, yBot - yTop);
+          svg += '<rect x="' + bx.toFixed(1) + '" y="' + (yBot - h2).toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + h2.toFixed(1) + '" fill="#15803D" fill-opacity="0.88"/>';
+        }
+      });
+
+      const maStr = pts.map(function (p, i) { return xPos(i).toFixed(1) + ',' + yPos(p.ma7).toFixed(1); }).join(' ');
+      if (n >= 2) {
+        svg += '<polyline fill="none" stroke="#FFFFFF" stroke-width="3.6" points="' + maStr + '"/>';
+        svg += '<polyline fill="none" stroke="#000000" stroke-width="1.8" points="' + maStr + '"/>';
+      }
+
+      // Highlight organic peak event (e.g. Dec 10 Timelock Unlock) if inside window
+      const peakEvt = as.organic_peak_event;
+      if (peakEvt && peakEvt.date_utc) {
+        const pIdx = pts.findIndex(function (p) { return p.d === peakEvt.date_utc; });
+        if (pIdx >= 0) {
+          const px = xPos(pIdx);
+          const py = yPos(pts[pIdx].tot);
+          const anchor = px > W - 180 ? 'end' : 'start';
+          const lx = anchor === 'end' ? (px - 6) : (px + 6);
+          svg += '<text x="' + lx.toFixed(1) + '" y="' + Math.max(padT + 12, py + 2).toFixed(1) + '" text-anchor="' + anchor + '" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600" fill="#B45309" paint-order="stroke" stroke="#FFFFFF" stroke-width="2.5">' + escText(fmtDayShort(peakEvt.date_utc).toUpperCase() + ': ' + fmtInt(pts[pIdx].tot) + ' (TIMELOCK)') + '</text>';
+        }
+      }
+
+      pickSpacedTicks(n, xPos, 88).forEach(function (i) {
+        const cx = xPos(i);
+        svg += '<line x1="' + cx.toFixed(1) + '" y1="' + baseY + '" x2="' + cx.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="#18181B" stroke-width="1"/>';
+        svg += '<text x="' + cx.toFixed(1) + '" y="' + (H - 9) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#525252">' + escText(fmtDayShort(pts[i].d)) + '</text>';
+      });
+
+      pts.forEach(function (p, i) {
+        const cx = xPos(i);
+        const rx = Math.max(padL, cx - slotW / 2);
+        const rw = Math.min(W - padR, cx + slotW / 2) - rx;
+        const tipRows = [
+          [isDe ? 'Organische DAU' : 'Organic DAU Total', fmtInt(p.tot), '#000000'],
+          [isDe ? 'Wiederkehrende Wallets' : 'Returning Wallets', fmtInt(p.ret), '#1E40AF'],
+          [isDe ? 'Neue Wallets' : 'New Wallets', fmtInt(p.nw), '#15803D'],
+          [isDe ? '7T-Durchschnitt' : '7D Moving Avg', p.ma7.toFixed(1), '#000000']
+        ];
+        svg +=
+          '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(formatDateWithWeekday(p.d, lang)) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
+            '<rect x="' + rx.toFixed(1) + '" y="' + padT + '" width="' + Math.max(2, rw).toFixed(1) + '" height="' + plotH + '" fill="transparent"/>' +
+            '<line class="chart-cursor-line" x1="' + cx.toFixed(1) + '" y1="' + padT + '" x2="' + cx.toFixed(1) + '" y2="' + baseY + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '</g>';
+      });
+      return wrapSvg(svg, title);
+    }
+
+    /* ======================================================================
+       KIND 11: 'gasless' — Real-World 99.1% vs. Mainnet Sponsored TX Share
+       ====================================================================== */
+    if (kind === 'gasless') {
+      const title = isDe ? 'GASLESS UX · GESPONSORTER TX-ANTEIL (30T)' : 'GASLESS UX · SPONSORED TX SHARE (30D)';
+      const gs = snap.gas_sponsorship || {};
+      const s30 = gs.summary_30d || {};
+      if (s30.real_world_gasless_pct == null && s30.gasless_ptb_pct == null) return renderGalleryEmpty(title);
+
+      const rwPct = Number(s30.real_world_gasless_pct || 0);
+      const allPct = Number(s30.gasless_ptb_pct || 0);
+      const orgPct = Number(s30.organic_gasless_pct || 0);
+      const defiPct = Number(s30.defi_gasless_pct || 0);
+      const rwSubIota = Number(gs.real_world_30d_subsidy_iota || 0);
+
+      const rows = [
+        {
+          label: isDe ? 'Realwirtschafts-Projekte' : 'Real-World Projects',
+          val: rwPct,
+          valText: rwPct.toFixed(1) + '% (' + fmtCompactAxis(s30.real_world_gasless_tx || 0) + ' / ' + fmtCompactAxis(s30.real_world_tx || 0) + ' TX)',
+          color: '#15803D',
+          emphasis: true,
+          tipRows: [
+            [isDe ? 'Gasless-Anteil (RW)' : 'RW Gasless Share', rwPct.toFixed(2) + '%', '#15803D'],
+            [isDe ? 'Gesponserte TX' : 'Sponsored TX', fmtInt(s30.real_world_gasless_tx || 0), '#111827'],
+            [isDe ? 'Gesamt-TX (30T)' : 'Total Segment TX', fmtInt(s30.real_world_tx || 0), '#525252'],
+            [isDe ? '30T RW-Subvention' : '30D RW Subsidy', fmtIotaExact(rwSubIota, 2), '#B45309']
+          ]
+        },
+        {
+          label: isDe ? 'Alle Mainnet PTBs (inkl. HFT)' : 'All Fee-Paying PTBs (incl. HFT)',
+          val: allPct,
+          valText: allPct.toFixed(2) + '% (' + fmtCompactAxis(s30.gasless_ptb_tx || 0) + ' TX)',
+          color: '#1E40AF',
+          tipRows: [
+            [isDe ? 'Mainnet Gasless-Anteil' : 'Mainnet Gasless Share', allPct.toFixed(2) + '%', '#1E40AF'],
+            [isDe ? 'Gesponserte PTBs' : 'Sponsored PTBs', fmtInt(s30.gasless_ptb_tx || 0), '#111827'],
+            [isDe ? 'Alle PTBs (30T)' : 'Total PTBs (30D)', fmtInt(s30.fee_paying_ptb_tx || 0), '#525252']
+          ]
+        },
+        {
+          label: isDe ? 'Organische Non-HFT PTBs' : 'Organic Non-HFT PTBs',
+          val: orgPct,
+          valText: orgPct.toFixed(1) + '% (' + fmtCompactAxis(s30.organic_gasless_tx || 0) + ' / ' + fmtCompactAxis(s30.organic_ptb_tx || 0) + ')',
+          color: '#0F766E',
+          tipRows: [
+            [isDe ? 'Organischer Anteil' : 'Organic Sponsored Share', orgPct.toFixed(2) + '%', '#0F766E'],
+            [isDe ? 'Gesponserte Org. TX' : 'Sponsored Organic TX', fmtInt(s30.organic_gasless_tx || 0), '#111827'],
+            [isDe ? 'Alle Org. TX (30T)' : 'Total Organic TX', fmtInt(s30.organic_ptb_tx || 0), '#525252']
+          ]
+        },
+        {
+          label: isDe ? 'DeFi & Bridges (Nutzer zahlt selbst)' : 'DeFi & Bridges (User-Paid Gas)',
+          val: defiPct,
+          valText: defiPct.toFixed(2) + '% (' + fmtInt(s30.defi_gasless_tx || 0) + ' / ' + fmtCompactAxis(s30.defi_tx || 0) + ')',
+          color: '#64748B',
+          tipRows: [
+            [isDe ? 'DeFi Gasless-Anteil' : 'DeFi Gasless Share', defiPct.toFixed(2) + '%', '#64748B'],
+            [isDe ? 'Gesponserte DeFi-TX' : 'Sponsored DeFi TX', fmtInt(s30.defi_gasless_tx || 0), '#111827'],
+            [isDe ? 'Alle DeFi-TX (30T)' : 'Total DeFi TX', fmtInt(s30.defi_tx || 0), '#525252']
+          ]
+        }
+      ];
+
+      return renderHorizontalGallery({
+        title: title,
+        rightKicker: (isDe ? '30T RW-KOSTEN: ' : '30D RW SUBSIDY: ') + fmtIotaExact(rwSubIota, 0),
+        rightKickerColor: '#15803D',
+        legendHtml: '<tspan fill="#15803D" font-weight="600">■ ' + rwPct.toFixed(1) + '% RW</tspan>   <tspan fill="#1E40AF" font-weight="600">■ ' + allPct.toFixed(1) + '% Mainnet</tspan>   <tspan fill="#0F766E" font-weight="600">■ ' + orgPct.toFixed(1) + '% Organic</tspan>',
+        rows: rows,
+        maxVal: 100,
+        aria: title
+      });
+    }
+
+    /* ======================================================================
+       KIND 12: 'names' — .iota Monthly Expiration Cliff Highlighting Q1 2027
+       ====================================================================== */
+    if (kind === 'names') {
+      const title = isDe ? '.iota ABLAUF-KLIPPE · MONATLICHE VERLÄNGERUNG' : '.iota EXPIRATION CLIFF · MONTHLY RENEWALS';
+      const ins = snap.ecosystem_iota_names || {};
+      const rawZoom = Array.isArray(ins.expiration_monthly_zoom) ? ins.expiration_monthly_zoom : [];
+      const futZoom = rawZoom.filter(function (r) { return r && r.month_utc && r.month_utc >= '2027-01'; });
+      const rows = futZoom.length ? futZoom : rawZoom;
+      if (!rows.length) return renderGalleryEmpty(title);
+
+      const padL = 50;
+      const padR = 16;
+      const padT = 48;
+      const padB = 30;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const baseY = padT + plotH;
+      const n = rows.length;
+      const activeTot = Number(ins.active_total || ins.active_names || 3111);
+      const cliffCnt = Number(ins.q1_2027_cliff_count || 0);
+      const cliffPct = Number(ins.q1_2027_cliff_share_pct || 0);
+      const maxR = Math.max.apply(null, rows.map(function (r) { return Number(r.all_records || r.top_level || 0); }).concat([10]));
+      const yMax = niceCeilingDiv4(maxR * 1.14);
+      const slotW = plotW / n;
+      const barW = Math.min(28, Math.max(8, slotW * 0.62));
+      function xPos(i) { return n === 1 ? padL + plotW / 2 : padL + (i + 0.5) * slotW; }
+      function yPos(v) { return padT + (1 - Math.max(0, v) / yMax) * plotH; }
+
+      let svg = '';
+      for (let t = 0; t <= 4; t++) {
+        const v = (yMax / 4) * t;
+        const y = yPos(v);
+        svg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#18181B' : '#ECECEC') + '" stroke-width="1"/>';
+        svg += '<text x="' + (padL - 8) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="' + (t === 0 ? '#111827' : '#737373') + '">' + fmtCompactAxis(v) + '</text>';
+      }
+      svg += '<text x="' + padL + '" y="16" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="#111827">' + escText(title) + '</text>';
+      svg += '<text x="' + (W - padR) + '" y="16" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#DC2626">' + escText('Q1 2027: ' + cliffPct.toFixed(1) + '% (' + fmtInt(cliffCnt) + ')') + '</text>';
+      svg += '<text x="' + padL + '" y="33" font-family="IBM Plex Mono, monospace" font-size="10.5">' +
+        '<tspan fill="#DC2626" font-weight="600">' + escText(isDe ? '■ Jan \'27 Spitze' : '■ Jan \'27 Peak') + '</tspan>   ' +
+        '<tspan fill="#B45309" font-weight="600">■ Feb–Mar \'27</tspan>   ' +
+        '<tspan fill="#1E40AF" font-weight="600">' + escText(isDe ? '■ Spätere Jahre' : '■ Later Renewals') + '</tspan>' +
+      '</text>';
+
+      rows.forEach(function (r, i) {
+        const val = Number(r.all_records || r.top_level || 0);
+        const cx = xPos(i);
+        const bh = Math.max(val > 0 ? 2 : 0, baseY - yPos(val));
+        const isJan27 = r.month_utc === '2027-01';
+        const isQ1 = r.month_utc >= '2027-01' && r.month_utc <= '2027-03';
+        const col = isJan27 ? '#DC2626' : isQ1 ? '#B45309' : '#1E40AF';
+        svg += '<rect x="' + (cx - barW / 2).toFixed(1) + '" y="' + (baseY - bh).toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + bh.toFixed(1) + '" fill="' + col + '" fill-opacity="0.88"/>';
+        if (isJan27) {
+          svg += '<text x="' + (cx + barW / 2 + 8).toFixed(1) + '" y="' + Math.max(padT + 14, baseY - bh + 14).toFixed(1) + '" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#DC2626">' + escText('◀ ' + fmtInt(val) + (isDe ? ' Namen laufen ab' : ' names expire')) + '</text>';
+        }
+      });
+
+      pickSpacedTicks(n, xPos, 86).forEach(function (i) {
+        const cx = xPos(i);
+        svg += '<line x1="' + cx.toFixed(1) + '" y1="' + baseY + '" x2="' + cx.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="#18181B" stroke-width="1"/>';
+        svg += '<text x="' + cx.toFixed(1) + '" y="' + (H - 9) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#525252">' + escText(fmtYmCompact(rows[i].month_utc)) + '</text>';
+      });
+
+      rows.forEach(function (r, i) {
+        const cx = xPos(i);
+        const rx = Math.max(padL, cx - slotW / 2);
+        const rw = Math.min(W - padR, cx + slotW / 2) - rx;
+        const val = Number(r.all_records || 0);
+        const share = activeTot > 0 ? (val / activeTot) * 100 : 0;
+        const tipRows = [
+          [isDe ? 'Ablaufende Einträge' : 'Expiring Records', fmtInt(val), r.month_utc <= '2027-03' ? '#DC2626' : '#1E40AF'],
+          [isDe ? 'Top-Level .iota' : 'Top-Level .iota', fmtInt(r.top_level || 0), '#111827'],
+          [isDe ? 'Anteil aktiver Namen' : 'Share of Active Registry', share.toFixed(1) + '%', '#525252']
+        ];
+        svg +=
+          '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(fmtYmCompact(r.month_utc) + ' · .iota Registry') + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
+            '<rect x="' + rx.toFixed(1) + '" y="' + padT + '" width="' + Math.max(2, rw).toFixed(1) + '" height="' + plotH + '" fill="transparent"/>' +
+            '<line class="chart-cursor-line" x1="' + cx.toFixed(1) + '" y1="' + padT + '" x2="' + cx.toFixed(1) + '" y2="' + baseY + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '</g>';
+      });
+      return wrapSvg(svg, title);
+    }
+
+    /* ======================================================================
+       KIND 13: 'realmarkets' — 30D Active Accounts & v7 Fee Yield Step-Up
+       ====================================================================== */
+    if (kind === 'realmarkets') {
+      const title = isDe ? 'REAL MARKETS · AKTIVE KONTEN & v7 FEE-YIELD' : 'REAL MARKETS · ACTIVE ACCOUNTS & v7 FEE YIELD';
+      const rmf = sh.real_markets_forensics || {};
+      const allDays = (Array.isArray(rmf.all_time_daily_series) ? rmf.all_time_daily_series : []).filter(function (r) {
+        return r && r.d && (!partialDay || r.d !== partialDay);
+      });
+      const rows = allDays.slice(-30);
+      if (!rows.length) return renderGalleryEmpty(title);
+
+      const v7Sum = rmf.v7_anomaly_summary || {};
+      const v7Date = String(v7Sum.cutover_utc || '2026-12-17').slice(0, 10);
+      const mult = Number(v7Sum.fee_yield_multiplier || 0);
+      const padL = 42;
+      const padR = 46;
+      const padT = 48;
+      const padB = 30;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const baseY = padT + plotH;
+      const n = rows.length;
+
+      const maxAccts = Math.max.apply(null, rows.map(function (r) { return Number(r.active_accounts || 0); }).concat([10]));
+      const maxBps = Math.max.apply(null, rows.map(function (r) { return Number(r.fee_bps || 0); }).concat([1]));
+      const yMaxA = niceCeilingDiv4(maxAccts * 1.18);
+      const yMaxB = Math.max(1.6, Math.ceil(maxBps * 1.2 * 2) / 2);
+      const slotW = plotW / n;
+      const barW = Math.max(5, slotW * 0.62);
+      function xPos(i) { return n === 1 ? padL + plotW / 2 : padL + (i + 0.5) * slotW; }
+      function yAcct(v) { return padT + (1 - Math.max(0, v) / yMaxA) * plotH; }
+      function yBps(v) { return padT + (1 - Math.max(0, v) / yMaxB) * plotH; }
+
+      const last = rows[n - 1];
+      let svg = '';
+      for (let t = 0; t <= 4; t++) {
+        const va = (yMaxA / 4) * t;
+        const vb = (yMaxB / 4) * t;
+        const y = yAcct(va);
+        svg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#18181B' : '#ECECEC') + '" stroke-width="1"/>';
+        svg += '<text x="' + (padL - 7) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="' + (t === 0 ? '#111827' : '#737373') + '">' + fmtInt(va) + '</text>';
+        svg += '<text x="' + (W - padR + 7) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="' + (t === 0 ? '#111827' : '#B45309') + '">' + vb.toFixed(1) + 'bp</text>';
+      }
+      svg += '<text x="' + padL + '" y="16" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="#111827">' + escText(title) + '</text>';
+      svg += '<text x="' + (W - padR) + '" y="16" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#15803D">' + escText((mult > 0 ? (mult.toFixed(1) + '× FEE · ') : '') + fmtInt(last.active_accounts || 0) + (isDe ? ' KONTEN' : ' ACCTS')) + '</text>';
+      svg += '<text x="' + padL + '" y="33" font-family="IBM Plex Mono, monospace" font-size="10.5">' +
+        '<tspan fill="#1E40AF" font-weight="600">' + escText(isDe ? '■ Konten (vor v7)' : '■ Accts (pre-v7)') + '</tspan>   ' +
+        '<tspan fill="#15803D" font-weight="600">' + escText(isDe ? '■ Post-v7' : '■ Post-v7') + '</tspan>   ' +
+        '<tspan fill="#B45309" font-weight="600">' + escText(isDe ? '━ Fee-Yield (bps)' : '━ Fee Yield (bps)') + '</tspan>' +
+      '</text>';
+
+      const v7Idx = rows.findIndex(function (r) { return r.is_v7_cutover || r.d >= v7Date; });
+      if (v7Idx > 0) {
+        const vx = xPos(v7Idx) - slotW / 2;
+        svg += '<line x1="' + vx.toFixed(1) + '" y1="' + padT + '" x2="' + vx.toFixed(1) + '" y2="' + baseY + '" stroke="#B45309" stroke-width="1.2" stroke-dasharray="4 3"/>';
+        svg += '<text x="' + (vx - 6).toFixed(1) + '" y="' + (padT + 14) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600" fill="#B45309" paint-order="stroke" stroke="#FFFFFF" stroke-width="2.5">v7 UPGRADE →</text>';
+      }
+
+      rows.forEach(function (r, i) {
+        const cx = xPos(i);
+        const bh = Math.max(1.5, baseY - yAcct(r.active_accounts || 0));
+        const post = r.d >= v7Date;
+        svg += '<rect x="' + (cx - barW / 2).toFixed(1) + '" y="' + (baseY - bh).toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + bh.toFixed(1) + '" fill="' + (post ? '#15803D' : '#1E40AF') + '" fill-opacity="0.84"/>';
+      });
+
+      const bpsStr = rows.map(function (r, i) { return xPos(i).toFixed(1) + ',' + yBps(r.fee_bps || 0).toFixed(1); }).join(' ');
+      if (n >= 2) {
+        svg += '<polyline fill="none" stroke="#FFFFFF" stroke-width="3.4" points="' + bpsStr + '"/>';
+        svg += '<polyline fill="none" stroke="#B45309" stroke-width="1.9" points="' + bpsStr + '"/>';
+      }
+      svg += '<rect x="' + (xPos(n - 1) - 3).toFixed(1) + '" y="' + (yBps(last.fee_bps || 0) - 3).toFixed(1) + '" width="6" height="6" fill="#B45309" stroke="#FFFFFF" stroke-width="1"/>';
+
+      pickSpacedTicks(n, xPos, 88).forEach(function (i) {
+        const cx = xPos(i);
+        svg += '<line x1="' + cx.toFixed(1) + '" y1="' + baseY + '" x2="' + cx.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="#18181B" stroke-width="1"/>';
+        svg += '<text x="' + cx.toFixed(1) + '" y="' + (H - 9) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#525252">' + escText(fmtDayShort(rows[i].d)) + '</text>';
+      });
+
+      rows.forEach(function (r, i) {
+        const cx = xPos(i);
+        const rx = Math.max(padL, cx - slotW / 2);
+        const rw = Math.min(W - padR, cx + slotW / 2) - rx;
+        const tipRows = [
+          [isDe ? 'Aktive Trader-Konten' : 'Active Trading Accounts', fmtInt(r.active_accounts || 0), r.d >= v7Date ? '#15803D' : '#1E40AF'],
+          [isDe ? 'Effektiver Fee-Yield' : 'Effective Fee Yield', Number(r.fee_bps || 0).toFixed(2) + ' bps', '#B45309'],
+          [isDe ? 'Tages-Volumen' : 'Daily Notional', fmtUsdShort(r.notional_usd || 0), '#111827'],
+          [isDe ? 'Gebühren (Tag)' : 'Daily Fees', fmtUsdShort(r.fee_usd || 0) + ' (' + fmtInt(r.fills || 0) + ' Fills)', '#525252']
+        ];
+        svg +=
+          '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(formatDateWithWeekday(r.d, lang)) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
+            '<rect x="' + rx.toFixed(1) + '" y="' + padT + '" width="' + Math.max(2, rw).toFixed(1) + '" height="' + plotH + '" fill="transparent"/>' +
+            '<line class="chart-cursor-line" x1="' + cx.toFixed(1) + '" y1="' + padT + '" x2="' + cx.toFixed(1) + '" y2="' + baseY + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
+          '</g>';
+      });
+      return wrapSvg(svg, title);
+    }
+
+    /* ======================================================================
+       KIND 14: 'pools' — Top Pools Finance MTM TVL & 30D Volume Gallery Bars
+       ====================================================================== */
+    if (kind === 'pools') {
+      const title = isDe ? 'POOLS FINANCE · TOP-POOLS (MTM TVL & 30T VOL.)' : 'POOLS FINANCE · TOP POOLS (MTM TVL & 30D VOL.)';
+      const pf = (snap.defi_deep_dive && snap.defi_deep_dive.pools_finance) || {};
+      const list = (Array.isArray(pf.pools) ? pf.pools : []).slice().sort(function (a, b) {
+        return Number(b.mtm_tvl_usd || 0) - Number(a.mtm_tvl_usd || 0);
+      }).slice(0, 5);
+      if (!list.length) return renderGalleryEmpty(title);
+
+      const maxTvl = Math.max.apply(null, list.map(function (p) { return Number(p.mtm_tvl_usd || 0); }).concat([1]));
+      const totMtm = Number(pf.mtm_tvl_usd || list.reduce(function (a, b) { return a + Number(b.mtm_tvl_usd || 0); }, 0));
+
+      const rows = list.map(function (p) {
+        const tvl = Number(p.mtm_tvl_usd || 0);
+        const vol30 = Number(p.volume_30d_usd || 0);
+        const isVusd = String(p.pair || '').toUpperCase().indexOf('VUSD') !== -1;
+        const col = isVusd ? '#B45309' : '#1E40AF';
+        const tipRows = [
+          ['MTM TVL', fmtUsdExact(tvl), col],
+          [isDe ? '30T Swap-Volumen' : '30D Swap Volume', fmtUsdExact(vol30), '#15803D'],
+          [isDe ? '30T Swaps / Trader' : '30D Swaps / Swappers', fmtInt(p.swaps_30d || 0) + ' / ' + fmtInt(p.unique_swappers_30d || 0), '#525252']
+        ];
+        if (p.spot_price_label) tipRows.push([isDe ? 'Pool-Spotpreis' : 'Pool Spot Price', String(p.spot_price_label), '#111827']);
+        return {
+          label: String(p.pair || 'Pool') + (isVusd && p.peg_deviation_pct != null ? (' (' + Number(p.peg_deviation_pct).toFixed(1) + '% Peg)') : ''),
+          val: tvl,
+          valText: fmtUsdShort(tvl) + ' TVL · ' + fmtUsdShort(vol30) + ' 30D',
+          color: col,
+          subBarPct: maxTvl > 0 ? Math.min(1, vol30 / maxTvl) : 0,
+          subBarColor: '#15803D',
+          tipTitle: String(p.pair || 'Pool') + ' · Pools Finance',
+          tipRows: tipRows
+        };
+      });
+
+      return renderHorizontalGallery({
+        title: title,
+        rightKicker: 'MTM TVL: ' + fmtUsdShort(totMtm),
+        rightKickerColor: '#1E40AF',
+        legendHtml: '<tspan fill="#1E40AF" font-weight="600">■ MTM TVL</tspan>   <tspan fill="#B45309" font-weight="600">■ vUSD Depeg Pool</tspan>   <tspan fill="#15803D" font-weight="600">' + escText(isDe ? '▬ 30T Volumen' : '▬ 30D Volume') + '</tspan>',
+        rows: rows,
+        maxVal: maxTvl,
+        aria: title
+      });
+    }
+
+    return renderGalleryEmpty(isDe ? 'KOMPAKT-GRAFIK' : 'COMPACT HERO CHART');
+  }
+
   global.IOTA_CHARTS = {
     formatDateWithWeekday: formatDateWithWeekday,
     formatDateWithWeekdayShort: formatDateWithWeekdayShort,
@@ -6097,7 +7656,8 @@
     renderIotaNamesExpirationChart: renderIotaNamesExpirationChart,
     renderGasPercentilesChart: renderGasPercentilesChart,
     renderFrameworksStackedChart: renderFrameworksStackedChart,
-    renderSalusTradeTimelineChart: renderSalusTradeTimelineChart
+    renderSalusTradeTimelineChart: renderSalusTradeTimelineChart,
+    renderCompactHeroChart: renderCompactHeroChart
   };
   global.IotaCharts = global.IOTA_CHARTS;
 })(typeof window !== 'undefined' ? window : globalThis);

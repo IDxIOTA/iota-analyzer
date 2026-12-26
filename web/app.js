@@ -114,7 +114,12 @@
     salusV1Filter: 'all',
     salusAlertsOpen: false,
     salusPushEnabled: false,
-    siteAlertFilter: 'all'
+    siteAlertFilter: 'all',
+    openDrawers: {},
+    valShowAll: false,
+    usdt0ShowAll: false,
+    poolsShowAll: false,
+    gaslessShowAll: false
   };
 
   const DONUT_PALETTE = [
@@ -1630,6 +1635,261 @@
   }
 
   /* ------------------------------------------------------------------------
+     Wave 7: Swiss Gallery Paper Helpers (R04-A, R05-B, R06-C, Progressive Drawers)
+     ------------------------------------------------------------------------ */
+  function renderCompactChartSafe(kind) {
+    const fn = (window.IOTA_CHARTS && typeof window.IOTA_CHARTS.renderCompactHeroChart === 'function')
+      ? window.IOTA_CHARTS.renderCompactHeroChart
+      : (window.IotaCharts && typeof window.IotaCharts.renderCompactHeroChart === 'function')
+        ? window.IotaCharts.renderCompactHeroChart
+        : null;
+    if (!fn || !STATE.data) return '';
+    try {
+      const svg = fn(kind, STATE.data, { lang: STATE.lang });
+      return svg ? '<div class="compact-chart-frame">' + svg + '</div>' : '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function renderHowToReadDrawer(id, takeaway, bodyText) {
+    const key = 'htr:' + id;
+    const isOpen = Boolean(STATE.openDrawers[key]);
+    const lines = String(bodyText || '').split('\n').map(function (ln) {
+      return ln.replace(/^[•\-]\s*/, '').trim();
+    }).filter(Boolean);
+    const bodyHtml = lines.length > 1
+      ? '<ul class="how-to-read-list">' + lines.map(function (ln) { return '<li>' + escHtml(ln) + '</li>'; }).join('') + '</ul>'
+      : '<p style="margin:0;">' + escHtml(bodyText || '') + '</p>';
+    return (
+      '<div class="how-to-read-wrap" data-howread-id="' + escHtml(id) + '">' +
+        '<div class="how-to-read-row">' +
+          '<div class="how-to-read-takeaway">' + escHtml(takeaway || '') + '</div>' +
+          '<button type="button" class="how-to-read-btn" data-howread-toggle="' + escHtml(id) + '" aria-expanded="' + (isOpen ? 'true' : 'false') + '" aria-controls="howread-body-' + escHtml(id) + '">' +
+            escHtml(isOpen ? t('w7.howReadClose') : t('w7.howReadOpen')) +
+          '</button>' +
+        '</div>' +
+        '<div class="how-to-read-drawer" id="howread-body-' + escHtml(id) + '"' + (isOpen ? '' : ' hidden') + '>' +
+          bodyHtml +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function renderSplitOpener(opts) {
+    const facts = opts.facts || [];
+    const factsHtml = facts.length
+      ? '<div class="focus-facts-3">' +
+          facts.slice(0, 3).map(function (f) {
+            return (
+              '<div class="focus-fact">' +
+                '<div class="focus-fact-lbl">' + escHtml(f.label) + '</div>' +
+                '<div class="focus-fact-val ' + escHtml(f.cls || '') + '">' + escHtml(f.val) + '</div>' +
+                (f.sub ? '<div class="focus-fact-sub">' + escHtml(f.sub) + '</div>' : '') +
+              '</div>'
+            );
+          }).join('') +
+        '</div>'
+      : '';
+    const chartHtml = opts.chartKind ? renderCompactChartSafe(opts.chartKind) : (opts.rightHtml || '');
+    const htrHtml = opts.htrId ? renderHowToReadDrawer(opts.htrId, opts.htrTake, opts.htrBody) : '';
+    return (
+      '<div class="split-opener" id="' + escHtml(opts.id || '') + '">' +
+        '<div class="split-opener-left">' +
+          (opts.kicker ? '<div class="sec-kicker">' + escHtml(opts.kicker) + '</div>' : '') +
+          '<div class="split-opener-title-row">' +
+            '<h1 class="split-opener-title">' + escHtml(opts.title || '') + '</h1>' +
+            (opts.badgeHtml || '') +
+          '</div>' +
+          (opts.intro ? '<p class="split-opener-intro">' + escHtml(opts.intro) + '</p>' : '') +
+          factsHtml +
+          (opts.actionsHtml ? '<div class="split-opener-actions">' + opts.actionsHtml + '</div>' : '') +
+        '</div>' +
+        '<div class="split-opener-right">' +
+          chartHtml +
+          htrHtml +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function renderProgDrawer(opts) {
+    const id = opts.id;
+    const isOpen = Boolean(STATE.openDrawers[id]);
+    return (
+      '<div class="prog-drawer" id="' + escHtml(opts.wrapperId || ('drawer-' + id)) + '">' +
+        '<button type="button" class="prog-drawer-btn" data-prog-drawer="' + escHtml(id) + '" aria-expanded="' + (isOpen ? 'true' : 'false') + '" aria-controls="prog-body-' + escHtml(id) + '">' +
+          '<div class="prog-drawer-left">' +
+            (opts.kicker ? '<div class="prog-drawer-kicker">' + escHtml(opts.kicker) + '</div>' : '') +
+            '<div class="prog-drawer-title">' + escHtml(opts.title) + '</div>' +
+          '</div>' +
+          '<div class="prog-drawer-right">' +
+            (opts.meta ? '<span class="prog-drawer-meta">' + escHtml(opts.meta) + '</span>' : '') +
+            '<span class="prog-drawer-cue">' + escHtml(isOpen ? t('w7.drawerCollapse') : t('w7.drawerExpand')) + '</span>' +
+          '</div>' +
+        '</button>' +
+        '<div class="prog-drawer-body" id="prog-body-' + escHtml(id) + '"' + (isOpen ? '' : ' hidden') + '>' +
+          (opts.bodyHtml || '') +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function getActiveTopChapter() {
+    if (STATE.realMarketsOpen) return 'defi';
+    if (STATE.activeDeepDive) {
+      if (
+        STATE.activeDeepDive === '#network/wallets-builders' ||
+        STATE.activeDeepDive === '#network/gasless-ux' ||
+        STATE.activeDeepDive === '#ecosystem/iota-names'
+      ) {
+        return 'exchanges';
+      }
+      return 'defi';
+    }
+    if (STATE.activeTab === 'whales') return 'exchanges';
+    return STATE.activeTab || 'overview';
+  }
+
+  function renderSubpageNavBar() {
+    const bar = document.getElementById('subpage-nav-bar');
+    if (!bar || !STATE.data) return;
+
+    const showRm = STATE.realMarketsOpen;
+    const ddRoute = !showRm ? STATE.activeDeepDive : null;
+    const chapter = getActiveTopChapter();
+
+    // 1. Project Dossier Breadcrumb Bar
+    if (!showRm && !ddRoute && STATE.activeTab === 'realworld' && STATE.selectedEntityId) {
+      const entRec = findEntityRecord(STATE.selectedEntityId);
+      const entObj = entRec && entRec.entity ? entRec.entity : entRec;
+      const dirObj = (STATE.data.entity_directory || {})[STATE.selectedEntityId];
+      const entName = (entObj && entObj.name) || (dirObj && dirObj.name) || STATE.selectedEntityId;
+      bar.hidden = false;
+      bar.innerHTML =
+        '<div class="container subpage-nav-inner">' +
+          '<nav class="breadcrumb-trail" aria-label="Breadcrumb">' +
+            '<button type="button" class="bc-link" data-sub-tab="overview">' + escHtml(t('w7.bcHome')) + '</button>' +
+            '<span class="bc-sep">›</span>' +
+            '<button type="button" class="bc-link" data-sub-back="realworld">' + escHtml(t('w7.bcRealWorld')) + '</button>' +
+            '<span class="bc-sep">›</span>' +
+            '<span class="bc-current">' + escHtml(entName) + '</span>' +
+          '</nav>' +
+          '<div class="subpage-links">' +
+            '<button type="button" class="subpage-link" data-sub-back="realworld">' + escHtml(t('w7.backToRw')) + '</button>' +
+          '</div>' +
+        '</div>';
+      return;
+    }
+
+    // 2. Wallet Dossier Breadcrumb Bar
+    if (!showRm && !ddRoute && STATE.activeTab === 'whales' && STATE.selectedWalletId) {
+      const w = findWalletRecord(STATE.selectedWalletId);
+      const wName = w ? w.label : STATE.selectedWalletId;
+      bar.hidden = false;
+      bar.innerHTML =
+        '<div class="container subpage-nav-inner">' +
+          '<nav class="breadcrumb-trail" aria-label="Breadcrumb">' +
+            '<button type="button" class="bc-link" data-sub-tab="overview">' + escHtml(t('w7.bcHome')) + '</button>' +
+            '<span class="bc-sep">›</span>' +
+            '<button type="button" class="bc-link" data-sub-tab="exchanges">' + escHtml(t('w7.bcExchanges')) + '</button>' +
+            '<span class="bc-sep">›</span>' +
+            '<button type="button" class="bc-link" data-sub-back="whales">' + escHtml(t('w7.subExWhales')) + '</button>' +
+            '<span class="bc-sep">›</span>' +
+            '<span class="bc-current">' + escHtml(wName) + '</span>' +
+          '</nav>' +
+          '<div class="subpage-links">' +
+            '<button type="button" class="subpage-link" data-sub-back="whales">' + escHtml(t('w7.backToWhales')) + '</button>' +
+          '</div>' +
+        '</div>';
+      return;
+    }
+
+    // 3. Validator Dossier Breadcrumb Bar
+    if (!showRm && !ddRoute && STATE.activeTab === 'monetary' && STATE.selectedValidatorAddr) {
+      const v = findValidatorRecord(STATE.selectedValidatorAddr);
+      const vName = v ? v.name : shortAddr(STATE.selectedValidatorAddr);
+      bar.hidden = false;
+      bar.innerHTML =
+        '<div class="container subpage-nav-inner">' +
+          '<nav class="breadcrumb-trail" aria-label="Breadcrumb">' +
+            '<button type="button" class="bc-link" data-sub-tab="overview">' + escHtml(t('w7.bcHome')) + '</button>' +
+            '<span class="bc-sep">›</span>' +
+            '<button type="button" class="bc-link" data-sub-back="monetary">' + escHtml(t('w7.bcMonetary')) + '</button>' +
+            '<span class="bc-sep">›</span>' +
+            '<span class="bc-current">' + escHtml(vName) + '</span>' +
+          '</nav>' +
+          '<div class="subpage-links">' +
+            '<button type="button" class="subpage-link" data-sub-back="monetary">' + escHtml(t('w7.backToMon')) + '</button>' +
+          '</div>' +
+        '</div>';
+      return;
+    }
+
+    // 4. DeFi & Markets Multi-Subpage Bar (6 views)
+    if (chapter === 'defi') {
+      const items = [
+        { key: 'defi', label: t('w7.subDefiOverview'), tab: 'defi', active: !showRm && !ddRoute && STATE.activeTab === 'defi' },
+        { key: 'lst', label: t('w7.subDefiLst'), route: '#defi/lst-staking', active: ddRoute === '#defi/lst-staking' },
+        { key: 'rm', label: t('w7.subDefiRm'), route: '#real-markets', active: showRm },
+        { key: 'pools', label: t('w7.subDefiPools'), route: '#defi/pools-finance', active: ddRoute === '#defi/pools-finance' },
+        { key: 'vusd', label: t('w7.subDefiVusd'), route: '#defi/vusd-peg', active: ddRoute === '#defi/vusd-peg' },
+        { key: 'usdt0', label: t('w7.subDefiUsdt0'), route: '#bridge/usdt0', active: ddRoute === '#bridge/usdt0' }
+      ];
+      const curItem = items.find(function (it) { return it.active; }) || items[0];
+      bar.hidden = false;
+      bar.innerHTML =
+        '<div class="container subpage-nav-inner">' +
+          '<nav class="breadcrumb-trail" aria-label="Breadcrumb">' +
+            '<button type="button" class="bc-link" data-sub-tab="overview">' + escHtml(t('w7.bcHome')) + '</button>' +
+            '<span class="bc-sep">›</span>' +
+            '<button type="button" class="bc-link" data-sub-tab="defi">' + escHtml(t('w7.bcDefi')) + '</button>' +
+            (curItem.key !== 'defi' ? '<span class="bc-sep">›</span><span class="bc-current">' + escHtml(curItem.label) + '</span>' : '') +
+          '</nav>' +
+          '<div class="subpage-links" role="navigation" aria-label="DeFi &amp; Markets subpages">' +
+            items.map(function (it) {
+              const attr = it.route ? ('data-sub-route="' + escHtml(it.route) + '"') : ('data-sub-tab="' + escHtml(it.tab) + '"');
+              return '<button type="button" class="subpage-link ' + (it.active ? 'active' : '') + '" ' + attr + '>' + escHtml(it.label) + '</button>';
+            }).join('') +
+          '</div>' +
+        '</div>';
+      return;
+    }
+
+    // 5. Exchanges & Net Multi-Subpage Bar (5 views)
+    if (chapter === 'exchanges') {
+      const items = [
+        { key: 'exchanges', label: t('w7.subExFlows'), tab: 'exchanges', active: !showRm && !ddRoute && STATE.activeTab === 'exchanges' },
+        { key: 'whales', label: t('w7.subExWhales'), tab: 'whales', active: !showRm && !ddRoute && STATE.activeTab === 'whales' },
+        { key: 'wallets', label: t('w7.subExWallets'), route: '#network/wallets-builders', active: ddRoute === '#network/wallets-builders' },
+        { key: 'gasless', label: t('w7.subExGasless'), route: '#network/gasless-ux', active: ddRoute === '#network/gasless-ux' },
+        { key: 'names', label: t('w7.subExNames'), route: '#ecosystem/iota-names', active: ddRoute === '#ecosystem/iota-names' }
+      ];
+      const curItem = items.find(function (it) { return it.active; }) || items[0];
+      bar.hidden = false;
+      bar.innerHTML =
+        '<div class="container subpage-nav-inner">' +
+          '<nav class="breadcrumb-trail" aria-label="Breadcrumb">' +
+            '<button type="button" class="bc-link" data-sub-tab="overview">' + escHtml(t('w7.bcHome')) + '</button>' +
+            '<span class="bc-sep">›</span>' +
+            '<button type="button" class="bc-link" data-sub-tab="exchanges">' + escHtml(t('w7.bcExchanges')) + '</button>' +
+            (curItem.key !== 'exchanges' ? '<span class="bc-sep">›</span><span class="bc-current">' + escHtml(curItem.label) + '</span>' : '') +
+          '</nav>' +
+          '<div class="subpage-links" role="navigation" aria-label="Exchanges &amp; Net subpages">' +
+            items.map(function (it) {
+              const attr = it.route ? ('data-sub-route="' + escHtml(it.route) + '"') : ('data-sub-tab="' + escHtml(it.tab) + '"');
+              return '<button type="button" class="subpage-link ' + (it.active ? 'active' : '') + '" ' + attr + '>' + escHtml(it.label) + '</button>';
+            }).join('') +
+          '</div>' +
+        '</div>';
+      return;
+    }
+
+    bar.hidden = true;
+    bar.innerHTML = '';
+  }
+
+  /* ------------------------------------------------------------------------
      Header Telemetry & Static Labels
      ------------------------------------------------------------------------ */
   function renderHeader() {
@@ -1638,12 +1898,19 @@
     const md = STATE.data.market_and_derivatives;
     const epCount = getCompleteEpochHistory().length || 595;
 
-    document.getElementById('tele-epoch').textContent = String(nm.current_epoch.epoch_id);
-    document.getElementById('tele-validators').textContent = String(nm.current_epoch.active_validator_count);
-    document.getElementById('tele-nakamoto').textContent = String(sd.nakamoto_voting_power);
-    document.getElementById('tele-price').textContent = '$' + Number(md.spot_reference_price_usd).toFixed(4);
-    document.getElementById('tele-timestamp').textContent = fmtUtcStamp(STATE.data.meta.generated_at_utc);
-    document.getElementById('footer-sources').textContent = t('footer.sources', { epCount: epCount });
+    const elEpoch = document.getElementById('tele-epoch');
+    const elVals = document.getElementById('tele-validators');
+    const elNak = document.getElementById('tele-nakamoto');
+    const elPrice = document.getElementById('tele-price');
+    const elTs = document.getElementById('tele-timestamp');
+    const elFoot = document.getElementById('footer-sources');
+
+    if (elEpoch) elEpoch.textContent = String(nm.current_epoch.epoch_id);
+    if (elVals) elVals.textContent = String(nm.current_epoch.active_validator_count);
+    if (elNak) elNak.textContent = String(sd.nakamoto_voting_power);
+    if (elPrice) elPrice.textContent = '$' + Number(md.spot_reference_price_usd).toFixed(4);
+    if (elTs) elTs.textContent = fmtUtcStamp(STATE.data.meta.generated_at_utc);
+    if (elFoot) elFoot.textContent = t('footer.sources', { epCount: epCount });
 
     const valBtn = document.getElementById('telemetry-validators');
     if (valBtn) {
@@ -1670,6 +1937,7 @@
     if (qInp) qInp.setAttribute('placeholder', t('search.placeholder'));
 
     renderSalusAlertBell();
+    renderSubpageNavBar();
   }
 
   /* ------------------------------------------------------------------------
@@ -2109,193 +2377,22 @@
         '</div>';
     }
 
-    panel.innerHTML =
-      /* MODULE 01: 5-COLUMN CLICKABLE EXECUTIVE KPIs */
-      '<div class="section-block">' +
-        '<div class="sec-head">' +
-          '<div>' +
-            '<div class="sec-kicker">' + escHtml(t('overview.m1Kicker')) + '</div>' +
-            '<h1 class="sec-title">' + escHtml(t('overview.m1Title')) + infoBtnHtml('real_yield') + '</h1>' +
-            '<p class="editorial-thesis">' + escHtml(t('overview.thesis')) + '</p>' +
-          '</div>' +
-          '<div class="sec-right">' +
-            '<span>' + escHtml(t('overview.m1Right', { first: firstE, last: lastE, epCount: allEpochs.length })) + '</span>' +
-          '</div>' +
-        '</div>' +
+    const gs = STATE.data.gas_sponsorship || {};
+    const gs30 = gs.summary_30d || {};
+    const rwGaslessPct = gs30.real_world_gasless_pct != null ? Number(gs30.real_world_gasless_pct) : 99.1;
+    const lstTvlUsd = defi.direct_rpc_lst_total_usd != null
+      ? Number(defi.direct_rpc_lst_total_usd)
+      : Math.max(0, Number(defi.adjusted_total_defi_incl_lst_usd || 0) - Number(defi.adjusted_chain_tvl_usd || 0));
+    const attrPct30 = cs30.fee_paying_named_protocol_pct != null ? Number(cs30.fee_paying_named_protocol_pct) : 99.75;
+    const jbUptimeVal = jbAt.uptime_pct != null ? Number(jbAt.uptime_pct) : 100.0;
+    const curEpochId = nm.current_epoch ? nm.current_epoch.epoch_id : lastE;
 
-        '<div class="kpi-drill-grid-5" id="overview-kpi-grid">' +
-          '<button type="button" class="kpi-drill-card" data-jump-tab="monetary" data-jump-section="#section-yield">' +
-            '<div>' +
-              '<div class="kpi-top-row"><span class="kpi-idx">[ 01.1 ]</span><span class="kpi-arrow" aria-hidden="true">↗</span></div>' +
-              '<div class="kpi-label">' + escHtml(t('overview.colYieldLabel')) + '</div>' +
-              '<div class="kpi-val c-emerald">+' + fmtDec(def.real_staking_yield_pct, 2) + '%</div>' +
-              '<div class="kpi-sub">' + escHtml(t('overview.colYieldSub', { simple: fmtDec(simpleRealYield, 2), infl: fmtDec(def.net_annualized_inflation_pct, 2) })) + '</div>' +
-              '<div class="kpi-spark-wrap">' + window.IOTA_CHARTS.renderKpiSparkline(yieldSpark, { color: '#15803D' }) + '</div>' +
-            '</div>' +
-            '<div class="kpi-meaning">' + escHtml(t('overview.colYieldMeaning')) + '</div>' +
-          '</button>' +
-
-          '<button type="button" class="kpi-drill-card" data-jump-tab="monetary" data-jump-section="#section-staking">' +
-            '<div>' +
-              '<div class="kpi-top-row"><span class="kpi-idx">[ 01.2 ]</span><span class="kpi-arrow" aria-hidden="true">↗</span></div>' +
-              '<div class="kpi-label">' + escHtml(t('overview.colStakedLabel')) + '</div>' +
-              '<div class="kpi-val">' + escHtml(fmtDec(sup.total_staked_iota / 1e9, 2)) + 'B <span class="kpi-val-unit">IOTA</span></div>' +
-              '<div class="kpi-sub">' + escHtml(t('overview.colStakedSub', { pct: fmtDec(sup.staking_ratio_of_total_pct, 2), total: fmtCompactIota(sup.total_supply_iota, false) })) + '</div>' +
-              '<div class="kpi-spark-wrap">' + window.IOTA_CHARTS.renderKpiSparkline(stakeSpark, { color: '#1E40AF' }) + '</div>' +
-            '</div>' +
-            '<div class="kpi-meaning">' + escHtml(t('overview.colStakedMeaning')) + '</div>' +
-          '</button>' +
-
-          '<button type="button" class="kpi-drill-card" data-jump-tab="monetary" data-jump-section="#section-burn">' +
-            '<div>' +
-              '<div class="kpi-top-row"><span class="kpi-idx">[ 01.3 ]</span><span class="kpi-arrow" aria-hidden="true">↗</span></div>' +
-              '<div class="kpi-label">' + escHtml(t('overview.colBurnLabel')) + '</div>' +
-              '<div class="kpi-val c-ochre">' + escHtml(fmtInt(avgBurnRounded)) + ' <span class="kpi-val-unit">IOTA</span></div>' +
-              '<div class="kpi-sub">' + escHtml(t('overview.colBurnSub', { allTime: fmtCompactIota(allTimeBurn, false), pct: fmtDec(def.burn_to_issuance_pct, 2) })) + '</div>' +
-              '<div class="kpi-spark-wrap">' + window.IOTA_CHARTS.renderKpiSparkline(burnSpark, { color: '#B45309', zeroBase: true }) + '</div>' +
-            '</div>' +
-            '<div class="kpi-meaning">' + escHtml(t('overview.colBurnMeaning')) + '</div>' +
-          '</button>' +
-
-          '<button type="button" class="kpi-drill-card" data-jump-tab="monetary" data-jump-section="#section-storage">' +
-            '<div>' +
-              '<div class="kpi-top-row"><span class="kpi-idx">[ 01.4 ]</span><span class="kpi-arrow" aria-hidden="true">↗</span></div>' +
-              '<div class="kpi-label">' + escHtml(t('overview.colStorageLabel')) + '</div>' +
-              '<div class="kpi-val">' + escHtml(fmtInt(sf.total_locked_iota)) + ' <span class="kpi-val-unit">IOTA</span></div>' +
-              '<div class="kpi-sub">' + escHtml(t('overview.colStorageSub', { last: sf.latest_completed_epoch_id, net: fmtIota(sf.latest_epoch_net_inflow_iota, 0) })) + '</div>' +
-              '<div class="kpi-spark-wrap">' + window.IOTA_CHARTS.renderKpiSparkline(sfSpark, { color: '#0F766E', zeroBase: true }) + '</div>' +
-            '</div>' +
-            '<div class="kpi-meaning">' + escHtml(t('overview.colStorageMeaning')) + '</div>' +
-          '</button>' +
-
-          '<button type="button" class="kpi-drill-card" data-jump-tab="exchanges">' +
-            '<div>' +
-              '<div class="kpi-top-row"><span class="kpi-idx">[ 01.5 ]</span><span class="kpi-arrow" aria-hidden="true">↗</span></div>' +
-              '<div class="kpi-label">' + escHtml(t('overview.colCexLabel')) + '</div>' +
-              '<div class="kpi-val ' + cexNetCls + '">' + escHtml(fmtCompactNum(cex14Net, true)) + ' <span class="kpi-val-unit">IOTA</span></div>' +
-              '<div class="kpi-sub ' + cexNetCls + '">' + escHtml(t(cexSubKey, { exact: fmtSignedIota(cex14Net, 0), pct: fmtDec(cexCust.combined_pct_of_circulating, 1) })) + '</div>' +
-              '<div class="kpi-spark-wrap">' + window.IOTA_CHARTS.renderKpiNetflowSparkline(cex14Series) + '</div>' +
-            '</div>' +
-            '<div class="kpi-meaning">' + escHtml(t('overview.colCexMeaning', { w: cexCust.combined_wallet_count || 27 })) + '</div>' +
-          '</button>' +
-        '</div>' +
-
-        '<div class="equation-strip">' +
-          '<div class="eq-left">' +
-            '<span class="eq-tag">' + escHtml(t('overview.eqLabel')) + ':</span>' +
-            '<span class="eq-formula">+' + fmtInt(avgIssRounded) + ' IOTA minted − ' + fmtInt(avgBurnRounded) + ' IOTA burned = +' + fmtInt(avgNetRounded) + ' IOTA net / 24h</span>' +
-            infoBtnHtml('storage_fund') +
-          '</div>' +
-          '<div class="eq-right">' + escHtml(t('overview.eqCoverage', { pct: fmtDec(def.burn_to_issuance_pct, 2), mult: fmtDec(def.burn_multiplier_needed_for_deflation, 1) })) + '</div>' +
-        '</div>' +
-
-        /* TODAY ON IOTA IN 30 SECONDS — GUIDED EXECUTIVE NARRATIVE STRIP */
-        '<div class="narrative-strip" id="overview-narrative-strip">' +
-          '<div class="narrative-head">' +
-            '<span class="narrative-kicker">' + escHtml(t('overview.narKicker')) + '</span>' +
-            '<span class="narrative-meta">' + escHtml(t('overview.narCutoff', { date: cutoffStr })) + '</span>' +
-          '</div>' +
-          '<ul class="narrative-list">' +
-            '<li class="narrative-item">' +
-              '<span class="narrative-tag is-rw">[ 01 ] ' + escHtml(t('overview.narTag1')) + '</span>' +
-              '<span>' + escHtml(t('overview.narBullet1', {
-                rwp30: fmtInt(act30.real_world_projects_tx || 0),
-                liveCount: liveRwCount30,
-                jbPlants: fmtInt(jbAt.active_verified_plants != null ? jbAt.active_verified_plants : 1),
-                jbUptime: fmtDec(jbAt.uptime_pct != null ? jbAt.uptime_pct : 100, 1),
-                jbDaily: fmtInt(jbAt.expected_daily_tx || 48)
-              })) + '</span>' +
-            '</li>' +
-            '<li class="narrative-item">' +
-              '<span class="narrative-tag is-hft">[ 02 ] ' + escHtml(t('overview.narTag2')) + '</span>' +
-              '<span>' + escHtml(t('overview.narBullet2', {
-                feePct: fmtDec(feePct30, 1),
-                ptbAttr: fmtDec(cs30.fee_paying_named_protocol_pct != null ? cs30.fee_paying_named_protocol_pct : 99.75, 2),
-                hftBurn: fmtBurnIota(act30.hft_gas_burned_iota || 0)
-              })) + '</span>' +
-            '</li>' +
-            '<li class="narrative-item">' +
-              '<span class="narrative-tag is-mon">[ 03 ] ' + escHtml(t('overview.narTag3')) + '</span>' +
-              '<span>' + escHtml(t('overview.narBullet3', {
-                stakedPct: fmtDec(sup.staking_ratio_of_total_pct, 1),
-                realYield: fmtDec(def.real_staking_yield_pct, 2),
-                infl: fmtDec(def.net_annualized_inflation_pct, 2),
-                burnPct: fmtDec(def.burn_to_issuance_pct, 2)
-              })) + '</span>' +
-            '</li>' +
-          '</ul>' +
-        '</div>' +
-
-        /* 4 CLICKABLE GUIDED JOURNEYS ("CHOOSE YOUR LENS") */
-        '<div class="journey-strip" id="overview-guided-journeys">' +
-          '<div class="journey-head">' +
-            '<span>' + escHtml(t('overview.journeysKicker')) + '</span>' +
-            '<span>' + escHtml(t('overview.journeysHint')) + '</span>' +
-          '</div>' +
-          '<div class="journey-grid-4">' +
-            '<button type="button" class="journey-card" data-jump-tab="realworld" data-jump-section="#section-rw-outlook">' +
-              '<div>' +
-                '<div class="journey-top"><span>[ 01 ]</span><span class="journey-arrow" aria-hidden="true">→</span></div>' +
-                '<div class="journey-title">' + escHtml(t('overview.j1Title')) + '</div>' +
-                '<div class="journey-desc">' + escHtml(t('overview.j1Desc')) + '</div>' +
-              '</div>' +
-              '<div class="journey-meta">' + escHtml(t('overview.j1Meta', { count: rwpAllList.length })) + '</div>' +
-            '</button>' +
-            '<button type="button" class="journey-card" data-jump-tab="monetary" data-jump-section="#monetary-staking-calc">' +
-              '<div>' +
-                '<div class="journey-top"><span>[ 02 ]</span><span class="journey-arrow" aria-hidden="true">→</span></div>' +
-                '<div class="journey-title">' + escHtml(t('overview.j2Title')) + '</div>' +
-                '<div class="journey-desc">' + escHtml(t('overview.j2Desc')) + '</div>' +
-              '</div>' +
-              '<div class="journey-meta">' + escHtml(t('overview.j2Meta', { realYield: fmtDec(def.real_staking_yield_pct, 2) })) + '</div>' +
-            '</button>' +
-            '<button type="button" class="journey-card" data-jump-tab="whales" data-jump-section="#section-whale-regime">' +
-              '<div>' +
-                '<div class="journey-top"><span>[ 03 ]</span><span class="journey-arrow" aria-hidden="true">→</span></div>' +
-                '<div class="journey-title">' + escHtml(t('overview.j3Title')) + '</div>' +
-                '<div class="journey-desc">' + escHtml(t('overview.j3Desc')) + '</div>' +
-              '</div>' +
-              '<div class="journey-meta">' + escHtml(t('overview.j3Meta', { cexWallets: cexCust.combined_wallet_count || 27, genesisCount: gwSum.wallet_count || 11 })) + '</div>' +
-            '</button>' +
-            '<button type="button" class="journey-card" data-jump-tab="defi" data-jump-section="#section-defi-deepdive">' +
-              '<div>' +
-                '<div class="journey-top"><span>[ 04 ]</span><span class="journey-arrow" aria-hidden="true">→</span></div>' +
-                '<div class="journey-title">' + escHtml(t('overview.j4Title')) + '</div>' +
-                '<div class="journey-desc">' + escHtml(t('overview.j4Desc')) + '</div>' +
-              '</div>' +
-              '<div class="journey-meta">' + escHtml(t('overview.j4Meta', { tvl: fmtCompactUsd(defi.adjusted_chain_tvl_usd) })) + '</div>' +
-            '</button>' +
-          '</div>' +
-        '</div>' +
-
-        /* AUTOMATED LIVE ON-CHAIN SIGNAL WIRE */
-        renderOverviewSignalFeedHtml() +
-
-        coverageMeterHtml +
-      '</div>' +
-
-      /* MODULE 01C: INTERACTIVE 4-LAYER IOTA ECOSYSTEM STACK DIAGRAM */
-      (window.IOTA_CHARTS && typeof window.IOTA_CHARTS.renderEcosystemStackDiagram === 'function'
-        ? '<div class="section-block compact-gap" id="overview-ecosystem-stack">' +
-            '<div class="sec-head">' +
-              '<div>' +
-                '<div class="sec-kicker">' + escHtml(t('overview.stackKicker')) + '</div>' +
-                '<h2 class="sec-title">' + escHtml(t('overview.stackTitle')) + '</h2>' +
-              '</div>' +
-              '<div class="sec-right"><span>' + escHtml(t('overview.stackHint')) + '</span></div>' +
-            '</div>' +
-            '<div class="eco-stack-frame">' +
-              window.IOTA_CHARTS.renderEcosystemStackDiagram(STATE.data, { lang: STATE.lang }) +
-            '</div>' +
-          '</div>'
-        : '') +
-
-      /* MODULE 02: INTERACTIVE COMPOSITION BAR (UNIFORM BURN ACROSS ALL 5 BUCKETS) + DAILY/CUMULATIVE CHART */
-      '<div class="section-block">' +
+    const signalVsNoiseDrawerHtml =
+      '<div class="section-block compact-gap" style="margin-top:26px;">' +
         '<div class="sec-head">' +
           '<div>' +
             '<div class="sec-kicker">' + escHtml(t('overview.m2Kicker')) + '</div>' +
-            '<h2 class="sec-title">' + escHtml(t('overview.m2Title')) + infoBtnHtml('consensus_noise') + '</h2>' +
+            '<h3 class="sec-title" style="font-size:21px;">' + escHtml(t('overview.m2Title')) + infoBtnHtml('consensus_noise') + '</h3>' +
           '</div>' +
           '<div class="sec-right controls-row">' +
             '<button type="button" class="toggle-chip tip-trigger ' + (STATE.showHftRef ? 'active' : '') + '" id="btn-hft-ref"' + hftBtnTip + '>' +
@@ -2314,7 +2411,6 @@
             '</div>' +
           '</div>' +
         '</div>' +
-
         '<div class="tier1-frame" id="overview-composition-box">' +
           '<div class="tier-bar-head">' +
             '<span>' + escHtml(t('overview.tier1Header', { winLabel: ov.winLabel, days: st.days_covered, total: fmtInt(st.total_tx) })) + '</span>' +
@@ -2359,16 +2455,10 @@
               '<div class="ml-sub">' + escHtml(t('overview.segDefiSub')) + '</div>' +
             '</div>' +
           '</div>' +
-          '<div style="margin-top:12px;padding-top:8px;border-top:1px solid var(--line-soft);display:flex;justify-content:flex-end;">' +
-            '<span class="hover-hint-pill">ⓘ ' + escHtml(t('overview.hoverBarHint')) + '</span>' +
-          '</div>' +
         '</div>' +
-
-        '<div class="magnify-bridge"><span>' + escHtml(t(isCum ? 'overview.magnifyLabelCum' : 'overview.magnifyLabelDaily')) + infoBtnHtml('dual_scale') + '</span></div>' +
-
-        '<div class="tier2-frame">' +
+        '<div class="tier2-frame" style="margin-top:18px;">' +
           '<div class="tier2-top">' +
-            '<div class="mono" style="font-size:10.5px;letter-spacing:0.05em;color:#737373;">' + escHtml(t(isCum ? 'overview.tier2HeaderCum' : 'overview.tier2HeaderDaily', { start: startDay, end: endDay, days: ov.rows.length })) + '</div>' +
+            '<div class="mono" style="font-size:11px;letter-spacing:0.05em;color:#525252;">' + escHtml(t(isCum ? 'overview.tier2HeaderCum' : 'overview.tier2HeaderDaily', { start: startDay, end: endDay, days: ov.rows.length })) + '</div>' +
             '<div class="chart-legend">' +
               '<span class="leg-item"><span class="leg-line" style="color:#15803D;"></span>' + escHtml(t('overview.legendRwp')) + '</span>' +
               '<span class="leg-item"><span class="leg-line dashed" style="color:#0F766E;"></span>' + escHtml(t('overview.legendDefi')) + '</span>' +
@@ -2387,105 +2477,212 @@
             '<span>' + escHtml(t('overview.hftBurnFoot', { winLabel: ov.winLabel, burn: fmtBurnIota(hftGas) })) + '</span>' +
           '</div>' +
         '</div>' +
-      '</div>' +
+      '</div>';
 
-      /* MODULE 02B: NETWORK ADOPTION, DEVELOPER VELOCITY & GASLESS UX PULSE */
-      (function () {
-        const na = STATE.data.network_adoption;
-        const gs = STATE.data.gas_sponsorship;
-        if (!na || !gs) return '';
-        const as = na.active_senders || {};
-        const so = as.summary_organic || {};
-        const md = na.move_deployments || {};
-        const gs30 = gs.summary_30d || {};
-        const aMode = STATE.adoptionChartMode || 'wallets';
-        const chartTitleText = aMode === 'deploys'
-          ? t('overview.pulseChartTitleDeploys')
-          : aMode === 'gasless'
-            ? t('overview.pulseChartTitleGasless')
-            : getDauChartTitle();
-        const adoptSvg = (window.IOTA_CHARTS && typeof window.IOTA_CHARTS.renderAdoptionMomentumChart === 'function')
-          ? window.IOTA_CHARTS.renderAdoptionMomentumChart(STATE.data, {
-              lang: STATE.lang,
-              mode: aMode,
-              scope: STATE.dauScope || 'organic',
-              cadence: STATE.dauCadence || 'daily',
-              windowDays: Number(STATE.dauWinDays || 30)
-            })
-          : '';
-        return (
-          '<div class="section-block" id="overview-network-pulse">' +
-            '<div class="sec-head">' +
-              '<div>' +
-                '<div class="sec-kicker">' + escHtml(t('overview.pulseKicker')) + '</div>' +
-                '<h2 class="sec-title">' + escHtml(t('overview.pulseTitle')) + '</h2>' +
-              '</div>' +
-              '<div class="sec-right"><span>' + escHtml(t('overview.pulseRight', { date: cutoffStr })) + '</span></div>' +
+    const ecoStackDrawerHtml = (window.IOTA_CHARTS && typeof window.IOTA_CHARTS.renderEcosystemStackDiagram === 'function')
+      ? '<div class="section-block compact-gap" id="overview-ecosystem-stack" style="margin-top:26px;">' +
+          '<div class="sec-head">' +
+            '<div>' +
+              '<div class="sec-kicker">' + escHtml(t('overview.stackKicker')) + '</div>' +
+              '<h3 class="sec-title" style="font-size:21px;">' + escHtml(t('overview.stackTitle')) + '</h3>' +
             '</div>' +
-            buildOrganicDauCardsHtml(as) +
-            buildOrganicPeakCalloutHtml(as) +
-            '<div class="chart-card" id="overview-adoption-chart-card">' +
-              '<div class="tier2-top">' +
-                '<div class="mono" style="font-size:10px;letter-spacing:0.05em;color:#737373;">' + escHtml(chartTitleText) + '</div>' +
-                '<div class="seg-toggle seg-toggle-sm" role="group" aria-label="Adoption chart mode" id="overview-adopt-toggle">' +
-                  '<button type="button" class="seg-btn ' + (aMode === 'wallets' ? 'active' : '') + '" data-adopt-mode="wallets">' + escHtml(t('overview.pulseModeWallets')) + '</button>' +
-                  '<button type="button" class="seg-btn ' + (aMode === 'deploys' ? 'active' : '') + '" data-adopt-mode="deploys">' + escHtml(t('overview.pulseModeDeploys')) + '</button>' +
-                  '<button type="button" class="seg-btn ' + (aMode === 'gasless' ? 'active' : '') + '" data-adopt-mode="gasless">' + escHtml(t('overview.pulseModeGasless')) + '</button>' +
-                '</div>' +
-              '</div>' +
-              (aMode === 'wallets' ? buildDauControlsBarHtml() : '') +
-              '<div id="overview-adoption-chart-svg">' + adoptSvg + '</div>' +
-              '<div class="chart-footnote"><span>' + escHtml(t('overview.pulseChartNote')) + '</span></div>' +
-            '</div>' +
-            '<div class="deepdive-hub-strip">' +
-              '<div class="deepdive-hub-head"><span>' + escHtml(t('wave4Addons.ovPulseDeepLinks')) + '</span></div>' +
-              '<div class="deepdive-hub-grid cols-2">' +
-                '<button type="button" class="deepdive-card" data-route-hash="#network/wallets-builders" data-origin-tab="overview">' +
-                  '<div><div class="deepdive-card-title">' + escHtml(t('deepdives.wallets.title')) + '</div><div class="deepdive-card-meta">' + fmtInt(so.mau_organic_30d || as.active_30d_excl_turingcerts) + ' Organic MAU · ' + fmtInt(md.total_packages_published_all_time) + ' Move Pkgs · 180D Gas Percentiles</div></div>' +
-                  '<span class="deepdive-card-arrow" aria-hidden="true">→</span>' +
-                '</button>' +
-                '<button type="button" class="deepdive-card" data-route-hash="#network/gasless-ux" data-origin-tab="overview">' +
-                  '<div><div class="deepdive-card-title">' + escHtml(t('deepdives.gasless.title')) + '</div><div class="deepdive-card-meta">' + fmtDec(gs30.real_world_gasless_pct, 2) + '% RW Gasless · Top 20 Gas Sponsors · ' + escHtml(fmtUsd(gs.real_world_30d_subsidy_usd || 0, 2)) + '/mo RW Subsidy</div></div>' +
-                  '<span class="deepdive-card-arrow" aria-hidden="true">→</span>' +
-                '</button>' +
-              '</div>' +
-            '</div>' +
-          '</div>'
-        );
-      })() +
+            '<div class="sec-right"><span>' + escHtml(t('overview.stackHint')) + '</span></div>' +
+          '</div>' +
+          '<div class="eco-stack-frame">' +
+            window.IOTA_CHARTS.renderEcosystemStackDiagram(STATE.data, { lang: STATE.lang }) +
+          '</div>' +
+        '</div>'
+      : '';
 
-      /* 4 CALM 1-LINE EDITORIAL JUMP CARDS */
-      '<div class="section-block compact-gap">' +
-        '<div class="jump-grid">' +
-          '<button type="button" class="jump-card" data-jump-tab="realworld">' +
-            '<span class="jump-main">' +
-              '<span class="jump-title">' + escHtml(t('overview.jumpRwTitle')) + '</span>' +
-              '<span class="jump-meta">' + escHtml(t('overview.jumpRwMeta', { rwp: fmtInt(act180.real_world_projects_tx), fw: fmtInt(act180.iota_frameworks_tx) })) + '</span>' +
-            '</span>' +
-            '<span class="jump-arrow" aria-hidden="true">→</span>' +
+    const ovDriftOutsideHtml = (cs && cs.drift_alert)
+      ? '<div class="cov-drift-banner" id="coverage-drift-banner" style="margin-bottom:18px;">' +
+          '<span>⚠ ' + escHtml(t('overview.covDriftAlert', { thr: cs.drift_threshold_pct || 5 })) + '</span>' +
+          '<button type="button" class="cta-btn cta-btn-sm" data-jump-tab="realworld" data-jump-section="#rw-section-radar">' + escHtml(t('overview.covRadarLink')) + '</button>' +
+        '</div>'
+      : '';
+
+    panel.innerHTML =
+      /* ABOVE THE FOLD: R01-B + R02-B MAGAZINE COVER HERO + 3 ECONOMIST CHAPTER CARDS */
+      '<div class="magazine-hero" id="overview-magazine-hero">' +
+        '<div class="hero-plate-frame">' +
+          '<img src="./assets/hero-monolith.jpg" alt="IOTA Mainnet Swiss architectural monolith panorama" loading="eager" decoding="async" />' +
+        '</div>' +
+        '<div class="hero-plate-caption">' +
+          '<span>' + escHtml(t('w7.heroCaption', { epoch: curEpochId, date: cutoffStr })) + '</span>' +
+          '<span>' + escHtml(fmtDec(attrPct30, 2) + '% PTB ATTRIBUTED') + '</span>' +
+        '</div>' +
+        '<div class="magazine-hero-head">' +
+          '<h1 class="magazine-hero-title">' + escHtml(t('w7.heroTitle')) + '</h1>' +
+          '<p class="magazine-hero-sub">' + escHtml(t('w7.heroSub')) + '</p>' +
+        '</div>' +
+        '<div class="chapter-cards-3" id="overview-chapter-cards">' +
+          '<button type="button" class="chapter-card is-rw" data-jump-tab="realworld">' +
+            '<div>' +
+              '<div class="chapter-card-kicker">' + escHtml(t('w7.ch1Kicker')) + '</div>' +
+              '<div class="chapter-card-title">' + escHtml(t('w7.ch1Title', { count: rwpAllList.length, gasless: fmtDec(rwGaslessPct, 1) })) + '</div>' +
+              '<div class="chapter-card-sub">' + escHtml(t('w7.ch1Sub', { tx: fmtInt(act30.real_world_projects_tx || 0), win: '30D' })) + '</div>' +
+            '</div>' +
+            '<span class="chapter-card-cta">' + escHtml(t('w7.ch1Cta')) + '</span>' +
           '</button>' +
-          '<button type="button" class="jump-card" data-jump-tab="exchanges">' +
-            '<span class="jump-main">' +
-              '<span class="jump-title">' + escHtml(t('overview.jumpExTitle')) + '</span>' +
-              '<span class="jump-meta">' + escHtml(t('overview.jumpExMeta', { bal: fmtCompactIota(cexCust.combined_all_tracked_iota, false), pct: fmtDec(cexCust.combined_pct_of_circulating, 1) })) + '</span>' +
-            '</span>' +
-            '<span class="jump-arrow" aria-hidden="true">→</span>' +
+          '<button type="button" class="chapter-card is-mon" data-jump-tab="monetary">' +
+            '<div>' +
+              '<div class="chapter-card-kicker">' + escHtml(t('w7.ch2Kicker')) + '</div>' +
+              '<div class="chapter-card-title">' + escHtml(t('w7.ch2Title', { yield: fmtDec(def.real_staking_yield_pct, 2), staked: fmtDec(sup.staking_ratio_of_total_pct, 1) })) + '</div>' +
+              '<div class="chapter-card-sub">' + escHtml(t('w7.ch2Sub', { burn: fmtInt(avgBurnRounded), iss: fmtCompactNum(avgIssRounded, false), cov: fmtDec(def.burn_to_issuance_pct, 2) })) + '</div>' +
+            '</div>' +
+            '<span class="chapter-card-cta">' + escHtml(t('w7.ch2Cta')) + '</span>' +
           '</button>' +
-          '<button type="button" class="jump-card" data-jump-tab="whales">' +
-            '<span class="jump-main">' +
-              '<span class="jump-title">' + escHtml(t('overview.jumpWhalesTitle')) + '</span>' +
-              '<span class="jump-meta">' + escHtml(t('overview.jumpWhalesMeta', { cohorts: fmtCompactCount(totalFundedWallets), genesis: fmtCompactIota(gwSum.total_combined_iota || 0, false) })) + '</span>' +
-            '</span>' +
-            '<span class="jump-arrow" aria-hidden="true">→</span>' +
-          '</button>' +
-          '<button type="button" class="jump-card" data-jump-tab="defi">' +
-            '<span class="jump-main">' +
-              '<span class="jump-title">' + escHtml(t('overview.jumpDefiTitle')) + '</span>' +
-              '<span class="jump-meta">' + escHtml(t('overview.jumpDefiMeta', { tvl: fmtCompactUsd(defi.adjusted_chain_tvl_usd), oi: fmtCompactUsd(mkt.total_tracked_perp_oi_usd) })) + '</span>' +
-            '</span>' +
-            '<span class="jump-arrow" aria-hidden="true">→</span>' +
+          '<button type="button" class="chapter-card is-defi" data-jump-tab="defi">' +
+            '<div>' +
+              '<div class="chapter-card-kicker">' + escHtml(t('w7.ch3Kicker')) + '</div>' +
+              '<div class="chapter-card-title">' + escHtml(t('w7.ch3Title', { tvl: fmtCompactUsd(defi.adjusted_chain_tvl_usd), cexPct: fmtDec(cexCust.combined_pct_of_circulating, 1) })) + '</div>' +
+              '<div class="chapter-card-sub">' + escHtml(t('w7.ch3Sub', { netflow: fmtCompactIota(cex14Net, true), w: cexCust.combined_wallet_count || 27 })) + '</div>' +
+            '</div>' +
+            '<span class="chapter-card-cta">' + escHtml(t('w7.ch3Cta')) + '</span>' +
           '</button>' +
         '</div>' +
+      '</div>' +
+
+      /* CHAPTER 01: REAL WORLD & VERIFIED PROJECTS (R03-C) */
+      '<div class="editorial-chapter" id="overview-chapter-01">' +
+        '<div class="editorial-chapter-grid">' +
+          '<div>' +
+            '<div class="ed-chapter-num">' + escHtml(t('w7.ed1Num')) + '</div>' +
+            '<h2 class="ed-chapter-title">' + escHtml(t('w7.ed1Title')) + '</h2>' +
+            '<p class="ed-chapter-prose">' + escHtml(t('w7.ed1Prose')) + '</p>' +
+            '<div class="ed-metrics-row">' +
+              '<div class="ed-metric-cell">' +
+                '<div class="ed-metric-lbl">' + escHtml(t('w7.ed1M1Lbl')) + '</div>' +
+                '<div class="ed-metric-val c-emerald">' + fmtInt(act30.real_world_projects_tx || 0) + '</div>' +
+                '<div class="ed-metric-sub">' + fmtInt(liveRwCount30) + ' active / ' + fmtInt(rwpAllList.length) + ' tracked</div>' +
+              '</div>' +
+              '<div class="ed-metric-cell">' +
+                '<div class="ed-metric-lbl">' + escHtml(t('w7.ed1M2Lbl')) + '</div>' +
+                '<div class="ed-metric-val c-cobalt">' + fmtDec(rwGaslessPct, 1) + '%</div>' +
+                '<div class="ed-metric-sub">~0.001 IOTA sponsored</div>' +
+              '</div>' +
+              '<div class="ed-metric-cell">' +
+                '<div class="ed-metric-lbl">' + escHtml(t('w7.ed1M3Lbl')) + '</div>' +
+                '<div class="ed-metric-val c-emerald">' + fmtDec(jbUptimeVal, 1) + '%</div>' +
+                '<div class="ed-metric-sub">' + fmtInt(jbAt.expected_daily_tx || 48) + ' TX/d · 0 downtime</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="ed-links-row">' +
+              '<button type="button" class="ed-link-btn" data-entity-id="salus-platform">' + escHtml(t('w7.ed1LinkSalus')) + '</button>' +
+              '<button type="button" class="ed-link-btn" data-entity-id="jumbo-block">' + escHtml(t('w7.ed1LinkJumbo')) + '</button>' +
+              '<button type="button" class="ed-link-btn" data-jump-tab="realworld">' + escHtml(t('w7.ed1LinkAll', { n: rwpAllList.length })) + '</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="ed-visual-col">' +
+            renderCompactChartSafe('realworld') +
+            renderHowToReadDrawer('ov-rw', t('w7.htr.ovRwTake'), t('w7.htr.ovRwBody')) +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+
+      /* CHAPTER 02: MONETARY POLICY, STAKING & GAS BURN (R03-C) */
+      '<div class="editorial-chapter" id="overview-chapter-02">' +
+        '<div class="editorial-chapter-grid">' +
+          '<div>' +
+            '<div class="ed-chapter-num">' + escHtml(t('w7.ed2Num')) + '</div>' +
+            '<h2 class="ed-chapter-title">' + escHtml(t('w7.ed2Title')) + infoBtnHtml('real_yield') + '</h2>' +
+            '<p class="ed-chapter-prose">' + escHtml(t('w7.ed2Prose')) + '</p>' +
+            '<div class="ed-metrics-row">' +
+              '<div class="ed-metric-cell">' +
+                '<div class="ed-metric-lbl">' + escHtml(t('w7.ed2M1Lbl')) + '</div>' +
+                '<div class="ed-metric-val c-emerald">+' + fmtDec(def.real_staking_yield_pct, 2) + '%</div>' +
+                '<div class="ed-metric-sub">Simple +' + fmtDec(simpleRealYield, 2) + '% · Infl. ' + fmtDec(def.net_annualized_inflation_pct, 2) + '%</div>' +
+              '</div>' +
+              '<div class="ed-metric-cell">' +
+                '<div class="ed-metric-lbl">' + escHtml(t('w7.ed2M2Lbl')) + '</div>' +
+                '<div class="ed-metric-val c-cobalt">' + fmtDec(sup.staking_ratio_of_total_pct, 1) + '%</div>' +
+                '<div class="ed-metric-sub">' + escHtml(fmtDec(sup.total_staked_iota / 1e9, 2)) + 'B IOTA staked</div>' +
+              '</div>' +
+              '<div class="ed-metric-cell">' +
+                '<div class="ed-metric-lbl">' + escHtml(t('w7.ed2M3Lbl')) + '</div>' +
+                '<div class="ed-metric-val c-ochre">' + fmtInt(avgBurnRounded) + '</div>' +
+                '<div class="ed-metric-sub">' + escHtml(fmtCompactIota(allTimeBurn, false)) + ' all-time</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="equation-strip" style="margin-top:0;margin-bottom:16px;">' +
+              '<div class="eq-left">' +
+                '<span class="eq-formula">+' + fmtInt(avgIssRounded) + ' IOTA − ' + fmtInt(avgBurnRounded) + ' IOTA = +' + fmtInt(avgNetRounded) + ' IOTA / 24h</span>' +
+                infoBtnHtml('storage_fund') +
+              '</div>' +
+              '<div class="eq-right">' + escHtml(fmtDec(def.burn_to_issuance_pct, 2) + '% offset') + '</div>' +
+            '</div>' +
+            '<div class="ed-links-row">' +
+              '<button type="button" class="ed-link-btn" data-jump-tab="monetary">' + escHtml(t('w7.ed2LinkMon')) + '</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="ed-visual-col">' +
+            renderCompactChartSafe('monetary') +
+            renderHowToReadDrawer('ov-mon', t('w7.htr.ovMonTake'), t('w7.htr.ovMonBody')) +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+
+      /* CHAPTER 03: DEFI, LIQUID STAKING & EXCHANGE FLOWS (R03-C) */
+      '<div class="editorial-chapter" id="overview-chapter-03">' +
+        '<div class="editorial-chapter-grid">' +
+          '<div>' +
+            '<div class="ed-chapter-num">' + escHtml(t('w7.ed3Num')) + '</div>' +
+            '<h2 class="ed-chapter-title">' + escHtml(t('w7.ed3Title')) + '</h2>' +
+            '<p class="ed-chapter-prose">' + escHtml(t('w7.ed3Prose')) + '</p>' +
+            '<div class="ed-metrics-row">' +
+              '<div class="ed-metric-cell">' +
+                '<div class="ed-metric-lbl">' + escHtml(t('w7.ed3M1Lbl')) + '</div>' +
+                '<div class="ed-metric-val c-cobalt">' + escHtml(fmtCompactUsd(defi.adjusted_chain_tvl_usd)) + '</div>' +
+                '<div class="ed-metric-sub">Incl. REAL Markets vaults</div>' +
+              '</div>' +
+              '<div class="ed-metric-cell">' +
+                '<div class="ed-metric-lbl">' + escHtml(t('w7.ed3M2Lbl')) + '</div>' +
+                '<div class="ed-metric-val c-teal">' + escHtml(fmtCompactUsd(lstTvlUsd)) + '</div>' +
+                '<div class="ed-metric-sub">stIOTA · vIOTA · IDUNN · BALDUR</div>' +
+              '</div>' +
+              '<div class="ed-metric-cell">' +
+                '<div class="ed-metric-lbl">' + escHtml(t('w7.ed3M3Lbl')) + '</div>' +
+                '<div class="ed-metric-val ' + cexNetCls + '">' + escHtml(fmtCompactNum(cex14Net, true)) + '</div>' +
+                '<div class="ed-metric-sub">' + escHtml(fmtDec(cexCust.combined_pct_of_circulating, 1)) + '% supply on CEX</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="ed-links-row">' +
+              '<button type="button" class="ed-link-btn" data-jump-tab="defi">' + escHtml(t('w7.ed3LinkDefi')) + '</button>' +
+              '<button type="button" class="ed-link-btn" data-route-hash="#defi/lst-staking" data-origin-tab="defi">' + escHtml(t('w7.ed3LinkLst')) + '</button>' +
+              '<button type="button" class="ed-link-btn" data-jump-tab="exchanges">' + escHtml(t('w7.ed3LinkEx')) + '</button>' +
+              '<button type="button" class="ed-link-btn" data-jump-tab="whales">' + escHtml(t('w7.ed3LinkWhales')) + '</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="ed-visual-col">' +
+            renderCompactChartSafe('defi') +
+            renderHowToReadDrawer('ov-defi', t('w7.htr.ovDefiTake'), t('w7.htr.ovDefiBody')) +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+
+      /* CHAPTER 04: LIVE ON-CHAIN SIGNAL WIRE & COLLAPSED METHODOLOGY DRAWER (R03-C) */
+      '<div class="editorial-chapter" id="overview-chapter-04">' +
+        '<div class="ed-chapter-num">' + escHtml(t('w7.ed4Num')) + '</div>' +
+        '<div class="sec-head" style="border-bottom:none;padding-bottom:0;margin-bottom:14px;">' +
+          '<div>' +
+            '<h2 class="ed-chapter-title" style="margin-bottom:6px;">' + escHtml(t('w7.ed4Title')) + '</h2>' +
+            '<p class="ed-chapter-prose" style="margin-bottom:12px;max-width:740px;">' + escHtml(t('w7.ed4Prose')) + '</p>' +
+          '</div>' +
+          '<div class="ed-links-row" style="margin-bottom:12px;">' +
+            '<button type="button" class="ed-link-btn" data-route-hash="#network/wallets-builders" data-origin-tab="exchanges">' + escHtml(t('w7.ed4LinkWallets')) + '</button>' +
+            '<button type="button" class="ed-link-btn" data-route-hash="#network/gasless-ux" data-origin-tab="exchanges">' + escHtml(t('w7.ed4LinkGasless')) + '</button>' +
+          '</div>' +
+        '</div>' +
+        ovDriftOutsideHtml +
+        renderOverviewSignalFeedHtml() +
+        renderProgDrawer({
+          id: 'ov-methodology',
+          wrapperId: 'overview-methodology-drawer',
+          kicker: t('w7.ovMethodKicker'),
+          title: t('w7.ovMethodTitle', { attr: fmtDec(attrPct30, 2) }),
+          meta: t('w7.ovMethodMeta', { attr: fmtDec(attrPct30, 2) }),
+          bodyHtml: coverageMeterHtml + ecoStackDrawerHtml + signalVsNoiseDrawerHtml
+        }) +
       '</div>';
   }
 
@@ -3359,21 +3556,275 @@
         '</div>';
     }
 
+    // R07-A: Flagship Gallery Hero Plates (strictly verified files in web/assets/)
+    const DOSSIER_PLATES = {
+      'salus-platform': { src: './assets/hero-salus-minerals.jpg', alt: 'Salus critical minerals trade finance editorial plate' },
+      'jumbo-block': { src: './assets/hero-jumboblock.jpg', alt: 'JUMBO BLOCK industrial plant telemetry editorial plate' },
+      'iota-trade-finance': { src: './assets/hero-trade-finance.jpg', alt: 'IOTA Trade Finance global supply chain editorial plate' },
+      'twin-immutable-proof': { src: './assets/hero-trade-finance.jpg', alt: 'TWIN Trade Worldwide Information Network editorial plate' }
+    };
+    const plate = DOSSIER_PLATES[e.id] || null;
+    const isSalusDossier = e.id === 'salus-platform';
+    const isJumboDossier = e.id === 'jumbo-block';
+
+    const dossierActivitySectionHtml =
+      '<div class="section-block compact-gap" id="dossier-activity-section">' +
+        '<div class="sec-head">' +
+          '<div>' +
+            '<div class="sec-kicker">' + escHtml(t('realworld.dossier.chartKicker')) + '</div>' +
+            '<h2 class="sec-title">' + escHtml(t(isCum ? 'realworld.dossier.chartTitleCum' : 'realworld.dossier.chartTitleDaily', { winLabel: dWinLabel })) + '</h2>' +
+          '</div>' +
+          '<div class="sec-right controls-row">' +
+            '<div class="seg-toggle" role="group" aria-label="Dossier display mode" id="dossier-mode-toggle">' +
+              '<button type="button" class="seg-btn ' + (!isCum ? 'active' : '') + '" data-dossier-mode="daily">' + escHtml(t('overview.modeDaily')) + '</button>' +
+              '<button type="button" class="seg-btn ' + (isCum ? 'active' : '') + '" data-dossier-mode="cumulative">' + escHtml(t('overview.modeCumulative')) + '</button>' +
+            '</div>' +
+            '<div class="seg-toggle" role="group" aria-label="Dossier activity window" id="dossier-win-toggle">' +
+              '<button type="button" class="seg-btn ' + (dWin === '30d' ? 'active' : '') + '" data-dossier-win="30d">30D</button>' +
+              '<button type="button" class="seg-btn ' + (dWin === '90d' ? 'active' : '') + '" data-dossier-win="90d">90D</button>' +
+              '<button type="button" class="seg-btn ' + (dWin === '180d' ? 'active' : '') + '" data-dossier-win="180d">180D</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="chart-card" id="dossier-activity-chart">' +
+          (hasChartActivity
+            ? '<div class="tier2-top">' +
+                '<div class="mono" style="font-size:11px;letter-spacing:0.05em;color:#525252;">' + escHtml(chartData.dates[0]) + ' → ' + escHtml(chartData.dates[chartData.dates.length - 1]) + ' · ' + chartData.dates.length + ' COMPLETE UTC DAYS · ' + fmtInt(winTxSum) + ' TX</div>' +
+              '</div>' +
+              window.IOTA_CHARTS.renderEntityDailyChart(chartData.dates, chartData.values, {
+                color: chartColor,
+                mode: STATE.dossierMode,
+                lang: STATE.lang,
+                dailySplit: chartData.dailySplit,
+                referenceLine: (anchorTel && anchorTel.expected_daily_tx > 0)
+                  ? {
+                      value: anchorTel.expected_daily_tx,
+                      label: (STATE.lang === 'de' ? 'SOLL ' : 'EXPECTED ') + fmtInt(anchorTel.expected_daily_tx) + ' TX/D (' + fmtInt(anchorTel.active_verified_plants || 1) + (STATE.lang === 'de' ? ' ANLAGE)' : ' PLANT)'),
+                      color: '#1E40AF'
+                    }
+                  : null
+              })
+            : '<div class="editorial-footnote" style="margin-top:0;">' +
+                escHtml(totAll > 0
+                  ? t('realworld.dossier.chartEmptyHistorical', { winLabel: dWinLabel, start: chartData.dates[0] || '—', end: chartData.dates[chartData.dates.length - 1] || '—', all: fmtInt(totAll), last: fmtDateOnly(e.last_active_utc) })
+                  : t('realworld.dossier.chartEmptyWatchlist')) +
+              '</div>') +
+        '</div>' +
+      '</div>';
+
+    const dossierHtrId = isSalusDossier ? 'dossier-salus' : (isJumboDossier ? 'dossier-jumbo' : ('dossier-' + e.id));
+    const dossierHtrTake = isSalusDossier ? t('w7.htr.dossierSalusTake') : (isJumboDossier ? t('w7.htr.dossierJumboTake') : t('w7.htr.dossierGenericTake'));
+    const dossierHtrBody = isSalusDossier ? t('w7.htr.dossierSalusBody') : (isJumboDossier ? t('w7.htr.dossierJumboBody') : t('w7.htr.dossierGenericBody'));
+
+    const techDrawerBodyHtml =
+      '<div class="dossier-card" style="margin-bottom:20px;">' +
+        '<div class="dossier-card-head">' +
+          '<span>' + escHtml(t('realworld.dossier.attributionHeading')) + '</span>' +
+          '<span class="tag-badge tag-watch tip-trigger" tabindex="0"' + buildTipAttrs(attrTipAll.title, attrTipAll.rows, attrTipAll.note) + '>' + escHtml(formatTrackingMode(e.tracking_mode)) + '</span>' +
+        '</div>' +
+        '<p class="dossier-body">' + escHtml(rm.attribution_method || e.short_description) + '</p>' +
+      '</div>' +
+      (showSplitBox
+        ? '<div class="split-attribution-box" id="dossier-split-box" style="margin-bottom:22px;">' +
+            '<div class="mono tip-trigger" tabindex="0" style="font-size:11px;letter-spacing:0.06em;color:#525252;font-weight:600;"' + buildTipAttrs(attrTipAll.title, attrTipAll.rows, attrTipAll.note) + '>' + escHtml(t('realworld.dossier.splitTitle')) + '</div>' +
+            '<div class="split-bar">' +
+              (dedPct > 0 ? '<div class="split-seg-ded" style="width:' + dedPct.toFixed(2) + '%;"></div>' : '') +
+              (srPct > 0 ? '<div class="split-seg-sr" style="width:' + srPct.toFixed(2) + '%;"></div>' : '') +
+            '</div>' +
+            '<div class="split-cols-3">' +
+              '<div><div class="mono c-muted" style="font-size:10.5px;">' + escHtml(t('realworld.dossier.splitDedicated')) + '</div><div class="mono c-emerald" style="font-size:15px;font-weight:600;">' + fmtInt(dedAll) + ' TX <span style="font-weight:400;font-size:11px;color:#525252;">(' + fmtDec(dedPct, 1) + '%)</span></div><div class="mono c-muted" style="font-size:10.5px;">180D: ' + fmtInt(e.dedicated_tx_180d || 0) + ' · 30D: ' + fmtInt(e.dedicated_tx_30d || 0) + '</div></div>' +
+              '<div><div class="mono c-muted" style="font-size:10.5px;">' + escHtml(t('realworld.dossier.splitShared')) + '</div><div class="mono c-cobalt" style="font-size:15px;font-weight:600;">' + fmtInt(srAll) + ' TX <span style="font-weight:400;font-size:11px;color:#525252;">(' + fmtDec(srPct, 1) + '%)</span></div><div class="mono c-muted" style="font-size:10.5px;">180D: ' + fmtInt(e.shared_rail_tx_180d || 0) + ' · 30D: ' + fmtInt(e.shared_rail_tx_30d || 0) + '</div></div>' +
+              '<div><div class="mono c-muted" style="font-size:10.5px;">' + escHtml(t('realworld.dossier.splitTotal')) + '</div><div class="mono" style="font-size:15px;font-weight:600;">' + fmtInt(totAll) + ' TX</div><div class="mono c-muted" style="font-size:10.5px;">180D: ' + fmtInt(e.tx_180d || 0) + ' · 30D: ' + fmtInt(e.tx_30d || 0) + '</div></div>' +
+            '</div>' +
+          '</div>'
+        : '') +
+      (isSalusDossier ? dossierActivitySectionHtml : '') +
+      (hasBreakdownSection
+        ? '<div class="section-block compact-gap" id="dossier-breakdown-section" style="margin-top:22px;">' +
+            '<div class="sec-head">' +
+              '<div><div class="sec-kicker">' + escHtml(t('realworld.dossier.breakdownKicker')) + '</div><h3 class="sec-title" style="font-size:21px;">' + escHtml(t('realworld.dossier.breakdownTitle')) + '</h3></div>' +
+              (e.unique_senders_all != null
+                ? '<div class="sec-right"><span>' + escHtml(t('realworld.dossier.sendersUniqMeta', { all: fmtInt(e.unique_senders_all), d90: fmtInt(e.unique_senders_90d || 0), d30: fmtInt(e.unique_senders_30d || 0) })) + '</span></div>'
+                : '') +
+            '</div>' +
+            (pkgBreakdown.length
+              ? '<div class="rw-subsection" style="margin-top:0;">' +
+                  '<div class="rw-sub-head accent-cobalt"><div class="rw-sub-title">' + escHtml(t('realworld.dossier.pkgTableTitle', { n: pkgBreakdown.length })) + '</div></div>' +
+                  '<div class="table-wrap">' +
+                    '<table class="swiss-table" id="dossier-pkg-breakdown-table">' +
+                      '<thead><tr>' +
+                        '<th>' + escHtml(t('realworld.dossier.pkgColName')) + '</th>' +
+                        '<th class="num-col">' + escHtml(t('realworld.dossier.pkgCol30d')) + '</th>' +
+                        '<th class="num-col">' + escHtml(t('realworld.dossier.pkgColAll')) + '</th>' +
+                        '<th class="num-col">' + escHtml(t('realworld.dossier.pkgColShare')) + '</th>' +
+                        '<th class="num-col">' + escHtml(t('realworld.dossier.pkgColGas')) + '</th>' +
+                        '<th class="num-col">' + escHtml(t('realworld.dossier.pkgColLink')) + '</th>' +
+                      '</tr></thead>' +
+                      '<tbody>' +
+                        pkgBreakdown.map(function (pb) {
+                          const url = pb.iotascan_url || (pb.package_id ? 'https://iotascan.com/mainnet/object/' + pb.package_id : null);
+                          const sh = totAll > 0 ? (Number(pb.tx_all || 0) / totAll) * 100 : 0;
+                          const isSr = pb.kind === 'shared_rail';
+                          const isSummary = pb.kind === 'dedicated_summary';
+                          const isSalusV2 = e.id === 'salus-platform' && pb.version === 2;
+                          const pkgTagCls = isSr ? 'tag-shared' : isSummary ? 'tag-watch' : isSalusV2 ? 'tag-cobalt' : 'tag-verified';
+                          const pkgTagLbl = isSr ? 'SHARED RAIL' : isSummary ? 'BATCH SUMMARY' : isSalusV2 ? 'SALUS v2 · SPONSORED' : ('DEDICATED' + (pb.version != null ? ' v' + pb.version : ''));
+                          return (
+                            '<tr>' +
+                              '<td><div class="proto-name" style="font-size:12.5px;"><span>' + escHtml(pb.label || shortAddr(pb.package_id)) + '</span><span class="tag-badge ' + pkgTagCls + '">' + escHtml(pkgTagLbl) + '</span></div>' +
+                                (pb.package_id ? '<div class="mono c-muted" style="font-size:10.5px;margin-top:2px;">' + escHtml(shortAddr(pb.package_id)) + '</div>' : '') + '</td>' +
+                              '<td class="num-col mono nowrap">' + fmtInt(pb.tx_30d) + '</td>' +
+                              '<td class="num-col mono nowrap" style="font-weight:500;">' + fmtInt(pb.tx_all) + '</td>' +
+                              '<td class="num-col mono nowrap c-sec">' + (sh > 0 && sh < 0.01 ? '&lt;0.01%' : fmtDec(sh, 1) + '%') + '</td>' +
+                              '<td class="num-col mono nowrap c-ochre">' + escHtml(fmtBurnIota(pb.gas_all_iota)) + '</td>' +
+                              '<td class="num-col nowrap">' + (url ? '<a class="iotascan-pill" href="' + escHtml(url) + '" target="_blank" rel="noopener noreferrer">iotascan ↗</a>' : '<span class="mono c-muted">—</span>') + '</td>' +
+                            '</tr>'
+                          );
+                        }).join('') +
+                      '</tbody>' +
+                    '</table>' +
+                  '</div>' +
+                '</div>'
+              : '') +
+            (topSenders.length
+              ? '<div class="rw-subsection" style="margin-top:24px;">' +
+                  '<div class="rw-sub-head accent-emerald"><div class="rw-sub-title">' + escHtml(t('realworld.dossier.sendersTableTitle')) + '</div><div class="rw-sub-meta">TOP ' + topSenders.length + ' ACTIVE WALLETS</div></div>' +
+                  '<div class="table-wrap">' +
+                    '<table class="swiss-table" id="dossier-top-senders-table">' +
+                      '<thead><tr>' +
+                        '<th>' + escHtml(t('realworld.dossier.sColAddr')) + '</th>' +
+                        '<th class="num-col">' + escHtml(t('realworld.dossier.sCol90d')) + '</th>' +
+                        '<th class="num-col">' + escHtml(t('realworld.dossier.sColAll')) + '</th>' +
+                        '<th class="num-col">' + escHtml(t('realworld.dossier.sColShare')) + '</th>' +
+                        '<th class="num-col">' + escHtml(t('realworld.dossier.sColGas')) + '</th>' +
+                        '<th class="num-col">' + escHtml(t('realworld.dossier.sColSpon')) + '</th>' +
+                        '<th class="num-col">' + escHtml(t('realworld.dossier.pkgColLink')) + '</th>' +
+                      '</tr></thead>' +
+                      '<tbody>' +
+                        topSenders.map(function (s) {
+                          const url = s.iotascan_url || ('https://iotascan.com/mainnet/account/' + s.address);
+                          return (
+                            '<tr>' +
+                              '<td class="mono" style="font-size:11.5px;font-weight:500;">' + escHtml(shortAddr(s.address)) + '</td>' +
+                              '<td class="num-col mono nowrap">' + fmtInt(s.tx_90d) + '</td>' +
+                              '<td class="num-col mono nowrap" style="font-weight:500;">' + fmtInt(s.tx_all) + '</td>' +
+                              '<td class="num-col mono nowrap c-sec">' + fmtDec(s.share_all_pct, 2) + '%</td>' +
+                              '<td class="num-col mono nowrap c-ochre">' + escHtml(fmtBurnIota(s.gas_all_iota)) + '</td>' +
+                              '<td class="num-col mono nowrap c-emerald">' + fmtDec(s.sponsored_all_pct, 1) + '%</td>' +
+                              '<td class="num-col nowrap"><a class="iotascan-pill" href="' + escHtml(url) + '" target="_blank" rel="noopener noreferrer">iotascan ↗</a></td>' +
+                            '</tr>'
+                          );
+                        }).join('') +
+                      '</tbody>' +
+                    '</table>' +
+                  '</div>' +
+                '</div>'
+              : '') +
+          '</div>'
+        : '') +
+      '<div class="section-block compact-gap" id="dossier-proofs-section" style="margin-top:24px;">' +
+        '<div class="sec-head">' +
+          '<div><div class="sec-kicker">' + escHtml(t('realworld.dossier.proofsKicker')) + '</div><h3 class="sec-title" style="font-size:21px;">' + escHtml(t('realworld.dossier.proofsTitle')) + '</h3></div>' +
+          (rm.dynamic_packages_tracked ? '<div class="sec-right"><span class="tag-badge tag-verified">' + escHtml(t('realworld.dossier.dynamicBatchBadge', { n: fmtInt(rm.dynamic_packages_tracked) })) + '</span></div>' : '') +
+        '</div>' +
+        '<div class="proofs-grid-2">' +
+          '<div class="dossier-card">' +
+            '<div class="dossier-card-head"><span>' + escHtml(t('realworld.dossier.packagesHead', { n: packages.length })) + '</span></div>' +
+            (packages.length
+              ? '<div class="proof-list">' +
+                  visiblePkgs.map(function (p) {
+                    const url = 'https://iotascan.com/mainnet/object/' + p.address;
+                    const mods = (p.modules || []).join(', ');
+                    return (
+                      '<div class="proof-row">' +
+                        '<div><div><a class="iotascan-link" href="' + escHtml(url) + '" target="_blank" rel="noopener noreferrer">' + escHtml(shortAddr(p.address)) + ' ↗</a>' +
+                          (p.version != null ? ' <span class="tag-badge tag-watch" style="margin-left:6px;">v' + escHtml(p.version) + '</span>' : '') + '</div>' +
+                          '<div class="proof-meta">' + escHtml(p.role || '') + (mods ? ' · <span class="mono" style="font-size:10.5px;">' + escHtml(mods) + '</span>' : '') + '</div></div>' +
+                        '<a class="iotascan-pill" href="' + escHtml(url) + '" target="_blank" rel="noopener noreferrer">iotascan ↗</a>' +
+                      '</div>'
+                    );
+                  }).join('') +
+                '</div>' +
+                (hasExtraPkgs
+                  ? '<button type="button" class="expand-pkgs-btn" id="btn-toggle-all-pkgs">' + escHtml(STATE.dossierShowAllPkgs ? t('realworld.dossier.hideExtraPkgs') : t('realworld.dossier.showAllPkgs', { n: packages.length })) + '</button>'
+                  : '')
+              : '<div class="mono c-muted" style="font-size:11.5px;padding:6px 0;">' + escHtml(t('realworld.dossier.noProofsYet')) + '</div>') +
+            (controllerRows.length
+              ? '<div class="dossier-card-head" style="margin-top:20px;"><span>' + escHtml(t('realworld.dossier.deployersHead')) + '</span></div>' +
+                '<div class="proof-list">' +
+                  controllerRows.map(function (c) {
+                    return (
+                      '<div class="proof-row">' +
+                        '<div><span class="tag-badge ' + c.cls + '" style="margin-right:6px;">' + escHtml(c.tag) + '</span>' +
+                          '<a class="iotascan-link" href="' + escHtml(c.url) + '" target="_blank" rel="noopener noreferrer">' + escHtml(shortAddr(c.addr)) + ' ↗</a></div>' +
+                        '<a class="iotascan-pill" href="' + escHtml(c.url) + '" target="_blank" rel="noopener noreferrer">iotascan ↗</a>' +
+                      '</div>'
+                    );
+                  }).join('') +
+                '</div>'
+              : '') +
+          '</div>' +
+          '<div class="dossier-card">' +
+            (keyObjects.length
+              ? '<div class="dossier-card-head"><span>' + escHtml(t('realworld.dossier.objectsHead', { n: keyObjects.length })) + '</span></div>' +
+                '<div class="proof-list">' +
+                  keyObjects.map(function (obj) {
+                    const url = 'https://iotascan.com/mainnet/object/' + obj.object_id;
+                    return (
+                      '<div class="proof-row">' +
+                        '<div><div style="font-family:var(--sans);font-weight:500;color:#000000;font-size:12.5px;">' + escHtml(obj.label) + '</div>' +
+                          '<div style="margin-top:2px;"><a class="iotascan-link" href="' + escHtml(url) + '" target="_blank" rel="noopener noreferrer">' + escHtml(shortAddr(obj.object_id)) + ' ↗</a></div></div>' +
+                        '<a class="iotascan-pill" href="' + escHtml(url) + '" target="_blank" rel="noopener noreferrer">iotascan ↗</a>' +
+                      '</div>'
+                    );
+                  }).join('') +
+                '</div>'
+              : '') +
+            '<div class="dossier-card-head"' + (keyObjects.length ? ' style="margin-top:20px;"' : '') + '><span>' + escHtml(t('realworld.dossier.sampleTxHead', { n: sampleTxs.length })) + '</span></div>' +
+            (sampleTxs.length
+              ? '<div class="proof-list">' +
+                  sampleTxs.map(function (tx) {
+                    const url = 'https://iotascan.com/mainnet/tx/' + tx.digest;
+                    return (
+                      '<div class="proof-row">' +
+                        '<div><div style="font-family:var(--sans);font-weight:500;color:#000000;font-size:12.5px;">' + escHtml(tx.label) + '</div>' +
+                          '<div style="margin-top:2px;"><a class="iotascan-link" href="' + escHtml(url) + '" target="_blank" rel="noopener noreferrer">' + escHtml(shortDigest(tx.digest)) + ' ↗</a>' +
+                            (tx.date_utc ? ' <span class="mono c-muted" style="font-size:10.5px;margin-left:6px;">' + escHtml(fmtDateWd(tx.date_utc)) + '</span>' : '') + '</div></div>' +
+                        '<a class="iotascan-pill" href="' + escHtml(url) + '" target="_blank" rel="noopener noreferrer">tx ↗</a>' +
+                      '</div>'
+                    );
+                  }).join('') +
+                '</div>'
+              : '<div class="mono c-muted" style="font-size:11.5px;padding:6px 0;">—</div>') +
+          '</div>' +
+        '</div>' +
+      '</div>';
+
     panel.innerHTML =
       '<div class="section-block" id="entity-dossier-view" data-dossier-id="' + escHtml(e.id) + '">' +
-        '<div class="dossier-topbar">' +
-          '<button type="button" class="back-btn" id="btn-back-realworld">' + escHtml(t('realworld.dossier.backBtn')) + '</button>' +
-          '<div class="dossier-breadcrumb">' + escHtml(t(kickerKey)) + ' · ' + escHtml(e.id.toUpperCase()) + '</div>' +
-        '</div>' +
-
-        '<div class="dossier-hero">' +
-          '<div class="sec-kicker">' + escHtml(t(kickerKey)) + '</div>' +
+        /* STAGE 01: EDITORIAL STORY BANNER + PLAIN-LANGUAGE OVERVIEW + 3 FOCUS KPIs (R07-A) */
+        '<div class="dossier-stage-label">' + escHtml(t('w7.dossierStage1')) + '</div>' +
+        (plate
+          ? '<div class="dossier-plate-frame"><img src="' + escHtml(plate.src) + '" alt="' + escHtml(plate.alt) + '" loading="eager" decoding="async" /></div>'
+          : '') +
+        '<div class="dossier-hero" style="margin-bottom:20px;">' +
           '<div class="dossier-title-row">' +
             '<h1 class="dossier-title">' + escHtml(e.name) + '</h1>' +
             statusBadgeForEntity(e, kind, salusCount) +
             (e.sponsored_pct_30d != null && Number(e.tx_30d || 0) > 0 ? gaslessBadgeHtml(e.sponsored_pct_30d, e.tx_30d) : '') +
           '</div>' +
-          (rm.use_case ? '<div class="dossier-usecase">' + escHtml(t('realworld.dossier.useCaseLabel')) + ': <strong style="color:#000000;font-weight:500;">' + escHtml(rm.use_case) + '</strong></div>' : '') +
+          (rm.use_case ? '<div class="dossier-usecase">' + escHtml(rm.use_case) + '</div>' : '') +
+          '<p class="dossier-story-overview">' + escHtml(rm.long_description || e.short_description) + '</p>' +
+          (dependsOn.length
+            ? '<div class="dossier-depends" style="margin-bottom:14px;">' +
+                '<span class="mono c-muted" style="font-size:11px;letter-spacing:0.05em;">' + escHtml(t('realworld.dossier.dependsOnLabel')) + ':</span>' +
+                dependsOn.map(function (depId) {
+                  const depDir = (STATE.data.entity_directory || {})[depId];
+                  const depLabel = depDir ? depDir.name : depId;
+                  return '<button type="button" class="depends-chip" data-entity-id="' + escHtml(depId) + '">' + escHtml(depLabel) + ' →</button>';
+                }).join('') +
+              '</div>'
+            : '') +
           (links.length
             ? '<div class="dossier-links-row">' +
                 links.map(function (lk) {
@@ -3383,380 +3834,44 @@
             : '') +
         '</div>' +
 
-        '<div class="dossier-copy-grid">' +
-          '<div class="dossier-card">' +
-            '<div class="dossier-card-head"><span>' + escHtml(t('realworld.dossier.overviewHeading')) + '</span></div>' +
-            '<p class="dossier-body">' + escHtml(rm.long_description || e.short_description) + '</p>' +
-            (dependsOn.length
-              ? '<div class="dossier-depends">' +
-                  '<span class="mono c-muted" style="font-size:10px;letter-spacing:0.05em;">' + escHtml(t('realworld.dossier.dependsOnLabel')) + ':</span>' +
-                  dependsOn.map(function (depId) {
-                    const depDir = (STATE.data.entity_directory || {})[depId];
-                    const depLabel = depDir ? depDir.name : depId;
-                    return '<button type="button" class="depends-chip" data-entity-id="' + escHtml(depId) + '">' + escHtml(depLabel) + ' →</button>';
-                  }).join('') +
-                '</div>'
-              : '') +
+        /* 3 Open-Hairline Focus KPIs (replaces duplicate 4+4 KPI/Fee walls) */
+        '<div class="dossier-focus-3" id="dossier-focus-kpis">' +
+          '<div class="dossier-focus-cell">' +
+            '<div class="dossier-focus-lbl">' + escHtml(t('w7.dossierFocus1')) + '</div>' +
+            '<div class="dossier-focus-val c-emerald">' + escHtml(txAllStr) + ' <span class="score-unit">ALL TX</span></div>' +
+            '<div class="dossier-focus-sub">30D: ' + escHtml(tx30Str) + ' · 90D: ' + escHtml(tx90Str) + ' · 180D: ' + escHtml(tx180Str) + '</div>' +
           '</div>' +
-          '<div class="dossier-card">' +
-            '<div class="dossier-card-head">' +
-              '<span>' + escHtml(t('realworld.dossier.attributionHeading')) + '</span>' +
-              '<span class="tag-badge tag-watch tip-trigger" tabindex="0"' + buildTipAttrs(attrTipAll.title, attrTipAll.rows, attrTipAll.note) + '>' + escHtml(formatTrackingMode(e.tracking_mode)) + '</span>' +
-            '</div>' +
-            '<p class="dossier-body">' + escHtml(rm.attribution_method || e.short_description) + '</p>' +
+          '<div class="dossier-focus-cell">' +
+            '<div class="dossier-focus-lbl">' + escHtml(t('w7.dossierFocus2')) + '</div>' +
+            '<div class="dossier-focus-val c-ochre">' + escHtml(gasAllStr) + '</div>' +
+            '<div class="dossier-focus-sub">30D: ' + escHtml(gas30Str) + (avgFee != null ? (' · Avg ' + fmtDec(avgFee, 4) + ' IOTA/TX') : '') + '</div>' +
+          '</div>' +
+          '<div class="dossier-focus-cell">' +
+            '<div class="dossier-focus-lbl">' + escHtml(t('w7.dossierFocus3')) + '</div>' +
+            '<div class="dossier-focus-val c-cobalt">' + escHtml(spon30Str) + '</div>' +
+            '<div class="dossier-focus-sub">' + escHtml(e.unique_senders_all != null ? (fmtInt(e.unique_senders_all) + ' wallets') : (senders30Str + ' (30D)')) + ' · ' + escHtml(t('realworld.dossier.kpiSendersSub', { last: fmtDateOnly(e.last_active_utc) })) + '</div>' +
           '</div>' +
         '</div>' +
 
-        /* 4-Card Activity Metrics Strip */
-        '<div class="win-kpi-grid-4">' +
-          '<div class="win-kpi">' +
-            '<div class="win-kpi-label">' + escHtml(t('realworld.dossier.kpi30d')) + '</div>' +
-            '<div class="win-kpi-val">' + escHtml(tx30Str) + ' <span class="score-unit">30D</span></div>' +
-            '<div class="win-kpi-sub">90D: ' + escHtml(tx90Str) + ' TX</div>' +
-          '</div>' +
-          '<div class="win-kpi">' +
-            '<div class="win-kpi-label">' + escHtml(t('realworld.dossier.kpi180d')) + '</div>' +
-            '<div class="win-kpi-val c-emerald">' + escHtml(txAllStr) + ' <span class="score-unit">ALL</span></div>' +
-            '<div class="win-kpi-sub">180D: ' + escHtml(tx180Str) + ' TX</div>' +
-          '</div>' +
-          '<div class="win-kpi">' +
-            '<div class="win-kpi-label">' + escHtml(t('realworld.dossier.kpiGas')) + '</div>' +
-            '<div class="win-kpi-val c-ochre">🔥 ' + escHtml(gasAllStr) + '</div>' +
-            '<div class="win-kpi-sub">' + escHtml(t('realworld.dossier.kpiGasSub', { g30: gas30Str })) + '</div>' +
-          '</div>' +
-          '<div class="win-kpi">' +
-            '<div class="win-kpi-label">' + escHtml(t('realworld.dossier.kpiSenders')) + '</div>' +
-            '<div class="win-kpi-val c-cobalt">' + escHtml(e.unique_senders_all != null ? fmtInt(e.unique_senders_all) : senders30Str) + ' <span class="score-unit">· ' + escHtml(spon30Str) + '</span></div>' +
-            '<div class="win-kpi-sub">30D: ' + escHtml(senders30Str) + ' · ' + escHtml(t('realworld.dossier.kpiSendersSub', { last: fmtDateOnly(e.last_active_utc) })) + '</div>' +
-          '</div>' +
-        '</div>' +
-
-        /* [ 02A ] SALUS DIGITAL WAREHOUSE RECEIPTS & LIVE TRADE LEDGER (Salus Platform) */
+        /* STAGE 02: LIVE ON-CHAIN PROOF & VISUAL TIMELINE (R07-A) */
+        '<div class="dossier-stage-label" style="margin-top:8px;">' + escHtml(t('w7.dossierStage2')) + '</div>' +
         salusLedgerSectionHtml +
-
-        /* [ 02A ] PILOT CASE STUDY & 2027 ON-CHAIN WATCHLIST (IOTA Trade Finance) */
         tradeFinanceSectionHtml +
-
-        /* [ 02B ] PROMINENT FEE & GAS BURN PANEL */
-        '<div class="section-block compact-gap" id="dossier-fee-panel">' +
-          '<div class="sec-head" style="margin-bottom:16px;">' +
-            '<div>' +
-              '<div class="sec-kicker">' + escHtml(t('realworld.dossier.feeKicker')) + '</div>' +
-              '<h2 class="sec-title" style="font-size:21px;">' + escHtml(t('realworld.dossier.feeTitle')) + '</h2>' +
-            '</div>' +
-          '</div>' +
-          '<div class="scorecard-grid-4">' +
-            '<div class="score-card accent-ochre">' +
-              '<div class="score-kicker">' + escHtml(t('realworld.dossier.fee30d')) + '</div>' +
-              '<div class="score-val c-ochre" style="font-size:21px;">🔥 ' + escHtml(gas30Str) + '</div>' +
-              '<div class="score-sub">90D: ' + escHtml(fmtBurnIota(gas90)) + '</div>' +
-            '</div>' +
-            '<div class="score-card accent-ochre">' +
-              '<div class="score-kicker">' + escHtml(t('realworld.dossier.feeAll')) + '</div>' +
-              '<div class="score-val" style="font-size:21px;">🔥 ' + escHtml(gasAllStr) + '</div>' +
-              '<div class="score-sub">180D: ' + escHtml(fmtBurnIota(gas180)) + '</div>' +
-            '</div>' +
-            '<div class="score-card accent-teal">' +
-              '<div class="score-kicker">' + escHtml(t('realworld.dossier.feeAvg')) + '</div>' +
-              '<div class="score-val c-teal" style="font-size:21px;">' + (avgFee != null ? fmtDec(avgFee, 4) + ' <span class="score-unit">IOTA</span>' : '—') + '</div>' +
-              '<div class="score-sub">' + escHtml(fmtInt(totAll)) + ' TX verified all-time</div>' +
-            '</div>' +
-            '<div class="score-card accent-cobalt">' +
-              '<div class="score-kicker">' + escHtml(t('realworld.dossier.feeShare')) + '</div>' +
-              '<div class="score-val c-cobalt" style="font-size:21px;">' + (pctMainnetAll > 0 && pctMainnetAll < 0.001 ? '&lt;0.001%' : fmtDec(pctMainnetAll, pctMainnetAll >= 1 ? 2 : 4) + '%') + '</div>' +
-              '<div class="score-sub">' + escHtml(t('realworld.dossier.feeShareSub', { p30: pctMainnet30 > 0 && pctMainnet30 < 0.001 ? '<0.001' : fmtDec(pctMainnet30, pctMainnet30 >= 1 ? 2 : 4) })) + '</div>' +
-            '</div>' +
-          '</div>' +
-        '</div>' +
-
-        /* Dedicated vs. Shared-Rail Attribution Split */
-        (showSplitBox
-          ? '<div class="split-attribution-box" id="dossier-split-box" style="margin-top:24px;">' +
-              '<div class="mono tip-trigger" tabindex="0" style="font-size:10px;letter-spacing:0.06em;color:#737373;font-weight:600;"' + buildTipAttrs(attrTipAll.title, attrTipAll.rows, attrTipAll.note) + '>' + escHtml(t('realworld.dossier.splitTitle')) + '</div>' +
-              '<div class="split-bar">' +
-                (dedPct > 0 ? '<div class="split-seg-ded" style="width:' + dedPct.toFixed(2) + '%;"></div>' : '') +
-                (srPct > 0 ? '<div class="split-seg-sr" style="width:' + srPct.toFixed(2) + '%;"></div>' : '') +
-              '</div>' +
-              '<div class="split-cols-3">' +
-                '<div>' +
-                  '<div class="mono c-muted" style="font-size:9.5px;">' + escHtml(t('realworld.dossier.splitDedicated')) + '</div>' +
-                  '<div class="mono c-emerald" style="font-size:15px;font-weight:600;">' + fmtInt(dedAll) + ' TX <span style="font-weight:400;font-size:11px;color:#737373;">(' + fmtDec(dedPct, 1) + '%)</span></div>' +
-                  '<div class="mono c-muted" style="font-size:10px;">180D: ' + fmtInt(e.dedicated_tx_180d || 0) + ' · 30D: ' + fmtInt(e.dedicated_tx_30d || 0) + '</div>' +
-                '</div>' +
-                '<div>' +
-                  '<div class="mono c-muted" style="font-size:9.5px;">' + escHtml(t('realworld.dossier.splitShared')) + '</div>' +
-                  '<div class="mono c-cobalt" style="font-size:15px;font-weight:600;">' + fmtInt(srAll) + ' TX <span style="font-weight:400;font-size:11px;color:#737373;">(' + fmtDec(srPct, 1) + '%)</span></div>' +
-                  '<div class="mono c-muted" style="font-size:10px;">180D: ' + fmtInt(e.shared_rail_tx_180d || 0) + ' · 30D: ' + fmtInt(e.shared_rail_tx_30d || 0) + '</div>' +
-                '</div>' +
-                '<div>' +
-                  '<div class="mono c-muted" style="font-size:9.5px;">' + escHtml(t('realworld.dossier.splitTotal')) + '</div>' +
-                  '<div class="mono" style="font-size:15px;font-weight:600;">' + fmtInt(totAll) + ' TX</div>' +
-                  '<div class="mono c-muted" style="font-size:10px;">180D: ' + fmtInt(e.tx_180d || 0) + ' · 30D: ' + fmtInt(e.tx_30d || 0) + '</div>' +
-                '</div>' +
-              '</div>' +
-            '</div>'
-          : '') +
-
-        /* [ 03A ] JUMBO BLOCK ANCHOR TELEMETRY & 30-DAY HEARTBEAT */
         jumboTelemetrySectionHtml +
+        (!isSalusDossier ? dossierActivitySectionHtml : '') +
+        renderHowToReadDrawer(dossierHtrId, dossierHtrTake, dossierHtrBody) +
 
-        /* [ 03 ] DAILY | CUMULATIVE ACTIVITY CHART WITH WEEKDAY & PER-SOURCE TOOLTIPS */
-        '<div class="section-block compact-gap" id="dossier-activity-section">' +
-          '<div class="sec-head">' +
-            '<div>' +
-              '<div class="sec-kicker">' + escHtml(t('realworld.dossier.chartKicker')) + '</div>' +
-              '<h2 class="sec-title">' + escHtml(t(isCum ? 'realworld.dossier.chartTitleCum' : 'realworld.dossier.chartTitleDaily', { winLabel: dWinLabel })) + '</h2>' +
-            '</div>' +
-            '<div class="sec-right controls-row">' +
-              '<div class="seg-toggle" role="group" aria-label="Dossier display mode" id="dossier-mode-toggle">' +
-                '<button type="button" class="seg-btn ' + (!isCum ? 'active' : '') + '" data-dossier-mode="daily">' + escHtml(t('overview.modeDaily')) + '</button>' +
-                '<button type="button" class="seg-btn ' + (isCum ? 'active' : '') + '" data-dossier-mode="cumulative">' + escHtml(t('overview.modeCumulative')) + '</button>' +
-              '</div>' +
-              '<div class="seg-toggle" role="group" aria-label="Dossier activity window" id="dossier-win-toggle">' +
-                '<button type="button" class="seg-btn ' + (dWin === '30d' ? 'active' : '') + '" data-dossier-win="30d">30D</button>' +
-                '<button type="button" class="seg-btn ' + (dWin === '90d' ? 'active' : '') + '" data-dossier-win="90d">90D</button>' +
-                '<button type="button" class="seg-btn ' + (dWin === '180d' ? 'active' : '') + '" data-dossier-win="180d">180D</button>' +
-              '</div>' +
-            '</div>' +
-          '</div>' +
-          '<div class="chart-card" id="dossier-activity-chart">' +
-            (hasChartActivity
-              ? '<div class="tier2-top">' +
-                  '<div class="mono" style="font-size:10px;letter-spacing:0.05em;color:#737373;">' + escHtml(chartData.dates[0]) + ' → ' + escHtml(chartData.dates[chartData.dates.length - 1]) + ' · ' + chartData.dates.length + ' COMPLETE UTC DAYS · ' + fmtInt(winTxSum) + ' TX</div>' +
-                '</div>' +
-                window.IOTA_CHARTS.renderEntityDailyChart(chartData.dates, chartData.values, {
-                  color: chartColor,
-                  mode: STATE.dossierMode,
-                  lang: STATE.lang,
-                  dailySplit: chartData.dailySplit,
-                  referenceLine: (anchorTel && anchorTel.expected_daily_tx > 0)
-                    ? {
-                        value: anchorTel.expected_daily_tx,
-                        label: (STATE.lang === 'de' ? 'SOLL ' : 'EXPECTED ') + fmtInt(anchorTel.expected_daily_tx) + ' TX/D (' + fmtInt(anchorTel.active_verified_plants || 1) + (STATE.lang === 'de' ? ' ANLAGE)' : ' PLANT)'),
-                        color: '#1E40AF'
-                      }
-                    : null
-                })
-              : '<div class="editorial-footnote" style="margin-top:0;">' +
-                  escHtml(totAll > 0
-                    ? t('realworld.dossier.chartEmptyHistorical', { winLabel: dWinLabel, start: chartData.dates[0] || '—', end: chartData.dates[chartData.dates.length - 1] || '—', all: fmtInt(totAll), last: fmtDateOnly(e.last_active_utc) })
-                    : t('realworld.dossier.chartEmptyWatchlist')) +
-                '</div>') +
-          '</div>' +
-        '</div>' +
-
-        /* [ 03B ] PACKAGE & SHARED-RAIL BREAKDOWN + TOP ACTIVE WALLETS / SENDERS */
-        (hasBreakdownSection
-          ? '<div class="section-block compact-gap" id="dossier-breakdown-section">' +
-              '<div class="sec-head">' +
-                '<div>' +
-                  '<div class="sec-kicker">' + escHtml(t('realworld.dossier.breakdownKicker')) + '</div>' +
-                  '<h2 class="sec-title">' + escHtml(t('realworld.dossier.breakdownTitle')) + '</h2>' +
-                '</div>' +
-                (e.unique_senders_all != null
-                  ? '<div class="sec-right"><span>' + escHtml(t('realworld.dossier.sendersUniqMeta', {
-                      all: fmtInt(e.unique_senders_all),
-                      d90: fmtInt(e.unique_senders_90d || 0),
-                      d30: fmtInt(e.unique_senders_30d || 0)
-                    })) + '</span></div>'
-                  : '') +
-              '</div>' +
-
-              (pkgBreakdown.length
-                ? '<div class="rw-subsection" style="margin-top:0;">' +
-                    '<div class="rw-sub-head accent-cobalt">' +
-                      '<div class="rw-sub-title">' + escHtml(t('realworld.dossier.pkgTableTitle', { n: pkgBreakdown.length })) + '</div>' +
-                    '</div>' +
-                    '<div class="table-wrap">' +
-                      '<table class="swiss-table" id="dossier-pkg-breakdown-table">' +
-                        '<thead>' +
-                          '<tr>' +
-                            '<th>' + escHtml(t('realworld.dossier.pkgColName')) + '</th>' +
-                            '<th class="num-col">' + escHtml(t('realworld.dossier.pkgCol30d')) + '</th>' +
-                            '<th class="num-col">' + escHtml(t('realworld.dossier.pkgColAll')) + '</th>' +
-                            '<th class="num-col">' + escHtml(t('realworld.dossier.pkgColShare')) + '</th>' +
-                            '<th class="num-col">' + escHtml(t('realworld.dossier.pkgColGas')) + '</th>' +
-                            '<th class="num-col">' + escHtml(t('realworld.dossier.pkgColLink')) + '</th>' +
-                          '</tr>' +
-                        '</thead>' +
-                        '<tbody>' +
-                          pkgBreakdown.map(function (pb) {
-                            const url = pb.iotascan_url || (pb.package_id ? 'https://iotascan.com/mainnet/object/' + pb.package_id : null);
-                            const sh = totAll > 0 ? (Number(pb.tx_all || 0) / totAll) * 100 : 0;
-                            const isSr = pb.kind === 'shared_rail';
-                            const isSummary = pb.kind === 'dedicated_summary';
-                            const isSalusV2 = e.id === 'salus-platform' && pb.version === 2;
-                            const pkgTagCls = isSr ? 'tag-shared' : isSummary ? 'tag-watch' : isSalusV2 ? 'tag-cobalt' : 'tag-verified';
-                            const pkgTagLbl = isSr
-                              ? 'SHARED RAIL'
-                              : isSummary
-                                ? 'BATCH SUMMARY'
-                                : isSalusV2
-                                  ? 'SALUS v2 · SPONSORED'
-                                  : ('DEDICATED' + (pb.version != null ? ' v' + pb.version : ''));
-                            return (
-                              '<tr>' +
-                                '<td>' +
-                                  '<div class="proto-name" style="font-size:12.5px;">' +
-                                    '<span>' + escHtml(pb.label || shortAddr(pb.package_id)) + '</span>' +
-                                    '<span class="tag-badge ' + pkgTagCls + '">' + escHtml(pkgTagLbl) + '</span>' +
-                                  '</div>' +
-                                  (pb.package_id ? '<div class="mono c-muted" style="font-size:10px;margin-top:2px;">' + escHtml(shortAddr(pb.package_id)) + '</div>' : '') +
-                                '</td>' +
-                                '<td class="num-col mono nowrap">' + fmtInt(pb.tx_30d) + '</td>' +
-                                '<td class="num-col mono nowrap" style="font-weight:500;">' + fmtInt(pb.tx_all) + '</td>' +
-                                '<td class="num-col mono nowrap c-sec">' + (sh > 0 && sh < 0.01 ? '&lt;0.01%' : fmtDec(sh, 1) + '%') + '</td>' +
-                                '<td class="num-col mono nowrap c-ochre">' + escHtml(fmtBurnIota(pb.gas_all_iota)) + '</td>' +
-                                '<td class="num-col nowrap">' + (url ? '<a class="iotascan-pill" href="' + escHtml(url) + '" target="_blank" rel="noopener noreferrer">iotascan ↗</a>' : '<span class="mono c-muted">—</span>') + '</td>' +
-                              '</tr>'
-                            );
-                          }).join('') +
-                        '</tbody>' +
-                      '</table>' +
-                    '</div>' +
-                  '</div>'
-                : '') +
-
-              (topSenders.length
-                ? '<div class="rw-subsection" style="margin-top:24px;">' +
-                    '<div class="rw-sub-head accent-emerald">' +
-                      '<div class="rw-sub-title">' + escHtml(t('realworld.dossier.sendersTableTitle')) + '</div>' +
-                      '<div class="rw-sub-meta">TOP ' + topSenders.length + ' ACTIVE WALLETS</div>' +
-                    '</div>' +
-                    '<div class="table-wrap">' +
-                      '<table class="swiss-table" id="dossier-top-senders-table">' +
-                        '<thead>' +
-                          '<tr>' +
-                            '<th>' + escHtml(t('realworld.dossier.sColAddr')) + '</th>' +
-                            '<th class="num-col">' + escHtml(t('realworld.dossier.sCol90d')) + '</th>' +
-                            '<th class="num-col">' + escHtml(t('realworld.dossier.sColAll')) + '</th>' +
-                            '<th class="num-col">' + escHtml(t('realworld.dossier.sColShare')) + '</th>' +
-                            '<th class="num-col">' + escHtml(t('realworld.dossier.sColGas')) + '</th>' +
-                            '<th class="num-col">' + escHtml(t('realworld.dossier.sColSpon')) + '</th>' +
-                            '<th class="num-col">' + escHtml(t('realworld.dossier.pkgColLink')) + '</th>' +
-                          '</tr>' +
-                        '</thead>' +
-                        '<tbody>' +
-                          topSenders.map(function (s) {
-                            const url = s.iotascan_url || ('https://iotascan.com/mainnet/account/' + s.address);
-                            return (
-                              '<tr>' +
-                                '<td class="mono" style="font-size:11.5px;font-weight:500;">' + escHtml(shortAddr(s.address)) + '</td>' +
-                                '<td class="num-col mono nowrap">' + fmtInt(s.tx_90d) + '</td>' +
-                                '<td class="num-col mono nowrap" style="font-weight:500;">' + fmtInt(s.tx_all) + '</td>' +
-                                '<td class="num-col mono nowrap c-sec">' + fmtDec(s.share_all_pct, 2) + '%</td>' +
-                                '<td class="num-col mono nowrap c-ochre">' + escHtml(fmtBurnIota(s.gas_all_iota)) + '</td>' +
-                                '<td class="num-col mono nowrap c-emerald">' + fmtDec(s.sponsored_all_pct, 1) + '%</td>' +
-                                '<td class="num-col nowrap"><a class="iotascan-pill" href="' + escHtml(url) + '" target="_blank" rel="noopener noreferrer">iotascan ↗</a></td>' +
-                              '</tr>'
-                            );
-                          }).join('') +
-                        '</tbody>' +
-                      '</table>' +
-                    '</div>' +
-                  '</div>'
-                : '') +
-            '</div>'
-          : '') +
-
-        /* [ 04 ] VERIFIED ON-CHAIN PROOFS & REGISTRY */
-        '<div class="section-block compact-gap" id="dossier-proofs-section">' +
-          '<div class="sec-head">' +
-            '<div>' +
-              '<div class="sec-kicker">' + escHtml(t('realworld.dossier.proofsKicker')) + '</div>' +
-              '<h2 class="sec-title">' + escHtml(t('realworld.dossier.proofsTitle')) + '</h2>' +
-            '</div>' +
-            (rm.dynamic_packages_tracked
-              ? '<div class="sec-right"><span class="tag-badge tag-verified">' + escHtml(t('realworld.dossier.dynamicBatchBadge', { n: fmtInt(rm.dynamic_packages_tracked) })) + '</span></div>'
-              : '') +
-          '</div>' +
-
-          '<div class="proofs-grid-2">' +
-            '<div class="dossier-card">' +
-              '<div class="dossier-card-head"><span>' + escHtml(t('realworld.dossier.packagesHead', { n: packages.length })) + '</span></div>' +
-              (packages.length
-                ? '<div class="proof-list">' +
-                    visiblePkgs.map(function (p) {
-                      const url = 'https://iotascan.com/mainnet/object/' + p.address;
-                      const mods = (p.modules || []).join(', ');
-                      return (
-                        '<div class="proof-row">' +
-                          '<div>' +
-                            '<div><a class="iotascan-link" href="' + escHtml(url) + '" target="_blank" rel="noopener noreferrer">' + escHtml(shortAddr(p.address)) + ' ↗</a>' +
-                              (p.version != null ? ' <span class="tag-badge tag-watch" style="margin-left:6px;">v' + escHtml(p.version) + '</span>' : '') +
-                            '</div>' +
-                            '<div class="proof-meta">' + escHtml(p.role || '') + (mods ? ' · <span class="mono" style="font-size:10px;">' + escHtml(mods) + '</span>' : '') + '</div>' +
-                          '</div>' +
-                          '<a class="iotascan-pill" href="' + escHtml(url) + '" target="_blank" rel="noopener noreferrer">iotascan ↗</a>' +
-                        '</div>'
-                      );
-                    }).join('') +
-                  '</div>' +
-                  (hasExtraPkgs
-                    ? '<button type="button" class="expand-pkgs-btn" id="btn-toggle-all-pkgs">' +
-                        escHtml(STATE.dossierShowAllPkgs ? t('realworld.dossier.hideExtraPkgs') : t('realworld.dossier.showAllPkgs', { n: packages.length })) +
-                      '</button>'
-                    : '')
-                : '<div class="mono c-muted" style="font-size:11px;padding:6px 0;">' + escHtml(t('realworld.dossier.noProofsYet')) + '</div>') +
-
-              (controllerRows.length
-                ? '<div class="dossier-card-head" style="margin-top:20px;"><span>' + escHtml(t('realworld.dossier.deployersHead')) + '</span></div>' +
-                  '<div class="proof-list">' +
-                    controllerRows.map(function (c) {
-                      return (
-                        '<div class="proof-row">' +
-                          '<div>' +
-                            '<span class="tag-badge ' + c.cls + '" style="margin-right:6px;">' + escHtml(c.tag) + '</span>' +
-                            '<a class="iotascan-link" href="' + escHtml(c.url) + '" target="_blank" rel="noopener noreferrer">' + escHtml(shortAddr(c.addr)) + ' ↗</a>' +
-                          '</div>' +
-                          '<a class="iotascan-pill" href="' + escHtml(c.url) + '" target="_blank" rel="noopener noreferrer">iotascan ↗</a>' +
-                        '</div>'
-                      );
-                    }).join('') +
-                  '</div>'
-                : '') +
-            '</div>' +
-
-            '<div class="dossier-card">' +
-              (keyObjects.length
-                ? '<div class="dossier-card-head"><span>' + escHtml(t('realworld.dossier.objectsHead', { n: keyObjects.length })) + '</span></div>' +
-                  '<div class="proof-list">' +
-                    keyObjects.map(function (obj) {
-                      const url = 'https://iotascan.com/mainnet/object/' + obj.object_id;
-                      return (
-                        '<div class="proof-row">' +
-                          '<div>' +
-                            '<div style="font-family:var(--sans);font-weight:500;color:#000000;font-size:12px;">' + escHtml(obj.label) + '</div>' +
-                            '<div style="margin-top:2px;"><a class="iotascan-link" href="' + escHtml(url) + '" target="_blank" rel="noopener noreferrer">' + escHtml(shortAddr(obj.object_id)) + ' ↗</a></div>' +
-                          '</div>' +
-                          '<a class="iotascan-pill" href="' + escHtml(url) + '" target="_blank" rel="noopener noreferrer">iotascan ↗</a>' +
-                        '</div>'
-                      );
-                    }).join('') +
-                  '</div>'
-                : '') +
-
-              '<div class="dossier-card-head"' + (keyObjects.length ? ' style="margin-top:20px;"' : '') + '><span>' + escHtml(t('realworld.dossier.sampleTxHead', { n: sampleTxs.length })) + '</span></div>' +
-              (sampleTxs.length
-                ? '<div class="proof-list">' +
-                    sampleTxs.map(function (tx) {
-                      const url = 'https://iotascan.com/mainnet/tx/' + tx.digest;
-                      return (
-                        '<div class="proof-row">' +
-                          '<div>' +
-                            '<div style="font-family:var(--sans);font-weight:500;color:#000000;font-size:12px;">' + escHtml(tx.label) + '</div>' +
-                            '<div style="margin-top:2px;"><a class="iotascan-link" href="' + escHtml(url) + '" target="_blank" rel="noopener noreferrer">' + escHtml(shortDigest(tx.digest)) + ' ↗</a>' +
-                              (tx.date_utc ? ' <span class="mono c-muted" style="font-size:10px;margin-left:6px;">' + escHtml(fmtDateWd(tx.date_utc)) + '</span>' : '') +
-                            '</div>' +
-                          '</div>' +
-                          '<a class="iotascan-pill" href="' + escHtml(url) + '" target="_blank" rel="noopener noreferrer">tx ↗</a>' +
-                        '</div>'
-                      );
-                    }).join('') +
-                  '</div>'
-                : '<div class="mono c-muted" style="font-size:11px;padding:6px 0;">—</div>') +
-            '</div>' +
-          '</div>' +
+        /* STAGE 03: COLLAPSED TECHNICAL ATTRIBUTION, PACKAGES & VERIFIED PROOFS DRAWER (R07-A) */
+        '<div style="margin-top:44px;">' +
+          '<div class="dossier-stage-label">' + escHtml(t('w7.dossierStage3')) + '</div>' +
+          renderProgDrawer({
+            id: 'dossier-tech-' + e.id,
+            wrapperId: 'dossier-tech-audit-drawer',
+            kicker: t('w7.dossierTechKicker'),
+            title: t('w7.dossierTechTitle'),
+            meta: t('w7.dossierTechMeta', { pkgs: packages.length, senders: topSenders.length, txs: sampleTxs.length }),
+            bodyHtml: techDrawerBodyHtml
+          }) +
         '</div>' +
       '</div>';
   }
@@ -4428,38 +4543,85 @@
       );
     }
 
-    const rwJumpBarHtml = renderSectionJumpBar([
-      { label: t('realworld.jumpScorecards'), target: '#rw-sec-scorecards' },
-      { label: t('realworld.jumpDonut'), target: '#section-rw-donut' },
-      { label: t('realworld.jumpLedgers'), target: '#rw-sec-ledgers' },
-      { label: t('realworld.jumpCompare'), target: '#rw-project-comparator' },
-      { label: t('realworld.jumpRadar'), target: '#rw-section-radar' },
-      { label: t('realworld.jumpOutlook'), target: '#section-rw-outlook' }
-    ]);
+    const rwGaslessPct = (STATE.data.gas_sponsorship && STATE.data.gas_sponsorship.summary_30d && STATE.data.gas_sponsorship.summary_30d.real_world_gasless_pct != null)
+      ? Number(STATE.data.gas_sponsorship.summary_30d.real_world_gasless_pct) : 99.1;
+    const rwOpenerHtml = renderSplitOpener({
+      id: 'rw-split-opener',
+      kicker: t('realworld.s1Kicker'),
+      title: t('realworld.s1Title'),
+      intro: t('w7.opRwIntro'),
+      facts: [
+        { label: t('realworld.card1Label'), val: fmtInt(act.real_world_projects_tx), sub: fmtInt(allRwp.length) + ' projects (' + winLabel + ')', cls: 'c-emerald' },
+        { label: t('realworld.card2Label'), val: fmtInt(fwFullWinTx), sub: fmtDec(fwSponPct30, 1) + '% gasless (' + winLabel + ')', cls: 'c-cobalt' },
+        { label: t('w7.ed1M2Lbl'), val: fmtDec(rwGaslessPct, 1) + '%', sub: fmtUsd(cost1kUsd, 4) + ' / 1K proofs', cls: 'c-emerald' }
+      ],
+      chartKind: 'realworld',
+      htrId: 'rw-main',
+      htrTake: t('w7.htr.rwTake'),
+      htrBody: t('w7.htr.rwBody'),
+      actionsHtml:
+        '<div class="seg-toggle" role="group" aria-label="Real World timeframe" id="rw-win-toggle">' +
+          '<button type="button" class="seg-btn ' + (winKey === '30d' ? 'active' : '') + '" data-rw-win="30d">30D</button>' +
+          '<button type="button" class="seg-btn ' + (winKey === '90d' ? 'active' : '') + '" data-rw-win="90d">90D</button>' +
+          '<button type="button" class="seg-btn ' + (winKey === '180d' ? 'active' : '') + '" data-rw-win="180d">180D</button>' +
+          '<button type="button" class="seg-btn ' + (winKey === 'all' ? 'active' : '') + '" data-rw-win="all">ALL</button>' +
+        '</div>' +
+        '<button type="button" class="ed-link-btn" data-jump-tab="realworld" data-jump-section="#section-rw-outlook">' + escHtml(t('search.outlookLabel')) + ' ↓</button>'
+    });
+
+    const rwHftAndRadarHtml =
+      '<div class="rw-subsection" id="rw-section-hft" style="margin-top:0;">' +
+        '<div class="rw-sub-head accent-ochre">' +
+          '<div>' +
+            '<div class="rw-sub-title">' + escHtml(t('realworld.secCTitle')) + '</div>' +
+            '<div class="rw-sub-desc">' + escHtml(t('realworld.secCSub')) + '</div>' +
+          '</div>' +
+          '<div class="controls-row">' +
+            '<span class="rw-sub-meta">' + escHtml(t('realworld.secCRight', { count: filteredHft.length, burn: fmtBurnIota(act.hft_gas_burned_iota), winLabel: winLabel })) + '</span>' +
+            '<button type="button" class="cta-btn cta-btn-sm" id="btn-open-real-markets-rw" data-open-real-markets="realworld">' + escHtml(t('realworld.rmForensicsBtn')) + '</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="table-wrap">' +
+          '<table class="swiss-table" id="rw-table-hft">' +
+            '<thead><tr>' +
+              '<th>' + escHtml(t('realworld.colHftProto')) + '</th>' +
+              '<th class="num-col">' + escHtml(t('realworld.colTxWin', { winLabel: winLabel })) + '</th>' +
+              '<th>' + escHtml(t('realworld.colSpark', { sparkLabel: sparkLabel })) + '</th>' +
+              '<th class="num-col">' + escHtml(t('realworld.colSenders')) + '</th>' +
+              '<th>' + escHtml(t('realworld.colSponsor')) + '</th>' +
+              '<th class="num-col">' + escHtml(t('realworld.colBurnWin', { gasLabel: gasLabel })) + '</th>' +
+              '<th class="num-col">' + escHtml(t('realworld.colLastActive')) + '</th>' +
+            '</tr></thead>' +
+            '<tbody>' + (filteredHft.length ? filteredHft.map(renderHftRow).join('') : '<tr><td colspan="7" class="mono c-muted" style="padding:16px 0;">' + escHtml(t('realworld.noMatches')) + '</td></tr>') + '</tbody>' +
+          '</table>' +
+        '</div>' +
+      '</div>' +
+      '<div class="rw-subsection" id="rw-section-radar">' +
+        '<div class="rw-sub-head">' +
+          '<div>' +
+            '<div class="rw-sub-title">' + escHtml(t('realworld.secDTitle')) + '</div>' +
+            '<div class="rw-sub-desc">' + escHtml(t('realworld.secDSub')) + '</div>' +
+          '</div>' +
+          '<div class="rw-sub-meta">' + escHtml(t('realworld.secDRight', { count: filteredRadar.length, newCount: radarNewCount })) + '</div>' +
+        '</div>' +
+        '<div class="table-wrap">' +
+          '<table class="swiss-table" id="rw-table-radar">' +
+            '<thead><tr>' +
+              '<th>' + escHtml(t('realworld.radarColPkg')) + '</th>' +
+              '<th>' + escHtml(t('realworld.radarColMods')) + '</th>' +
+              '<th class="num-col">' + escHtml(t('realworld.radarCol7d')) + '</th>' +
+              '<th class="num-col">' + escHtml(t('realworld.radarCol30d')) + '</th>' +
+              '<th class="num-col">' + escHtml(t('realworld.radarColSenders')) + '</th>' +
+              '<th class="num-col">' + escHtml(t('realworld.radarColFirst')) + '</th>' +
+            '</tr></thead>' +
+            '<tbody>' + (filteredRadar.length ? filteredRadar.map(renderRadarRow).join('') : '<tr><td colspan="6" class="mono c-muted" style="padding:16px 0;">' + escHtml(t('realworld.noMatches')) + '</td></tr>') + '</tbody>' +
+          '</table>' +
+        '</div>' +
+      '</div>';
 
     panel.innerHTML =
-      rwJumpBarHtml +
       '<div class="section-block" id="rw-sec-scorecards">' +
-        '<div class="sec-head">' +
-          '<div>' +
-            '<div class="sec-kicker">' + escHtml(t('realworld.s1Kicker')) + '</div>' +
-            '<h1 class="sec-title">' + escHtml(t('realworld.s1Title')) + '</h1>' +
-          '</div>' +
-          '<div class="sec-right">' +
-            '<span>' + escHtml(t('realworld.s1Right', { days: act.days_covered, start: act.date_range_utc[0], end: act.date_range_utc[1] })) + '</span>' +
-            '<div class="seg-toggle" role="group" aria-label="Real World timeframe" id="rw-win-toggle">' +
-              '<button type="button" class="seg-btn ' + (winKey === '30d' ? 'active' : '') + '" data-rw-win="30d">30D</button>' +
-              '<button type="button" class="seg-btn ' + (winKey === '90d' ? 'active' : '') + '" data-rw-win="90d">90D</button>' +
-              '<button type="button" class="seg-btn ' + (winKey === '180d' ? 'active' : '') + '" data-rw-win="180d">180D</button>' +
-              '<button type="button" class="seg-btn ' + (winKey === 'all' ? 'active' : '') + '" data-rw-win="all">ALL</button>' +
-            '</div>' +
-          '</div>' +
-        '</div>' +
-
-        '<div class="filter-banner">' +
-          '<span>' + escHtml(t('realworld.filterBanner', { noisePct: fmtDec(noisePct, 1), feePct: fmtDec(feePct, 1) })) + '</span>' +
-          '<span class="c-cobalt nowrap" style="font-weight:500;">' + fmtInt(act.real_world_projects_tx + act.iota_frameworks_tx) + ' PROJECT + FRAMEWORK TX (' + winLabel + ')</span>' +
-        '</div>' +
+        rwOpenerHtml +
 
         '<div class="scorecard-grid-4">' +
           '<div class="score-card accent-emerald">' +
@@ -4481,31 +4643,6 @@
             '<div class="score-kicker">' + escHtml(t('realworld.card4Label')) + '</div>' +
             '<div class="score-val">' + fmtCompactCount(act.defi_bridge_native_tx) + '<span class="score-unit">' + winLabel + ' TX</span></div>' +
             '<div class="score-sub">' + escHtml(t('realworld.card4Sub', { burn: fmtBurnIota(act.defi_bridge_native_gas_iota) })) + '</div>' +
-          '</div>' +
-        '</div>' +
-
-        /* Enterprise Unit-Economics & Gas-Sponsorship Translator Strip */
-        '<div class="unit-econ-strip" id="rw-unit-econ-strip">' +
-          '<div class="unit-econ-kicker">' +
-            '<span>' + escHtml(t('realworld.ueKicker')) + infoBtnHtml('gas_sponsorship') + '</span>' +
-            '<button type="button" class="text-link-btn" data-jump-tab="realworld" data-jump-section="#section-rw-outlook">' + escHtml(t('search.outlookLabel')) + ' ↓</button>' +
-          '</div>' +
-          '<div class="unit-econ-grid-3">' +
-            '<div class="unit-econ-cell">' +
-              '<div class="unit-econ-lbl">' + escHtml(t('realworld.ue1Label')) + '</div>' +
-              '<div class="unit-econ-val c-emerald">1.00 IOTA <span class="score-unit">(' + escHtml(fmtUsd(cost1kUsd, 4)) + ')</span></div>' +
-              '<div class="unit-econ-sub">' + escHtml(t('realworld.ue1Sub', { usd: fmtUsd(cost1kUsd, 4), spot: spotUsd.toFixed(4) })) + '</div>' +
-            '</div>' +
-            '<div class="unit-econ-cell">' +
-              '<div class="unit-econ-lbl">' + escHtml(t('realworld.ue2Label')) + '</div>' +
-              '<div class="unit-econ-val c-cobalt">' + fmtDec(jbAnnBurn, 2) + ' IOTA/yr <span class="score-unit">(' + escHtml(fmtUsd(jbAnnUsd, 2)) + ')</span></div>' +
-              '<div class="unit-econ-sub">' + escHtml(t('realworld.ue2Sub', { txYr: fmtInt(jbAnnTx), usd: fmtUsd(jbAnnUsd, 2) })) + '</div>' +
-            '</div>' +
-            '<div class="unit-econ-cell">' +
-              '<div class="unit-econ-lbl">' + escHtml(t('realworld.ue3Label')) + '</div>' +
-              '<div class="unit-econ-val">' + fmtDec(rwTps90, 3) + ' TPS <span class="score-unit">&lt;0.1% CAP.</span></div>' +
-              '<div class="unit-econ-sub">' + escHtml(t('realworld.ue3Sub', { daily: fmtInt(rwDaily90), iss: fmtIota(dailyIssIota, 0) })) + '</div>' +
-            '</div>' +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -4546,29 +4683,21 @@
           '<div class="table-wrap">' +
             (donutSlices.length
               ? '<table class="donut-legend-table">' +
-                  '<thead>' +
-                    '<tr>' +
-                      '<th>' + escHtml(t('realworld.donutColProject')) + '</th>' +
-                      '<th style="text-align:right;">' + escHtml(t('realworld.donutColTx', { winLabel: donutWinLabel })) + '</th>' +
-                      '<th style="text-align:right;">' + escHtml(t('realworld.donutColShare')) + '</th>' +
-                      '<th>' + escHtml(t('realworld.donutColSplit')) + '</th>' +
-                    '</tr>' +
-                  '</thead>' +
+                  '<thead><tr>' +
+                    '<th>' + escHtml(t('realworld.donutColProject')) + '</th>' +
+                    '<th style="text-align:right;">' + escHtml(t('realworld.donutColTx', { winLabel: donutWinLabel })) + '</th>' +
+                    '<th style="text-align:right;">' + escHtml(t('realworld.donutColShare')) + '</th>' +
+                    '<th>' + escHtml(t('realworld.donutColSplit')) + '</th>' +
+                  '</tr></thead>' +
                   '<tbody>' +
                     donutSlices.map(function (s) {
                       const shareStr = s.sharePct > 0 && s.sharePct < 0.01 ? '<0.01%' : fmtDec(s.sharePct, 2) + '%';
                       return (
                         '<tr data-entity-id="' + escHtml(s.id) + '">' +
-                          '<td>' +
-                            '<div style="display:flex;align-items:center;">' +
-                              '<span class="donut-dot" style="background:' + s.color + ';"></span>' +
-                              '<span style="font-weight:500;">' + escHtml(s.name) + '</span>' +
-                              '<span class="details-cue">' + escHtml(t('realworld.detailsCue')) + '</span>' +
-                            '</div>' +
-                          '</td>' +
+                          '<td><div style="display:flex;align-items:center;"><span class="donut-dot" style="background:' + s.color + ';"></span><span style="font-weight:500;">' + escHtml(s.name) + '</span><span class="details-cue">' + escHtml(t('realworld.detailsCue')) + '</span></div></td>' +
                           '<td class="mono nowrap" style="text-align:right;font-weight:500;">' + fmtInt(s.tx) + '</td>' +
                           '<td class="mono nowrap" style="text-align:right;color:#4A4A4A;">' + shareStr + '</td>' +
-                          '<td class="mono nowrap tip-trigger" tabindex="0" style="font-size:10.5px;color:#737373;"' + buildTipAttrs(s.tip.title, s.tip.rows, s.tip.note) + '>' + escHtml(s.splitNote) + '</td>' +
+                          '<td class="mono nowrap tip-trigger" tabindex="0" style="font-size:11px;color:#525252;"' + buildTipAttrs(s.tip.title, s.tip.rows, s.tip.note) + '>' + escHtml(s.splitNote) + '</td>' +
                         '</tr>'
                       );
                     }).join('') +
@@ -4579,7 +4708,7 @@
         '</div>' +
       '</div>' +
 
-      /* SECTION 02: SEPARATED LEDGERS [ A ], [ B ], [ C ], [ D ] */
+      /* SECTION 02: REAL-WORLD PROJECTS [ A ] & SHARED FRAMEWORKS [ B ] */
       '<div class="section-block" id="rw-sec-ledgers">' +
         '<div class="sec-head">' +
           '<div>' +
@@ -4610,27 +4739,19 @@
           '</div>' +
           '<div class="table-wrap">' +
             '<table class="swiss-table" id="rw-table-projects">' +
-              '<thead>' +
-                '<tr>' +
-                  '<th class="sortable" data-rw-sort="name">' + escHtml(t('realworld.colProject')) + sortIndHtml(STATE.rwSortCol, STATE.rwSortDir, 'name') + '</th>' +
-                  '<th class="num-col sortable" data-rw-sort="tx">' + escHtml(t('realworld.colTxWin', { winLabel: winLabel })) + sortIndHtml(STATE.rwSortCol, STATE.rwSortDir, 'tx') + '</th>' +
-                  '<th>' + escHtml(t('realworld.colSpark', { sparkLabel: sparkLabel })) + '</th>' +
-                  '<th class="num-col sortable" data-rw-sort="gas">' + escHtml(t('realworld.colBurnWin', { gasLabel: gasLabel })) + sortIndHtml(STATE.rwSortCol, STATE.rwSortDir, 'gas') + '</th>' +
-                  '<th class="num-col sortable" data-rw-sort="gasless">' + escHtml(t('realworld.colGasless')) + sortIndHtml(STATE.rwSortCol, STATE.rwSortDir, 'gasless') + '</th>' +
-                  '<th class="num-col sortable" data-rw-sort="last">' + escHtml(t('realworld.colLastActive')) + sortIndHtml(STATE.rwSortCol, STATE.rwSortDir, 'last') + '</th>' +
-                  '<th class="num-col">' + escHtml(t('realworld.colStatus')) + '</th>' +
-                '</tr>' +
-              '</thead>' +
-              '<tbody>' +
-                (filteredProjects.length
-                  ? filteredProjects.map(renderProjectRow).join('')
-                  : '<tr><td colspan="7" class="mono c-muted" style="padding:16px 0;">' + escHtml(t('realworld.noMatches')) + '</td></tr>') +
-              '</tbody>' +
+              '<thead><tr>' +
+                '<th class="sortable" data-rw-sort="name">' + escHtml(t('realworld.colProject')) + sortIndHtml(STATE.rwSortCol, STATE.rwSortDir, 'name') + '</th>' +
+                '<th class="num-col sortable" data-rw-sort="tx">' + escHtml(t('realworld.colTxWin', { winLabel: winLabel })) + sortIndHtml(STATE.rwSortCol, STATE.rwSortDir, 'tx') + '</th>' +
+                '<th>' + escHtml(t('realworld.colSpark', { sparkLabel: sparkLabel })) + '</th>' +
+                '<th class="num-col sortable" data-rw-sort="gas">' + escHtml(t('realworld.colBurnWin', { gasLabel: gasLabel })) + sortIndHtml(STATE.rwSortCol, STATE.rwSortDir, 'gas') + '</th>' +
+                '<th class="num-col sortable" data-rw-sort="gasless">' + escHtml(t('realworld.colGasless')) + sortIndHtml(STATE.rwSortCol, STATE.rwSortDir, 'gasless') + '</th>' +
+                '<th class="num-col sortable" data-rw-sort="last">' + escHtml(t('realworld.colLastActive')) + sortIndHtml(STATE.rwSortCol, STATE.rwSortDir, 'last') + '</th>' +
+                '<th class="num-col">' + escHtml(t('realworld.colStatus')) + '</th>' +
+              '</tr></thead>' +
+              '<tbody>' + (filteredProjects.length ? filteredProjects.map(renderProjectRow).join('') : '<tr><td colspan="7" class="mono c-muted" style="padding:16px 0;">' + escHtml(t('realworld.noMatches')) + '</td></tr>') + '</tbody>' +
             '</table>' +
           '</div>' +
         '</div>' +
-
-        buildProjectComparatorHtml() +
 
         '<div class="rw-subsection" id="rw-section-frameworks">' +
           '<div class="rw-sub-head accent-cobalt">' +
@@ -4646,26 +4767,11 @@
             const fwMode = STATE.fwChartMode || 'full_rail';
             const fwWin = Number(STATE.fwChartWinDays || 90);
             const fwTitleKey = fwMode === 'residual' ? 'wave4Addons.fwChartTitleResidual' : 'wave4Addons.fwChartTitleFull';
-            const fwSvg = window.IOTA_CHARTS.renderFrameworksStackedChart(STATE.data, {
-              lang: STATE.lang,
-              mode: fwMode,
-              windowDays: fwWin
-            });
-            const peaks = (fwDaily.peak_drivers || []).slice(0, 3);
-            const peakPillsHtml = peaks.map(function (pk) {
-              const drvStr = (pk.drivers || []).slice(0, 2).map(function (d) {
-                const shortName = String(d.name || '').replace(' (Sponsored Decentralized Identity)', '');
-                return shortName + ' ' + fmtDec(d.share_pct, 1) + '%';
-              }).join(' + ');
-              return '<span class="fw-peak-pill"><strong>' + escHtml(pk.d) + '</strong> · ' + fmtInt(pk.total_tx) + ' TX (' + fmtDec(pk.gas_iota, 2) + ' IOTA): ' + escHtml(drvStr) + '</span>';
-            }).join('');
+            const fwSvg = window.IOTA_CHARTS.renderFrameworksStackedChart(STATE.data, { lang: STATE.lang, mode: fwMode, windowDays: fwWin });
             return (
               '<div class="fw-chart-panel" id="rw-frameworks-chart-card">' +
                 '<div class="tier2-top">' +
-                  '<div>' +
-                    '<div class="sec-kicker" style="margin-bottom:2px;">' + escHtml(t('wave4Addons.fwChartKicker')) + '</div>' +
-                    '<div class="mono" style="font-size:11px;font-weight:500;color:#000000;">' + escHtml(t(fwTitleKey, { days: fwWin })) + '</div>' +
-                  '</div>' +
+                  '<div><div class="sec-kicker" style="margin-bottom:2px;">' + escHtml(t('wave4Addons.fwChartKicker')) + '</div><div class="mono" style="font-size:11px;font-weight:500;color:#000000;">' + escHtml(t(fwTitleKey, { days: fwWin })) + '</div></div>' +
                   '<div class="controls-row">' +
                     '<div class="seg-toggle seg-toggle-sm" role="group" aria-label="Frameworks chart mode" id="rw-fw-mode-toggle">' +
                       '<button type="button" class="seg-btn ' + (fwMode === 'full_rail' ? 'active' : '') + '" data-fw-chart-mode="full_rail">' + escHtml(t('wave4Addons.fwModeFull')) + '</button>' +
@@ -4679,102 +4785,53 @@
                   '</div>' +
                 '</div>' +
                 '<div id="rw-frameworks-chart-svg">' + fwSvg + '</div>' +
-                '<div class="fw-peak-banner" id="rw-fw-peak-banner">' +
-                  '<div><strong>' + escHtml(t('wave4Addons.fwPeakBannerTitle')) + '</strong> ' + escHtml(t('wave4Addons.fwPeakBannerBody')) + '</div>' +
-                  (peakPillsHtml ? '<div class="fw-peak-pills">' + peakPillsHtml + '</div>' : '') +
-                '</div>' +
               '</div>'
             );
           })() +
           '<div class="table-wrap">' +
             '<table class="swiss-table" id="rw-table-frameworks">' +
-              '<thead>' +
-                '<tr>' +
-                  '<th>' + escHtml(t('realworld.colFramework')) + '</th>' +
-                  '<th class="num-col">' + escHtml(t('realworld.colTxWin', { winLabel: winLabel })) + '</th>' +
-                  '<th>' + escHtml(t('realworld.colSpark', { sparkLabel: sparkLabel })) + '</th>' +
-                  '<th class="num-col">' + escHtml(t('realworld.colSenders')) + '</th>' +
-                  '<th>' + escHtml(t('realworld.colSponsor')) + '</th>' +
-                  '<th class="num-col">' + escHtml(t('realworld.colBurnWin', { gasLabel: gasLabel })) + '</th>' +
-                  '<th class="num-col">' + escHtml(t('realworld.colLastActive')) + '</th>' +
-                '</tr>' +
-              '</thead>' +
-              '<tbody>' +
-                (filteredFrameworks.length
-                  ? filteredFrameworks.map(renderFrameworkRow).join('')
-                  : '<tr><td colspan="7" class="mono c-muted" style="padding:16px 0;">' + escHtml(t('realworld.noMatches')) + '</td></tr>') +
-              '</tbody>' +
+              '<thead><tr>' +
+                '<th>' + escHtml(t('realworld.colFramework')) + '</th>' +
+                '<th class="num-col">' + escHtml(t('realworld.colTxWin', { winLabel: winLabel })) + '</th>' +
+                '<th>' + escHtml(t('realworld.colSpark', { sparkLabel: sparkLabel })) + '</th>' +
+                '<th class="num-col">' + escHtml(t('realworld.colSenders')) + '</th>' +
+                '<th>' + escHtml(t('realworld.colSponsor')) + '</th>' +
+                '<th class="num-col">' + escHtml(t('realworld.colBurnWin', { gasLabel: gasLabel })) + '</th>' +
+                '<th class="num-col">' + escHtml(t('realworld.colLastActive')) + '</th>' +
+              '</tr></thead>' +
+              '<tbody>' + (filteredFrameworks.length ? filteredFrameworks.map(renderFrameworkRow).join('') : '<tr><td colspan="7" class="mono c-muted" style="padding:16px 0;">' + escHtml(t('realworld.noMatches')) + '</td></tr>') + '</tbody>' +
             '</table>' +
           '</div>' +
         '</div>' +
 
-        '<div class="rw-subsection" id="rw-section-hft">' +
-          '<div class="rw-sub-head accent-ochre">' +
-            '<div>' +
-              '<div class="rw-sub-title">' + escHtml(t('realworld.secCTitle')) + '</div>' +
-              '<div class="rw-sub-desc">' + escHtml(t('realworld.secCSub')) + '</div>' +
-            '</div>' +
-            '<div class="controls-row">' +
-              '<span class="rw-sub-meta">' + escHtml(t('realworld.secCRight', { count: filteredHft.length, burn: fmtBurnIota(act.hft_gas_burned_iota), winLabel: winLabel })) + '</span>' +
-              '<button type="button" class="cta-btn cta-btn-sm" id="btn-open-real-markets-rw" data-open-real-markets="realworld">' + escHtml(t('realworld.rmForensicsBtn')) + '</button>' +
-            '</div>' +
-          '</div>' +
-          '<div class="table-wrap">' +
-            '<table class="swiss-table" id="rw-table-hft">' +
-              '<thead>' +
-                '<tr>' +
-                  '<th>' + escHtml(t('realworld.colHftProto')) + '</th>' +
-                  '<th class="num-col">' + escHtml(t('realworld.colTxWin', { winLabel: winLabel })) + '</th>' +
-                  '<th>' + escHtml(t('realworld.colSpark', { sparkLabel: sparkLabel })) + '</th>' +
-                  '<th class="num-col">' + escHtml(t('realworld.colSenders')) + '</th>' +
-                  '<th>' + escHtml(t('realworld.colSponsor')) + '</th>' +
-                  '<th class="num-col">' + escHtml(t('realworld.colBurnWin', { gasLabel: gasLabel })) + '</th>' +
-                  '<th class="num-col">' + escHtml(t('realworld.colLastActive')) + '</th>' +
-                '</tr>' +
-              '</thead>' +
-              '<tbody>' +
-                (filteredHft.length
-                  ? filteredHft.map(renderHftRow).join('')
-                  : '<tr><td colspan="7" class="mono c-muted" style="padding:16px 0;">' + escHtml(t('realworld.noMatches')) + '</td></tr>') +
-              '</tbody>' +
-            '</table>' +
-          '</div>' +
-        '</div>' +
-
-        '<div class="rw-subsection" id="rw-section-radar">' +
-          '<div class="rw-sub-head">' +
-            '<div>' +
-              '<div class="rw-sub-title">' + escHtml(t('realworld.secDTitle')) + '</div>' +
-              '<div class="rw-sub-desc">' + escHtml(t('realworld.secDSub')) + '</div>' +
-            '</div>' +
-            '<div class="rw-sub-meta">' + escHtml(t('realworld.secDRight', { count: filteredRadar.length, newCount: radarNewCount })) + '</div>' +
-          '</div>' +
-          '<div class="table-wrap">' +
-            '<table class="swiss-table" id="rw-table-radar">' +
-              '<thead>' +
-                '<tr>' +
-                  '<th>' + escHtml(t('realworld.radarColPkg')) + '</th>' +
-                  '<th>' + escHtml(t('realworld.radarColMods')) + '</th>' +
-                  '<th class="num-col">' + escHtml(t('realworld.radarCol7d')) + '</th>' +
-                  '<th class="num-col">' + escHtml(t('realworld.radarCol30d')) + '</th>' +
-                  '<th class="num-col">' + escHtml(t('realworld.radarColSenders')) + '</th>' +
-                  '<th class="num-col">' + escHtml(t('realworld.radarColFirst')) + '</th>' +
-                '</tr>' +
-              '</thead>' +
-              '<tbody>' +
-                (filteredRadar.length
-                  ? filteredRadar.map(renderRadarRow).join('')
-                  : '<tr><td colspan="6" class="mono c-muted" style="padding:16px 0;">' + escHtml(t('realworld.noMatches')) + '</td></tr>') +
-              '</tbody>' +
-            '</table>' +
-          '</div>' +
-        '</div>' +
+        /* PROGRESSIVE DISCLOSURE DRAWERS: COMPARATOR, HFT/RADAR, 2027-2028 OUTLOOK */
+        renderProgDrawer({
+          id: 'rw-comparator',
+          wrapperId: 'drawer-rw-comparator',
+          kicker: t('w7.rwCompKicker'),
+          title: t('w7.rwCompTitle'),
+          meta: t('w7.rwCompMeta'),
+          bodyHtml: buildProjectComparatorHtml()
+        }) +
+        renderProgDrawer({
+          id: 'rw-hft-radar',
+          wrapperId: 'drawer-rw-hft-radar',
+          kicker: t('w7.rwHftRadarKicker'),
+          title: t('w7.rwHftRadarTitle'),
+          meta: t('w7.rwHftRadarMeta', { hft: filteredHft.length, radar: filteredRadar.length }),
+          bodyHtml: rwHftAndRadarHtml
+        }) +
+        renderProgDrawer({
+          id: 'rw-outlook',
+          wrapperId: 'drawer-rw-outlook',
+          kicker: t('w7.rwOutlookKicker'),
+          title: t('w7.rwOutlookTitle'),
+          meta: t('w7.rwOutlookMeta'),
+          bodyHtml: renderOutlookSimulatorSection()
+        }) +
 
         '<div class="editorial-footnote">' + escHtml(t('realworld.completeDaysFoot', { end: ea.as_of_complete_utc_day, batches: fmtInt(salusCount) })) + '</div>' +
-      '</div>' +
-
-      /* SECTION 03: INTERACTIVE 2027–2028 REAL-WORLD TX & GAS-BURN OUTLOOK SIMULATOR */
-      renderOutlookSimulatorSection();
+      '</div>';
   }
 
   /* ------------------------------------------------------------------------
@@ -4963,108 +5020,133 @@
                 '<span>' + escHtml(stagingMkt.symbol) + ' (' + escHtml(shortAddr(stagingMkt.market_id)) + ') · ' + fmtInt(stagingMkt.fills_all) + ' fills across ' + fmtInt(stagingMkt.unique_accounts) + ' accounts · ~' + fmtInt(stagingMkt.steady_tx_per_day) + ' TX/day · FeePot ' + escHtml(fmtUsd(stagingMkt.live_feepot_usd, 2)) + ' (strictly isolated from primary volume totals).</span>' +
               '</div>'
             : '') +
-          (topAccts.length
-            ? '<div class="sub-panel" style="margin-bottom:20px;">' +
-                '<div class="sub-panel-title">' + escHtml(t('wave4Addons.rmTopAcctsTitle')) + '</div>' +
-                '<div class="table-wrap">' +
-                  '<table class="swiss-table compact-table" id="rm-top-accounts-table">' +
-                    '<thead><tr>' +
-                      '<th>#</th>' +
-                      '<th>' + escHtml(t('wave4Addons.rmAcctColId')) + '</th>' +
-                      '<th class="num-col">' + escHtml(t('wave4Addons.rmAcctColFills')) + '</th>' +
-                      '<th class="num-col">' + escHtml(t('wave4Addons.rmAcctColShare')) + '</th>' +
-                      '<th class="num-col">' + escHtml(t('wave4Addons.rmAcctColMkts')) + '</th>' +
-                      '<th class="num-col">' + escHtml(t('wave4Addons.rmAcctColDays')) + '</th>' +
-                      '<th class="num-col">' + escHtml(t('wave4Addons.rmAcctColStatus')) + '</th>' +
-                    '</tr></thead>' +
-                    '<tbody>' +
-                      topAccts.slice(0, 15).map(function (ac, i) {
-                        return (
-                          '<tr>' +
-                            '<td class="mono c-muted">' + (i + 1) + '</td>' +
-                            '<td class="mono nowrap"><a class="iotascan-link" href="https://iotascan.com/mainnet/object/' + escHtml(ac.account_id) + '" target="_blank" rel="noopener noreferrer">' + escHtml(shortAddr(ac.account_id)) + ' ↗</a></td>' +
-                            '<td class="num-col mono nowrap" style="font-weight:500;">' + fmtInt(ac.fill_events) + '</td>' +
-                            '<td class="num-col mono nowrap">' + fmtDec(ac.share_pct, 2) + '%</td>' +
-                            '<td class="num-col mono nowrap">' + fmtInt(ac.markets_traded) + '</td>' +
-                            '<td class="num-col mono nowrap">' + fmtInt(ac.active_days) + 'd</td>' +
-                            '<td class="num-col nowrap">' + (ac.halted_at_v7 ? '<span class="tag-badge tag-pending">HALTED AT V7</span>' : '<span class="tag-badge tag-verified">ACTIVE</span>') + '</td>' +
-                          '</tr>'
-                        );
-                      }).join('') +
-                    '</tbody>' +
-                  '</table>' +
-                '</div>' +
-              '</div>'
-            : '') +
           (rmf.open_interest_note ? '<div class="editorial-footnote" style="margin-top:0;">' + escHtml(rmf.open_interest_note) + '</div>' : '') +
         '</div>'
       : '';
 
+    const rmTopAcctsHtml = topAccts.length
+      ? '<div class="sub-panel" style="margin-bottom:22px;">' +
+          '<div class="sub-panel-title">' + escHtml(t('wave4Addons.rmTopAcctsTitle')) + '</div>' +
+          '<div class="table-wrap">' +
+            '<table class="swiss-table compact-table" id="rm-top-accounts-table">' +
+              '<thead><tr>' +
+                '<th>#</th>' +
+                '<th>' + escHtml(t('wave4Addons.rmAcctColId')) + '</th>' +
+                '<th class="num-col">' + escHtml(t('wave4Addons.rmAcctColFills')) + '</th>' +
+                '<th class="num-col">' + escHtml(t('wave4Addons.rmAcctColShare')) + '</th>' +
+                '<th class="num-col">' + escHtml(t('wave4Addons.rmAcctColMkts')) + '</th>' +
+                '<th class="num-col">' + escHtml(t('wave4Addons.rmAcctColDays')) + '</th>' +
+                '<th class="num-col">' + escHtml(t('wave4Addons.rmAcctColStatus')) + '</th>' +
+              '</tr></thead>' +
+              '<tbody>' +
+                topAccts.slice(0, 15).map(function (ac, i) {
+                  return (
+                    '<tr>' +
+                      '<td class="mono c-muted">' + (i + 1) + '</td>' +
+                      '<td class="mono nowrap"><a class="iotascan-link" href="https://iotascan.com/mainnet/object/' + escHtml(ac.account_id) + '" target="_blank" rel="noopener noreferrer">' + escHtml(shortAddr(ac.account_id)) + ' ↗</a></td>' +
+                      '<td class="num-col mono nowrap" style="font-weight:500;">' + fmtInt(ac.fill_events) + '</td>' +
+                      '<td class="num-col mono nowrap">' + fmtDec(ac.share_pct, 2) + '%</td>' +
+                      '<td class="num-col mono nowrap">' + fmtInt(ac.markets_traded) + '</td>' +
+                      '<td class="num-col mono nowrap">' + fmtInt(ac.active_days) + 'd</td>' +
+                      '<td class="num-col nowrap">' + (ac.halted_at_v7 ? '<span class="tag-badge tag-pending">HALTED AT V7</span>' : '<span class="tag-badge tag-verified">ACTIVE</span>') + '</td>' +
+                    '</tr>'
+                  );
+                }).join('') +
+              '</tbody>' +
+            '</table>' +
+          '</div>' +
+        '</div>'
+      : '';
+
+    const rmOpenerHtml = renderSplitOpener({
+      id: 'rm-split-opener',
+      kicker: t('realMarkets.kicker'),
+      title: t('realMarkets.title'),
+      badgeHtml: '<span class="tag-badge tag-hft">HFT · FEE-PAYING</span>',
+      intro: t('w7.opRmIntro'),
+      facts: [
+        { label: t('wave4Addons.rmKpiVol'), val: fmtCompactUsd(rmf.total_notional_usd_all_time || 0), sub: fmtInt(rmf.primary_markets_count || primaryMkts.length) + ' markets · all-time', cls: 'c-cobalt' },
+        { label: 'USDT0 VAULT TVL', val: fmtCompactUsd(vaultLatest), sub: fmtInt(rmf.human_trader_wallets_30d) + ' human wallets (30D)', cls: 'c-emerald' },
+        { label: 'CRANK SHARE (30D)', val: fmtDec(crankPct, 1) + '%', sub: fmtCompactCount(rmf.matched_trades_tx) + ' matched trades', cls: 'c-ochre' }
+      ],
+      chartKind: 'realmarkets',
+      htrId: 'rm-main',
+      htrTake: t('w7.htr.rmTake'),
+      htrBody: t('w7.htr.rmBody')
+    });
+
+    const rmForensicsDrawerBodyHtml =
+      rmTopAcctsHtml +
+      '<div id="rm-tables-section">' +
+        '<div class="rm-grid-2">' +
+          '<div class="rm-panel">' +
+            '<div class="rm-panel-head"><span>' + escHtml(t('realMarkets.fnSubhead', { n: (rmf.by_function || []).length })) + '</span></div>' +
+            '<div class="table-wrap">' +
+              '<table class="swiss-table compact-table" id="rm-functions-table">' +
+                '<thead><tr><th>' + escHtml(t('realMarkets.colFn')) + '</th><th>' + escHtml(t('realMarkets.colRole')) + '</th><th class="num-col">' + escHtml(t('realMarkets.colApproxTx')) + '</th></tr></thead>' +
+                '<tbody>' +
+                  (rmf.by_function || []).map(function (fn) {
+                    return '<tr><td class="mono" style="font-size:11px;word-break:break-word;">' + escHtml(fn.function) + '</td><td class="nowrap">' + fnRoleBadge(fn.role) + '</td><td class="num-col mono nowrap"><div style="font-weight:500;">' + fmtCompactCount(fn.approx_tx_30d) + '</div><div style="font-size:10px;color:#525252;">' + fmtCompactCount(fn.calls_30d) + ' calls</div></td></tr>';
+                  }).join('') +
+                '</tbody>' +
+              '</table>' +
+            '</div>' +
+            '<div class="rm-panel-head" style="margin-top:22px;"><span>' + escHtml(t('realMarkets.pkgSubhead', { n: (rmf.by_package || []).length })) + '</span></div>' +
+            '<div class="table-wrap">' +
+              '<table class="swiss-table compact-table" id="rm-packages-table">' +
+                '<thead><tr><th>' + escHtml(t('realMarkets.colPkg')) + '</th><th class="num-col">' + escHtml(t('realMarkets.colApproxTx')) + '</th></tr></thead>' +
+                '<tbody>' +
+                  (rmf.by_package || []).map(function (pk) {
+                    const url = pk.iotascan_url || ('https://iotascan.com/mainnet/object/' + pk.package_id);
+                    return '<tr><td><div class="proto-name" style="gap:6px;font-size:11.5px;"><span class="mono">' + escHtml(shortAddr(pk.package_id)) + '</span><a class="iotascan-pill" href="' + escHtml(url) + '" target="_blank" rel="noopener noreferrer">iotascan ↗</a></div><div style="margin-top:3px;display:flex;align-items:center;flex-wrap:wrap;gap:5px;"><span class="tag-badge tag-watch" style="font-size:8.5px;">' + escHtml(pk.instance) + ' · ' + escHtml(pk.role) + '</span><span class="mono c-muted" style="font-size:10px;">' + escHtml((pk.top_functions || []).slice(0, 2).join(', ')) + '</span></div></td><td class="num-col mono nowrap"><div style="font-weight:500;">' + fmtCompactCount(pk.approx_tx_30d) + '</div><div style="font-size:10px;color:#525252;">' + fmtCompactCount(pk.calls_30d) + ' calls</div></td></tr>';
+                  }).join('') +
+                '</tbody>' +
+              '</table>' +
+            '</div>' +
+          '</div>' +
+          '<div class="rm-panel">' +
+            '<div class="rm-panel-head"><span>' + escHtml(t('realMarkets.rightTitle', { total: fmtInt(rmf.unique_senders) })) + '</span><span class="c-ochre">TOP 6 = 99.96% PTBS</span></div>' +
+            '<div class="rm-role-strip">' +
+              roleCards.map(function (rc) {
+                const obj = rc.obj || { wallets: 0, tx_30d: 0 };
+                return '<div class="rm-role-pill"><div class="rm-role-pill-k">' + escHtml(rc.k) + '</div><div class="rm-role-pill-v ' + rc.cls + '">' + fmtInt(obj.wallets) + ' <span style="font-weight:400;font-size:10px;color:#525252;">w.</span></div><div class="rm-role-pill-s">' + fmtCompactCount(obj.tx_30d) + ' TX</div></div>';
+              }).join('') +
+            '</div>' +
+            '<div class="table-wrap">' +
+              '<table class="swiss-table compact-table" id="rm-senders-table">' +
+                '<thead><tr><th>' + escHtml(t('realMarkets.colWallet')) + '</th><th>' + escHtml(t('realMarkets.colRole')) + '</th><th class="num-col">' + escHtml(t('realMarkets.colTxShare')) + '</th><th class="num-col">' + escHtml(t('realMarkets.colGas')) + '</th><th class="num-col">' + escHtml(t('realMarkets.colActions')) + '</th></tr></thead>' +
+                '<tbody>' +
+                  (rmf.top_senders || []).map(function (s) {
+                    const url = s.iotascan_url || ('https://iotascan.com/mainnet/account/' + s.address);
+                    const shStr = s.share_pct >= 0.01 ? fmtDec(s.share_pct, 2) + '%' : '&lt;0.01%';
+                    return '<tr><td class="nowrap"><div class="proto-name" style="gap:4px;"><span class="mono" style="font-size:11px;">' + escHtml(tinyAddr(s.address)) + '</span><a class="iotascan-pill" href="' + escHtml(url) + '" target="_blank" rel="noopener noreferrer">↗</a></div><div class="mono c-muted" style="font-size:9.5px;">' + escHtml(s.instance) + ' · ' + s.active_days + 'd</div></td><td class="nowrap">' + senderRoleBadge(s.role) + '</td><td class="num-col mono nowrap"><div style="font-weight:500;">' + fmtCompactCount(s.tx_30d) + '</div><div style="font-size:10px;color:#525252;">' + shStr + '</div></td><td class="num-col mono nowrap c-ochre">' + escHtml(fmtBurnIota(s.gas_burned_iota)) + '</td><td class="num-col mono nowrap" style="font-size:10.5px;">' + fmtCompactCount(s.trade_tx) + '/' + fmtInt(s.deposit_tx) + '/' + fmtInt(s.withdraw_req_tx) + '</td></tr>';
+                  }).join('') +
+                '</tbody>' +
+              '</table>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+
     panel.innerHTML =
       '<div class="section-block" id="real-markets-view">' +
-        '<div class="dossier-topbar">' +
-          '<button type="button" class="back-btn" id="btn-back-real-markets">' + escHtml(backText) + '</button>' +
-          '<div class="dossier-breadcrumb">' + escHtml(t('realMarkets.subtitle', {
-            start: rmf.date_range_utc[0],
-            end: rmf.date_range_utc[1],
-            days: rmf.window_days,
-            pkgs: rmf.packages_tracked
-          })) + '</div>' +
-        '</div>' +
-
-        '<div class="dossier-hero">' +
-          '<div class="sec-kicker">' + escHtml(t('realMarkets.kicker')) + '</div>' +
-          '<div class="dossier-title-row">' +
-            '<h1 class="dossier-title">' + escHtml(t('realMarkets.title')) + '</h1>' +
-            '<span class="tag-badge tag-hft">HFT · FEE-PAYING</span>' +
-          '</div>' +
-        '</div>' +
-
+        rmOpenerHtml +
         wave4RmSectionHtml +
 
-        /* 4 Forensic KPI Cards */
-        '<div class="scorecard-grid-4" id="rm-kpi-grid">' +
-          '<div class="score-card accent-ochre">' +
-            '<div class="score-kicker">' + escHtml(t('realMarkets.kpi1Label')) + '</div>' +
-            '<div class="score-val">' + fmtCompactCount(rmf.total_ptbs) + '</div>' +
-            '<div class="score-sub">' + escHtml(t('realMarkets.kpi1Sub', { exact: fmtInt(rmf.total_ptbs), burn: fmtBurnIota(rmf.gas_burned_iota) })) + '</div>' +
-          '</div>' +
-          '<div class="score-card">' +
-            '<div class="score-kicker">' + escHtml(t('realMarkets.kpi2Label')) + '</div>' +
-            '<div class="score-val c-ochre">' + fmtCompactCount(rmf.pure_crank_oracle_tx) + '</div>' +
-            '<div class="score-sub">' + escHtml(t('realMarkets.kpi2Sub', { pct: fmtDec(crankPct, 1) })) + '</div>' +
-          '</div>' +
-          '<div class="score-card accent-cobalt">' +
-            '<div class="score-kicker">' + escHtml(t('realMarkets.kpi3Label')) + '</div>' +
-            '<div class="score-val c-cobalt">' + fmtCompactCount(rmf.matched_trades_tx) + '</div>' +
-            '<div class="score-sub">' + escHtml(t('realMarkets.kpi3Sub', { pct: fmtDec(tradePct, 1), daily: fmtCompactCount(tradesPerDay), liqs: fmtInt(rmf.liquidations_tx) })) + '</div>' +
-          '</div>' +
-          '<div class="score-card accent-emerald">' +
-            '<div class="score-kicker">' + escHtml(t('realMarkets.kpi4Label')) + '</div>' +
-            '<div class="score-val c-emerald">' + fmtInt(rmf.human_trader_wallets_30d) + '</div>' +
-            '<div class="score-sub">' + escHtml(t('realMarkets.kpi4Sub', { actions: fmtInt(userActionTxs) })) + '</div>' +
-          '</div>' +
-        '</div>' +
-
-        /* 2-Sentence Architecture Explainer */
-        '<div class="rm-arch-box">' +
-          '<div class="mono c-cobalt" style="font-size:10px;font-weight:600;letter-spacing:0.06em;margin-bottom:5px;">' + escHtml(t('realMarkets.archTitle')) + '</div>' +
-          '<div>' + escHtml(t('realMarkets.archBody', {
-            dep: fmtInt(rmf.deposit_tx),
-            wdr: fmtInt(rmf.withdraw_req_tx),
-            acct: fmtInt(rmf.account_create_tx),
-            mcfg: fmtInt(rmf.margin_cfg_tx),
-            humans: fmtInt(rmf.human_trader_wallets_30d)
-          })) + '</div>' +
-        '</div>' +
-
-        /* [ 01 ] Interactive 30D Chart (3 View Modes) */
+        /* [ 02 ] 30D BOT VS HUMAN FORENSICS CHART */
         '<div class="section-block compact-gap" id="rm-chart-section">' +
           '<div class="sec-head">' +
             '<div>' +
               '<div class="sec-kicker">' + escHtml(t('realMarkets.chartKicker')) + '</div>' +
               '<h2 class="sec-title">' + escHtml(t('realMarkets.chartTitle')) + '</h2>' +
             '</div>' +
+            '<div class="sec-right"><span>' + escHtml(t('realMarkets.subtitle', { start: rmf.date_range_utc[0], end: rmf.date_range_utc[1], days: rmf.window_days, pkgs: rmf.packages_tracked })) + '</span></div>' +
+          '</div>' +
+          '<div class="scorecard-grid-4" id="rm-kpi-grid" style="margin-bottom:20px;">' +
+            '<div class="score-card accent-ochre"><div class="score-kicker">' + escHtml(t('realMarkets.kpi1Label')) + '</div><div class="score-val">' + fmtCompactCount(rmf.total_ptbs) + '</div><div class="score-sub">' + escHtml(t('realMarkets.kpi1Sub', { exact: fmtInt(rmf.total_ptbs), burn: fmtBurnIota(rmf.gas_burned_iota) })) + '</div></div>' +
+            '<div class="score-card"><div class="score-kicker">' + escHtml(t('realMarkets.kpi2Label')) + '</div><div class="score-val c-ochre">' + fmtCompactCount(rmf.pure_crank_oracle_tx) + '</div><div class="score-sub">' + escHtml(t('realMarkets.kpi2Sub', { pct: fmtDec(crankPct, 1) })) + '</div></div>' +
+            '<div class="score-card accent-cobalt"><div class="score-kicker">' + escHtml(t('realMarkets.kpi3Label')) + '</div><div class="score-val c-cobalt">' + fmtCompactCount(rmf.matched_trades_tx) + '</div><div class="score-sub">' + escHtml(t('realMarkets.kpi3Sub', { pct: fmtDec(tradePct, 1), daily: fmtCompactCount(tradesPerDay), liqs: fmtInt(rmf.liquidations_tx) })) + '</div></div>' +
+            '<div class="score-card accent-emerald"><div class="score-kicker">' + escHtml(t('realMarkets.kpi4Label')) + '</div><div class="score-val c-emerald">' + fmtInt(rmf.human_trader_wallets_30d) + '</div><div class="score-sub">' + escHtml(t('realMarkets.kpi4Sub', { actions: fmtInt(userActionTxs) })) + '</div></div>' +
           '</div>' +
           '<div class="tvl-mode-bar">' +
             '<div class="seg-toggle" role="group" aria-label="REAL Markets forensics chart mode" id="rm-chart-mode-toggle">' +
@@ -5077,138 +5159,15 @@
           '<div class="chart-card">' + chartSvg + '</div>' +
         '</div>' +
 
-        /* [ 02 ] 2 Side-by-Side Breakdown Tables */
-        '<div class="section-block compact-gap" id="rm-tables-section">' +
-          '<div class="sec-head">' +
-            '<div>' +
-              '<div class="sec-kicker">' + escHtml(t('realMarkets.tablesKicker')) + '</div>' +
-              '<h2 class="sec-title">' + escHtml(t('realMarkets.tablesTitle')) + '</h2>' +
-            '</div>' +
-          '</div>' +
-
-          '<div class="rm-grid-2">' +
-            /* Left Panel: Functions + Packages */
-            '<div class="rm-panel">' +
-              '<div class="rm-panel-head"><span>' + escHtml(t('realMarkets.fnSubhead', { n: (rmf.by_function || []).length })) + '</span></div>' +
-              '<div class="table-wrap">' +
-                '<table class="swiss-table compact-table" id="rm-functions-table">' +
-                  '<thead>' +
-                    '<tr>' +
-                      '<th>' + escHtml(t('realMarkets.colFn')) + '</th>' +
-                      '<th>' + escHtml(t('realMarkets.colRole')) + '</th>' +
-                      '<th class="num-col">' + escHtml(t('realMarkets.colApproxTx')) + '</th>' +
-                    '</tr>' +
-                  '</thead>' +
-                  '<tbody>' +
-                    (rmf.by_function || []).map(function (fn) {
-                      return (
-                        '<tr>' +
-                          '<td class="mono" style="font-size:10.5px;word-break:break-word;">' + escHtml(fn.function) + '</td>' +
-                          '<td class="nowrap">' + fnRoleBadge(fn.role) + '</td>' +
-                          '<td class="num-col mono nowrap">' +
-                            '<div style="font-weight:500;">' + fmtCompactCount(fn.approx_tx_30d) + '</div>' +
-                            '<div style="font-size:9.5px;color:#737373;">' + fmtCompactCount(fn.calls_30d) + ' calls</div>' +
-                          '</td>' +
-                        '</tr>'
-                      );
-                    }).join('') +
-                  '</tbody>' +
-                '</table>' +
-              '</div>' +
-
-              '<div class="rm-panel-head" style="margin-top:22px;"><span>' + escHtml(t('realMarkets.pkgSubhead', { n: (rmf.by_package || []).length })) + '</span></div>' +
-              '<div class="table-wrap">' +
-                '<table class="swiss-table compact-table" id="rm-packages-table">' +
-                  '<thead>' +
-                    '<tr>' +
-                      '<th>' + escHtml(t('realMarkets.colPkg')) + '</th>' +
-                      '<th class="num-col">' + escHtml(t('realMarkets.colApproxTx')) + '</th>' +
-                    '</tr>' +
-                  '</thead>' +
-                  '<tbody>' +
-                    (rmf.by_package || []).map(function (pk) {
-                      const url = pk.iotascan_url || ('https://iotascan.com/mainnet/object/' + pk.package_id);
-                      return (
-                        '<tr>' +
-                          '<td>' +
-                            '<div class="proto-name" style="gap:6px;font-size:11px;">' +
-                              '<span class="mono">' + escHtml(shortAddr(pk.package_id)) + '</span>' +
-                              '<a class="iotascan-pill" href="' + escHtml(url) + '" target="_blank" rel="noopener noreferrer">iotascan ↗</a>' +
-                            '</div>' +
-                            '<div style="margin-top:3px;display:flex;align-items:center;flex-wrap:wrap;gap:5px;">' +
-                              '<span class="tag-badge tag-watch" style="font-size:8px;">' + escHtml(pk.instance) + ' · ' + escHtml(pk.role) + '</span>' +
-                              '<span class="mono c-muted" style="font-size:9.5px;">' + escHtml((pk.top_functions || []).slice(0, 2).join(', ')) + '</span>' +
-                            '</div>' +
-                          '</td>' +
-                          '<td class="num-col mono nowrap">' +
-                            '<div style="font-weight:500;">' + fmtCompactCount(pk.approx_tx_30d) + '</div>' +
-                            '<div style="font-size:9.5px;color:#737373;">' + fmtCompactCount(pk.calls_30d) + ' calls</div>' +
-                          '</td>' +
-                        '</tr>'
-                      );
-                    }).join('') +
-                  '</tbody>' +
-                '</table>' +
-              '</div>' +
-            '</div>' +
-
-            /* Right Panel: Sender Role Summary + Top 15 Wallets */
-            '<div class="rm-panel">' +
-              '<div class="rm-panel-head"><span>' + escHtml(t('realMarkets.rightTitle', { total: fmtInt(rmf.unique_senders) })) + '</span><span class="c-ochre">TOP 6 = 99.96% PTBS</span></div>' +
-
-              '<div class="rm-role-strip">' +
-                roleCards.map(function (rc) {
-                  const obj = rc.obj || { wallets: 0, tx_30d: 0 };
-                  return (
-                    '<div class="rm-role-pill">' +
-                      '<div class="rm-role-pill-k">' + escHtml(rc.k) + '</div>' +
-                      '<div class="rm-role-pill-v ' + rc.cls + '">' + fmtInt(obj.wallets) + ' <span style="font-weight:400;font-size:9.5px;color:#737373;">w.</span></div>' +
-                      '<div class="rm-role-pill-s">' + fmtCompactCount(obj.tx_30d) + ' TX</div>' +
-                    '</div>'
-                  );
-                }).join('') +
-              '</div>' +
-
-              '<div class="table-wrap">' +
-                '<table class="swiss-table compact-table" id="rm-senders-table">' +
-                  '<thead>' +
-                    '<tr>' +
-                      '<th>' + escHtml(t('realMarkets.colWallet')) + '</th>' +
-                      '<th>' + escHtml(t('realMarkets.colRole')) + '</th>' +
-                      '<th class="num-col">' + escHtml(t('realMarkets.colTxShare')) + '</th>' +
-                      '<th class="num-col">' + escHtml(t('realMarkets.colGas')) + '</th>' +
-                      '<th class="num-col">' + escHtml(t('realMarkets.colActions')) + '</th>' +
-                    '</tr>' +
-                  '</thead>' +
-                  '<tbody>' +
-                    (rmf.top_senders || []).map(function (s) {
-                      const url = s.iotascan_url || ('https://iotascan.com/mainnet/account/' + s.address);
-                      const shStr = s.share_pct >= 0.01 ? fmtDec(s.share_pct, 2) + '%' : '&lt;0.01%';
-                      return (
-                        '<tr>' +
-                          '<td class="nowrap">' +
-                            '<div class="proto-name" style="gap:4px;">' +
-                              '<span class="mono" style="font-size:10.5px;">' + escHtml(tinyAddr(s.address)) + '</span>' +
-                              '<a class="iotascan-pill" href="' + escHtml(url) + '" target="_blank" rel="noopener noreferrer">↗</a>' +
-                            '</div>' +
-                            '<div class="mono c-muted" style="font-size:9px;">' + escHtml(s.instance) + ' · ' + s.active_days + 'd</div>' +
-                          '</td>' +
-                          '<td class="nowrap">' + senderRoleBadge(s.role) + '</td>' +
-                          '<td class="num-col mono nowrap">' +
-                            '<div style="font-weight:500;">' + fmtCompactCount(s.tx_30d) + '</div>' +
-                            '<div style="font-size:9.5px;color:#737373;">' + shStr + '</div>' +
-                          '</td>' +
-                          '<td class="num-col mono nowrap c-ochre">' + escHtml(fmtBurnIota(s.gas_burned_iota)) + '</td>' +
-                          '<td class="num-col mono nowrap" style="font-size:10px;">' + fmtCompactCount(s.trade_tx) + '/' + fmtInt(s.deposit_tx) + '/' + fmtInt(s.withdraw_req_tx) + '</td>' +
-                        '</tr>'
-                      );
-                    }).join('') +
-                  '</tbody>' +
-                '</table>' +
-              '</div>' +
-            '</div>' +
-          '</div>' +
-        '</div>' +
+        /* PROGRESSIVE DISCLOSURE DRAWER: RAW TRADER COHORTS, FUNCTIONS, PACKAGES & BOT SENDERS */
+        renderProgDrawer({
+          id: 'rm-forensics',
+          wrapperId: 'drawer-rm-forensics',
+          kicker: t('w7.rmForensicsKicker'),
+          title: t('w7.rmForensicsTitle'),
+          meta: t('w7.rmForensicsMeta', { accts: topAccts.length, fns: (rmf.by_function || []).length }),
+          bodyHtml: rmForensicsDrawerBodyHtml
+        }) +
       '</div>';
   }
 
@@ -5554,48 +5513,94 @@
       );
     }).join('');
 
+    const exOpenerHtml = renderSplitOpener({
+      id: 'ex-split-opener',
+      kicker: t('exchanges.kicker'),
+      title: t('exchanges.title'),
+      intro: t('w7.opExIntro'),
+      facts: [
+        { label: 'TRACKED CEX RESERVE', val: fmtCompactIota(cust.combined_all_tracked_iota, false), sub: fmtDec(cust.combined_pct_of_circulating, 2) + '% circ. (' + (cust.combined_wallet_count || 27) + ' wallets)', cls: 'c-cobalt' },
+        { label: 'NETFLOW (' + winLabel + ')', val: fmtCompactNum(allTot.netflow_iota || 0, true) + ' IOTA', sub: Number(allTot.netflow_iota || 0) < 0 ? 'Net Outflow' : 'Net Inflow', cls: netColorCls(allTot.netflow_iota) },
+        { label: 'INTERNAL EXCLUDED', val: fmtInt(allTot.excluded_internal_rebalance_tx_count || 0) + ' TX', sub: 'Same-venue sweeps stripped', cls: 'c-sec' }
+      ],
+      chartKind: 'exchanges',
+      htrId: 'ex-main',
+      htrTake: t('w7.htr.exTake'),
+      htrBody: t('w7.htr.exBody'),
+      actionsHtml:
+        '<div class="seg-toggle" role="group" aria-label="Exchange flow window" id="cex-win-toggle">' +
+          '<button type="button" class="seg-btn ' + (winKey === '14d' ? 'active' : '') + '" data-cex-win="14d">14D</button>' +
+          '<button type="button" class="seg-btn ' + (winKey === '30d' ? 'active' : '') + '" data-cex-win="30d">30D</button>' +
+          '<button type="button" class="seg-btn ' + (winKey === '90d' ? 'active' : '') + '" data-cex-win="90d">90D</button>' +
+          '<button type="button" class="seg-btn ' + (winKey === '180d' ? 'active' : '') + '" data-cex-win="180d">180D</button>' +
+        '</div>'
+    });
+
+    const exPendingTableHtml =
+      '<div class="table-wrap">' +
+        '<table class="swiss-table cex-table">' +
+          '<thead><tr><th>' + escHtml(t('exchanges.colExchange')) + '</th><th class="num-col">' + escHtml(t('exchanges.colReserve')) + '</th><th style="text-align:center;">' + escHtml(t('exchanges.colMirror')) + '</th><th class="num-col">' + escHtml(t('exchanges.colNet', { win: winLabel })) + '</th><th class="num-col">' + escHtml(t('exchanges.colStatus')) + '</th></tr></thead>' +
+          '<tbody>' + pendingRowsHtml + '</tbody>' +
+        '</table>' +
+      '</div>';
+
+    const exColdMonitorBodyHtml = (function () {
+      const cr = (flows && flows.cold_rotations) || (cust && cust.cold_rotation_detector) || null;
+      if (!cr) return '';
+      const byCls = cr.by_classification || {};
+      const flagged = cr.flagged_events || [];
+      function coldClassBadge(cls) {
+        if (cls === 'staking_whale') return '<span class="tag-badge tag-verified">STAKING WHALE</span>';
+        if (cls === 'foundation_ops') return '<span class="tag-badge tag-cobalt">FOUNDATION OPS</span>';
+        if (cls === 'cluster_router') return '<span class="tag-badge tag-cluster">CLUSTER ROUTER</span>';
+        return '<span class="tag-badge tag-pending">EXT. WITHDRAWAL</span>';
+      }
+      return (
+        '<div id="exchanges-cold-rotations">' +
+          '<div class="scorecard-grid-4" style="margin-bottom:18px;">' +
+            '<div class="score-card"><div class="score-kicker">' + escHtml(t('wave4Addons.cexColdKpi1')) + '</div><div class="score-val">' + fmtInt(cr.total_legs) + '<span class="score-unit">LEGS</span></div><div class="score-sub">' + escHtml(fmtCompactIota(cr.total_gross_iota, false)) + ' gross volume</div></div>' +
+            '<div class="score-card accent-cobalt"><div class="score-kicker">' + escHtml(t('wave4Addons.cexColdKpi2')) + '</div><div class="score-val c-cobalt">' + fmtDec(cr.internal_share_pct, 1) + '%<span class="score-unit">' + fmtInt(cr.internal_legs) + ' LEGS</span></div><div class="score-sub">' + escHtml(fmtCompactIota(cr.internal_gross_iota, false)) + ' internal custody sweeps</div></div>' +
+            '<div class="score-card accent-ochre"><div class="score-kicker">' + escHtml(t('wave4Addons.cexColdKpi3')) + '</div><div class="score-val c-ochre">' + fmtInt(cr.external_legs) + '<span class="score-unit">EVENTS</span></div><div class="score-sub">' + escHtml(fmtCompactIota(cr.external_gross_iota, false)) + ' external legs audited</div></div>' +
+            '<div class="score-card accent-emerald"><div class="score-kicker">' + escHtml(t('wave4Addons.cexColdKpi4')) + '</div><div class="score-val c-emerald">' + escHtml(fmtCompactIota((byCls.staking_whale && byCls.staking_whale.volume_iota) || 0, false)) + '</div><div class="score-sub">IF Ops: ' + escHtml(fmtCompactIota((byCls.foundation_ops && byCls.foundation_ops.volume_iota) || 0, false)) + ' · Routers: ' + escHtml(fmtCompactIota((byCls.cluster_router && byCls.cluster_router.volume_iota) || 0, false)) + '</div></div>' +
+          '</div>' +
+          '<div class="cold-rot-explainer"><div class="mono c-cobalt" style="font-size:11px;font-weight:600;letter-spacing:0.06em;margin-bottom:4px;">' + escHtml(t('wave4Addons.cexColdExplainTitle')) + '</div><div>' + escHtml(cr.analytical_explainer || '') + '</div></div>' +
+          (cr.kucoin_dec15_proof && cr.kucoin_dec15_proof.summary
+            ? '<div class="kucoin-proof-box"><div class="mono c-emerald" style="font-size:11px;font-weight:600;letter-spacing:0.06em;margin-bottom:4px;">' + escHtml(t('wave4Addons.cexColdProofTitle')) + '</div><div>' + escHtml(cr.kucoin_dec15_proof.summary) + '</div></div>'
+            : '') +
+          '<div class="table-wrap">' +
+            '<table class="swiss-table compact-table" id="cex-cold-rotations-table">' +
+              '<thead><tr>' +
+                '<th>' + escHtml(t('wave4Addons.cexColdColDate')) + '</th>' +
+                '<th>' + escHtml(t('wave4Addons.cexColdColClass')) + '</th>' +
+                '<th class="num-col">' + escHtml(t('wave4Addons.cexColdColAmt')) + '</th>' +
+                '<th>' + escHtml(t('wave4Addons.cexColdColRoute')) + '</th>' +
+                '<th>' + escHtml(t('wave4Addons.cexColdColProof')) + '</th>' +
+                '<th class="num-col">TX</th>' +
+              '</tr></thead>' +
+              '<tbody>' +
+                flagged.map(function (ev) {
+                  return (
+                    '<tr>' +
+                      '<td class="mono nowrap c-sec" style="font-size:11px;">' + escHtml(fmtDateOnly(ev.ts_utc)) + '</td>' +
+                      '<td class="nowrap">' + coldClassBadge(ev.classification) + '</td>' +
+                      '<td class="num-col mono nowrap" style="font-weight:600;">' + escHtml(fmtIota(ev.amount_iota, 0)) + '</td>' +
+                      '<td class="nowrap" style="font-size:12px;"><strong>' + escHtml(ev.from_wallet_label || ev.from_cex_id) + '</strong> → ' + escHtml(ev.to_label || shortAddr(ev.to_wallet)) + '</td>' +
+                      '<td style="font-size:12px;color:#4A4A4A;max-width:320px;">' + escHtml(ev.proof_summary || '') + '</td>' +
+                      '<td class="num-col nowrap"><a class="iotascan-pill" href="' + escHtml(ev.iotascan_url || ('https://iotascan.com/mainnet/tx/' + ev.digest)) + '" target="_blank" rel="noopener noreferrer">tx ↗</a></td>' +
+                    '</tr>'
+                  );
+                }).join('') +
+              '</tbody>' +
+            '</table>' +
+          '</div>' +
+        '</div>'
+      );
+    })();
+    const crObj = (flows && flows.cold_rotations) || (cust && cust.cold_rotation_detector) || null;
+
     panel.innerHTML =
       '<div class="section-block">' +
-        '<div class="sec-head">' +
-          '<div>' +
-            '<div class="sec-kicker">' + escHtml(t('exchanges.kicker')) + '</div>' +
-            '<h1 class="sec-title">' + escHtml(t('exchanges.title')) + '</h1>' +
-          '</div>' +
-          '<div class="sec-right">' +
-            '<div class="seg-toggle" role="group" aria-label="Exchange flow window" id="cex-win-toggle">' +
-              '<button type="button" class="seg-btn ' + (winKey === '14d' ? 'active' : '') + '" data-cex-win="14d">14D</button>' +
-              '<button type="button" class="seg-btn ' + (winKey === '30d' ? 'active' : '') + '" data-cex-win="30d">30D</button>' +
-              '<button type="button" class="seg-btn ' + (winKey === '90d' ? 'active' : '') + '" data-cex-win="90d">90D</button>' +
-              '<button type="button" class="seg-btn ' + (winKey === '180d' ? 'active' : '') + '" data-cex-win="180d">180D</button>' +
-            '</div>' +
-          '</div>' +
-        '</div>' +
-
-        '<div class="flow-explainer-strip" id="cex-flow-explainer">' +
-          '<div class="explainer-card is-outflow">' +
-            '<div class="explainer-title c-emerald">' + escHtml(t('exchanges.explainerOutTitle')) + '</div>' +
-            '<div class="explainer-body">' + escHtml(t('exchanges.explainerOutBody')) + '</div>' +
-          '</div>' +
-          '<div class="explainer-card is-inflow">' +
-            '<div class="explainer-title c-red">' + escHtml(t('exchanges.explainerInTitle')) + '</div>' +
-            '<div class="explainer-body">' + escHtml(t('exchanges.explainerInBody')) + '</div>' +
-          '</div>' +
-          '<div class="explainer-card is-formula">' +
-            '<div class="explainer-title">' + escHtml(t('exchanges.explainerNetTitle')) + '</div>' +
-            '<div class="explainer-body">' + escHtml(t('exchanges.explainerNetBody')) + '</div>' +
-          '</div>' +
-        '</div>' +
-
-        '<div class="coverage-band">' +
-          '<span class="coverage-pill"><span class="live-square"></span>' + escHtml(t('exchanges.coveragePill', {
-            bal: fmtCompactIota(cust.combined_all_tracked_iota, false),
-            pct: fmtDec(cust.combined_pct_of_circulating, 2),
-            w: cust.combined_wallet_count,
-            namedBal: fmtCompactIota(namedInfo.total_liquid_iota, false),
-            clusterBal: fmtCompactIota(clustersInfo.total_liquid_iota, false)
-          })) + '</span>' +
-          '<span class="mono c-muted" style="font-size:10px;">' + escHtml(summary.date_range_utc[0]) + ' → ' + escHtml(summary.date_range_utc[1]) + '</span>' +
-        '</div>' +
+        exOpenerHtml +
 
         '<div class="cex-split">' +
           '<div class="cex-left-panel" id="cex-left-panel">' + leftHtml + '</div>' +
@@ -5606,15 +5611,13 @@
             '</div>' +
             '<div class="table-wrap">' +
               '<table class="swiss-table cex-table">' +
-                '<thead>' +
-                  '<tr>' +
-                    '<th>' + escHtml(t('exchanges.colExchange')) + '</th>' +
-                    '<th class="num-col">' + escHtml(t('exchanges.colReserve')) + '</th>' +
-                    '<th style="text-align:center;">' + escHtml(t('exchanges.colMirror')) + '</th>' +
-                    '<th class="num-col">' + escHtml(t('exchanges.colNet', { win: winLabel })) + '</th>' +
-                    '<th class="num-col">' + escHtml(t('exchanges.colStatus')) + '</th>' +
-                  '</tr>' +
-                '</thead>' +
+                '<thead><tr>' +
+                  '<th>' + escHtml(t('exchanges.colExchange')) + '</th>' +
+                  '<th class="num-col">' + escHtml(t('exchanges.colReserve')) + '</th>' +
+                  '<th style="text-align:center;">' + escHtml(t('exchanges.colMirror')) + '</th>' +
+                  '<th class="num-col">' + escHtml(t('exchanges.colNet', { win: winLabel })) + '</th>' +
+                  '<th class="num-col">' + escHtml(t('exchanges.colStatus')) + '</th>' +
+                '</tr></thead>' +
                 '<tbody>' +
                   masterRowHtml +
                   '<tr class="cex-group-row"><td colspan="5">' + escHtml(t('exchanges.grp1Header', { bal: fmtCompactIota(namedInfo.total_liquid_iota, false), w: namedInfo.wallet_count || 6 })) + '</td></tr>' +
@@ -5623,102 +5626,32 @@
                   '<tr class="cex-group-row"><td colspan="5">' + escHtml(t('exchanges.grp2Header', { bal: fmtCompactIota(clustersInfo.total_liquid_iota, false) })) + '</td></tr>' +
                   clustersSubtotalHtml +
                   clusterRowsHtml +
-                  '<tr class="cex-group-row"><td colspan="5">' + escHtml(t('exchanges.grp3Header', { count: pendingList.length })) + '</td></tr>' +
-                  pendingRowsHtml +
                 '</tbody>' +
               '</table>' +
             '</div>' +
           '</div>' +
         '</div>' +
 
-        '<div class="whales-redirect-strip">' +
-          '<span style="font-size:12.5px;color:#4A4A4A;">' + escHtml(t('exchanges.whalesRedirectText')) + '</span>' +
-          '<button type="button" class="cta-btn cta-btn-sm" data-jump-tab="whales">' + escHtml(t('exchanges.whalesRedirectBtn')) + '</button>' +
-        '</div>' +
-      '</div>' +
+        renderProgDrawer({
+          id: 'ex-pending',
+          wrapperId: 'drawer-ex-pending',
+          kicker: t('w7.exPendingKicker'),
+          title: t('w7.exPendingTitle', { n: pendingList.length }),
+          meta: t('w7.exPendingMeta'),
+          bodyHtml: exPendingTableHtml
+        }) +
 
-      /* [ 02 ] CEX COLD-ROTATION MONITOR (>= 5M IOTA, 180D) */
-      (function () {
-        const cr = (flows && flows.cold_rotations) || (cust && cust.cold_rotation_detector) || null;
-        if (!cr) return '';
-        const byCls = cr.by_classification || {};
-        const flagged = cr.flagged_events || [];
-        function coldClassBadge(cls) {
-          if (cls === 'staking_whale') return '<span class="tag-badge tag-verified">STAKING WHALE</span>';
-          if (cls === 'foundation_ops') return '<span class="tag-badge tag-cobalt">FOUNDATION OPS</span>';
-          if (cls === 'cluster_router') return '<span class="tag-badge tag-cluster">CLUSTER ROUTER</span>';
-          return '<span class="tag-badge tag-pending">EXT. WITHDRAWAL</span>';
-        }
-        return (
-          '<div class="section-block" id="exchanges-cold-rotations">' +
-            '<div class="sec-head">' +
-              '<div>' +
-                '<div class="sec-kicker">' + escHtml(t('wave4Addons.cexColdKicker')) + '</div>' +
-                '<h2 class="sec-title">' + escHtml(t('wave4Addons.cexColdTitle')) + '</h2>' +
-              '</div>' +
-              '<div class="sec-right"><span>' + fmtInt(cr.wallets_scanned || 27) + ' WALLETS · >= ' + escHtml(fmtCompactIota(cr.threshold_iota || 5e6, false)) + ' · ' + fmtInt(cr.window_days || 180) + 'D</span></div>' +
-            '</div>' +
-            '<div class="scorecard-grid-4" style="margin-bottom:18px;">' +
-              '<div class="score-card">' +
-                '<div class="score-kicker">' + escHtml(t('wave4Addons.cexColdKpi1')) + '</div>' +
-                '<div class="score-val">' + fmtInt(cr.total_legs) + '<span class="score-unit">LEGS</span></div>' +
-                '<div class="score-sub">' + escHtml(fmtCompactIota(cr.total_gross_iota, false)) + ' gross volume</div>' +
-              '</div>' +
-              '<div class="score-card accent-cobalt">' +
-                '<div class="score-kicker">' + escHtml(t('wave4Addons.cexColdKpi2')) + '</div>' +
-                '<div class="score-val c-cobalt">' + fmtDec(cr.internal_share_pct, 1) + '%<span class="score-unit">' + fmtInt(cr.internal_legs) + ' LEGS</span></div>' +
-                '<div class="score-sub">' + escHtml(fmtCompactIota(cr.internal_gross_iota, false)) + ' internal custody sweeps</div>' +
-              '</div>' +
-              '<div class="score-card accent-ochre">' +
-                '<div class="score-kicker">' + escHtml(t('wave4Addons.cexColdKpi3')) + '</div>' +
-                '<div class="score-val c-ochre">' + fmtInt(cr.external_legs) + '<span class="score-unit">EVENTS</span></div>' +
-                '<div class="score-sub">' + escHtml(fmtCompactIota(cr.external_gross_iota, false)) + ' external legs audited</div>' +
-              '</div>' +
-              '<div class="score-card accent-emerald">' +
-                '<div class="score-kicker">' + escHtml(t('wave4Addons.cexColdKpi4')) + '</div>' +
-                '<div class="score-val c-emerald">' + escHtml(fmtCompactIota((byCls.staking_whale && byCls.staking_whale.volume_iota) || 0, false)) + '</div>' +
-                '<div class="score-sub">IF Ops: ' + escHtml(fmtCompactIota((byCls.foundation_ops && byCls.foundation_ops.volume_iota) || 0, false)) + ' · Routers: ' + escHtml(fmtCompactIota((byCls.cluster_router && byCls.cluster_router.volume_iota) || 0, false)) + '</div>' +
-              '</div>' +
-            '</div>' +
-            '<div class="cold-rot-explainer">' +
-              '<div class="mono c-cobalt" style="font-size:10px;font-weight:600;letter-spacing:0.06em;margin-bottom:4px;">' + escHtml(t('wave4Addons.cexColdExplainTitle')) + '</div>' +
-              '<div>' + escHtml(cr.analytical_explainer || '') + '</div>' +
-            '</div>' +
-            (cr.kucoin_dec15_proof && cr.kucoin_dec15_proof.summary
-              ? '<div class="kucoin-proof-box">' +
-                  '<div class="mono c-emerald" style="font-size:10px;font-weight:600;letter-spacing:0.06em;margin-bottom:4px;">' + escHtml(t('wave4Addons.cexColdProofTitle')) + '</div>' +
-                  '<div>' + escHtml(cr.kucoin_dec15_proof.summary) + '</div>' +
-                '</div>'
-              : '') +
-            '<div class="table-wrap">' +
-              '<table class="swiss-table compact-table" id="cex-cold-rotations-table">' +
-                '<thead><tr>' +
-                  '<th>' + escHtml(t('wave4Addons.cexColdColDate')) + '</th>' +
-                  '<th>' + escHtml(t('wave4Addons.cexColdColClass')) + '</th>' +
-                  '<th class="num-col">' + escHtml(t('wave4Addons.cexColdColAmt')) + '</th>' +
-                  '<th>' + escHtml(t('wave4Addons.cexColdColRoute')) + '</th>' +
-                  '<th>' + escHtml(t('wave4Addons.cexColdColProof')) + '</th>' +
-                  '<th class="num-col">TX</th>' +
-                '</tr></thead>' +
-                '<tbody>' +
-                  flagged.map(function (ev) {
-                    return (
-                      '<tr>' +
-                        '<td class="mono nowrap c-sec" style="font-size:11px;">' + escHtml(fmtDateOnly(ev.ts_utc)) + '</td>' +
-                        '<td class="nowrap">' + coldClassBadge(ev.classification) + '</td>' +
-                        '<td class="num-col mono nowrap" style="font-weight:600;">' + escHtml(fmtIota(ev.amount_iota, 0)) + '</td>' +
-                        '<td class="nowrap" style="font-size:11.5px;"><strong>' + escHtml(ev.from_wallet_label || ev.from_cex_id) + '</strong> → ' + escHtml(ev.to_label || shortAddr(ev.to_wallet)) + '</td>' +
-                        '<td style="font-size:11.5px;color:#4A4A4A;max-width:320px;">' + escHtml(ev.proof_summary || '') + '</td>' +
-                        '<td class="num-col nowrap"><a class="iotascan-pill" href="' + escHtml(ev.iotascan_url || ('https://iotascan.com/mainnet/tx/' + ev.digest)) + '" target="_blank" rel="noopener noreferrer">tx ↗</a></td>' +
-                      '</tr>'
-                    );
-                  }).join('') +
-                '</tbody>' +
-              '</table>' +
-            '</div>' +
-          '</div>'
-        );
-      })();
+        (exColdMonitorBodyHtml
+          ? renderProgDrawer({
+              id: 'ex-cold',
+              wrapperId: 'drawer-ex-cold',
+              kicker: t('w7.exColdKicker'),
+              title: t('w7.exColdTitle'),
+              meta: t('w7.exColdMeta', { legs: fmtInt(crObj ? crObj.total_legs : 0) }),
+              bodyHtml: exColdMonitorBodyHtml
+            })
+          : '') +
+      '</div>';
   }
 
   /* ------------------------------------------------------------------------
@@ -6048,36 +5981,63 @@
       { label: t('whales.jumpTop20'), target: '#section-whale-top20' }
     ]);
 
+    const whalesOpenerHtml = renderSplitOpener({
+      id: 'whales-split-opener',
+      kicker: t('whales.s1Kicker'),
+      title: t('whales.s1Title'),
+      intro: t('w7.opWhalesIntro'),
+      facts: [
+        { label: 'NET WHALE → CEX (' + wWinLbl + ')', val: fmtCompactIota(netW2C, true), sub: netW2C <= 0 ? 'Off-CEX Accumulation' : 'Net CEX Deposits', cls: netW2C <= 0 ? 'c-emerald' : 'c-red' },
+        { label: 'SUPPLY RECONCILED', val: fmtDec(combinedReconciledPct, 1) + '%', sub: fmtDec(stakedSharePct, 1) + '% staked + ' + fmtDec(liquidSharePct, 1) + '% liquid', cls: 'c-cobalt' },
+        { label: 'GENESIS WALLETS', val: fmtCompactIota(gwSum.total_combined_iota || 0, false), sub: fmtInt(gwAllWallets.length) + ' clickable dossiers', cls: 'c-ink' }
+      ],
+      chartKind: 'whales',
+      htrId: 'whales-main',
+      htrTake: t('w7.htr.whalesTake'),
+      htrBody: t('w7.htr.whalesBody'),
+      actionsHtml:
+        '<div class="seg-toggle" role="group" aria-label="Whale flow window" id="whale-flow-win-toggle">' +
+          '<button type="button" class="seg-btn ' + (wWin === '30d' ? 'active' : '') + '" data-whale-flow-win="30d">30D</button>' +
+          '<button type="button" class="seg-btn ' + (wWin === '90d' ? 'active' : '') + '" data-whale-flow-win="90d">90D</button>' +
+        '</div>'
+    });
+
+    const whalesTop20BodyHtml =
+      '<div class="table-wrap" id="section-whale-top20">' +
+        '<table class="swiss-table" id="whale-top20-table">' +
+          '<thead><tr>' +
+            '<th>' + escHtml(t('whales.mvColDate')) + '</th>' +
+            '<th>' + escHtml(t('whales.mvColDir')) + '</th>' +
+            '<th class="num-col">' + escHtml(t('whales.mvColAmt')) + '</th>' +
+            '<th>' + escHtml(t('whales.mvColFlow')) + '</th>' +
+            '<th class="num-col">' + escHtml(t('whales.mvColTx')) + '</th>' +
+          '</tr></thead>' +
+          '<tbody>' +
+            top20.map(function (m) {
+              const fromDisp = m.from_label ? ('<strong>' + escHtml(m.from_label) + '</strong>') : ('<span class="mono c-sec">' + escHtml(shortAddr(m.from_address)) + '</span>');
+              const toDisp = m.to_label ? ('<strong>' + escHtml(m.to_label) + '</strong>') : ('<span class="mono c-sec">' + escHtml(shortAddr(m.to_address)) + '</span>');
+              return (
+                '<tr>' +
+                  '<td class="mono nowrap c-sec" style="font-size:11.5px;">' + escHtml(fmtDateWd(m.date_utc)) + '</td>' +
+                  '<td class="nowrap">' + dirBadge(m.flow_type) + '</td>' +
+                  '<td class="num-col mono nowrap" style="font-weight:600;">' + escHtml(fmtIota(m.amount_iota, 0)) + '</td>' +
+                  '<td style="font-size:12px;">' + fromDisp + ' <span class="mono c-muted">→</span> ' + toDisp + '</td>' +
+                  '<td class="num-col nowrap"><a class="iotascan-pill" href="' + escHtml(m.iotascan_tx_url) + '" target="_blank" rel="noopener noreferrer">iotascan ↗</a></td>' +
+                '</tr>'
+              );
+            }).join('') +
+          '</tbody>' +
+        '</table>' +
+      '</div>';
+
     panel.innerHTML =
-      whalesJumpBarHtml +
       /* [ 01 ] WHALE-TO-CEX FLOW REGIME */
       '<div class="section-block" id="section-whale-regime">' +
-        '<div class="sec-head">' +
-          '<div>' +
-            '<div class="sec-kicker">' + escHtml(t('whales.s1Kicker')) + '</div>' +
-            '<h1 class="sec-title">' + escHtml(t('whales.s1Title')) + '</h1>' +
-          '</div>' +
-          '<div class="sec-right">' +
-            '<span>' + escHtml((sum.date_range_utc && sum.date_range_utc[0]) || '—') + ' → ' + escHtml((sum.date_range_utc && sum.date_range_utc[1]) || '—') + '</span>' +
-            '<div class="seg-toggle" role="group" aria-label="Whale flow window" id="whale-flow-win-toggle">' +
-              '<button type="button" class="seg-btn ' + (wWin === '30d' ? 'active' : '') + '" data-whale-flow-win="30d">30D</button>' +
-              '<button type="button" class="seg-btn ' + (wWin === '90d' ? 'active' : '') + '" data-whale-flow-win="90d">90D</button>' +
-            '</div>' +
-          '</div>' +
-        '</div>' +
+        whalesOpenerHtml +
 
-        '<div class="verdict-banner ' + verdictCls + '" id="whale-regime-verdict" style="padding:11px 16px;font-size:11.5px;">' +
+        '<div class="verdict-banner ' + verdictCls + '" id="whale-regime-verdict" style="padding:11px 16px;font-size:12px;">' +
           '<span>' + escHtml(verdictText) + '</span>' +
           '<span>NET WHALE → CEX: ' + escHtml(fmtSignedIota(netW2C, 0)) + '</span>' +
-        '</div>' +
-
-        '<div class="regime-legend-bar">' +
-          '<div class="regime-legend-items">' +
-            '<span class="c-emerald" style="font-weight:500;">' + escHtml(t('whales.legendCexToWhale')) + '</span>' +
-            '<span class="c-red" style="font-weight:500;">' + escHtml(t('whales.legendWhaleToCex')) + '</span>' +
-            '<span class="c-sec">' + escHtml(t('whales.legendPeer')) + '</span>' +
-          '</div>' +
-          '<span class="c-muted">≥ 250,000 IOTA THRESHOLD</span>' +
         '</div>' +
 
         '<div class="scorecard-grid-4" style="margin-bottom:22px;">' +
@@ -6110,7 +6070,7 @@
 
         '<div class="chart-card">' +
           '<div class="tier2-top">' +
-            '<div class="mono" style="font-size:10px;letter-spacing:0.05em;color:#737373;">' + escHtml(t('whales.chartTitle', {
+            '<div class="mono" style="font-size:11px;letter-spacing:0.05em;color:#525252;">' + escHtml(t('whales.chartTitle', {
               win: wWinLbl,
               start: flowDaily.length ? flowDaily[0].d : '—',
               end: flowDaily.length ? flowDaily[flowDaily.length - 1].d : '—'
@@ -6121,19 +6081,16 @@
         '</div>' +
       '</div>' +
 
-      /* [ 02 ] FULL-CHAIN HOLDER COHORTS (GLASSNODE STYLE) */
+      /* [ 02 ] FULL-CHAIN HOLDER COHORTS */
       '<div class="section-block" id="section-whale-cohorts">' +
         '<div class="sec-head">' +
           '<div>' +
             '<div class="sec-kicker">' + escHtml(t('whales.s2Kicker')) + '</div>' +
             '<h2 class="sec-title">' + escHtml(t('whales.s2Title', { wallets: fmtInt(hc.total_funded_wallets_now) })) + '</h2>' +
           '</div>' +
-          '<div class="sec-right">' +
-            '<span>' + escHtml(t('whales.s2Right', { supply: fmtCompactIota(hc.total_liquid_supply_iota, false), date: hc.as_of_complete_utc_day })) + '</span>' +
-          '</div>' +
+          '<div class="sec-right"><span>' + escHtml(t('whales.s2Right', { supply: fmtCompactIota(hc.total_liquid_supply_iota, false), date: hc.as_of_complete_utc_day })) + '</span></div>' +
         '</div>' +
 
-        /* Staked Supply Context Bar (reconciling 98.5% of total supply via staked_adjusted_summary) */
         '<div class="staked-context-box" id="whale-staked-context-bar">' +
           '<div class="staked-context-head">' +
             '<span>' + escHtml(t('whales.stakedCtxTitle')) + '</span>' +
@@ -6154,29 +6111,21 @@
 
         '<div class="table-wrap">' +
           '<table class="swiss-table" id="whale-cohorts-table">' +
-            '<thead>' +
-              '<tr>' +
-                '<th>' + escHtml(t('whales.cohColCohort')) + '</th>' +
-                '<th class="num-col">' + escHtml(t('whales.cohColWallets')) + '</th>' +
-                '<th class="num-col">' + escHtml(t('whales.cohColSupply')) + '</th>' +
-                '<th class="num-col">' + escHtml(t('whales.cohCol30d')) + '</th>' +
-                '<th class="num-col">' + escHtml(t('whales.cohCol90d')) + '</th>' +
-                '<th class="num-col">' + escHtml(t('whales.cohColPeak30')) + '</th>' +
-                '<th class="num-col">' + escHtml(t('whales.cohColPeak90')) + '</th>' +
-              '</tr>' +
-            '</thead>' +
+            '<thead><tr>' +
+              '<th>' + escHtml(t('whales.cohColCohort')) + '</th>' +
+              '<th class="num-col">' + escHtml(t('whales.cohColWallets')) + '</th>' +
+              '<th class="num-col">' + escHtml(t('whales.cohColSupply')) + '</th>' +
+              '<th class="num-col">' + escHtml(t('whales.cohCol30d')) + '</th>' +
+              '<th class="num-col">' + escHtml(t('whales.cohCol90d')) + '</th>' +
+              '<th class="num-col">' + escHtml(t('whales.cohColPeak30')) + '</th>' +
+              '<th class="num-col">' + escHtml(t('whales.cohColPeak90')) + '</th>' +
+            '</tr></thead>' +
             '<tbody>' +
               orderedCohorts.map(function (c) {
                 const isCex = c.tier === 'tracked_cex_clusters';
                 return (
                   '<tr class="' + (isCex ? 'cohort-ref-row' : '') + '">' +
-                    '<td>' +
-                      '<div class="proto-name" style="font-size:12.5px;">' +
-                        '<span>' + escHtml(c.label) + '</span>' +
-                        (isCex ? '<span class="tag-badge tag-cluster">CEX CUSTODY</span>' : '') +
-                      '</div>' +
-                      '<div class="mono c-muted" style="font-size:10px;">' + escHtml(t('whales.cohActiveSub', { n: fmtInt(c.active_30d) })) + '</div>' +
-                    '</td>' +
+                    '<td><div class="proto-name" style="font-size:12.5px;"><span>' + escHtml(c.label) + '</span>' + (isCex ? '<span class="tag-badge tag-cluster">CEX CUSTODY</span>' : '') + '</div><div class="mono c-muted" style="font-size:10.5px;">' + escHtml(t('whales.cohActiveSub', { n: fmtInt(c.active_30d) })) + '</div></td>' +
                     '<td class="num-col mono nowrap" style="font-size:11.5px;">' + fmtInt(c.wallets_90d) + ' → ' + fmtInt(c.wallets_30d) + ' → <strong>' + fmtInt(c.wallets_now) + '</strong></td>' +
                     '<td class="num-col mono nowrap" style="font-weight:500;">' + escHtml(fmtCompactIota(c.liquid_supply_now_iota, false)) + '</td>' +
                     '<td class="num-col mono nowrap" style="font-size:12px;">' + fmtShiftCell(c.supply_shift_30d_iota, false) + '</td>' +
@@ -6192,7 +6141,7 @@
         '<div class="editorial-footnote">' + escHtml(t('whales.cohDisclosure')) + '</div>' +
       '</div>' +
 
-      /* [ 03 ] GENESIS WHALES, FOUNDATION TIMELOCKS & LARGE STAKERS (CLICKABLE 360D DOSSIERS) */
+      /* [ 03 ] GENESIS WHALES, FOUNDATION TIMELOCKS & LARGE STAKERS */
       '<div class="section-block" id="section-genesis-whales">' +
         '<div class="sec-head">' +
           '<div>' +
@@ -6210,48 +6159,18 @@
           '</div>' +
         '</div>' +
 
-        '<div class="scorecard-grid-5" style="margin-bottom:24px;">' +
-          '<div class="score-card">' +
-            '<div class="score-kicker">' + escHtml(t('whales.whaleCard1')) + '</div>' +
-            '<div class="score-val" style="font-size:21px;">' + escHtml(fmtCompactIota(gwSum.total_combined_iota || 0, false)) + '</div>' +
-            '<div class="score-sub">' + escHtml(t('whales.whaleCard1Sub', { pct: fmtDec(gwSum.pct_of_total_supply || 0, 2), count: gwSum.wallet_count || gwAllWallets.length, usd: fmtCompactUsd(gwSum.total_combined_usd || 0) })) + '</div>' +
-          '</div>' +
-          '<div class="score-card accent-cobalt">' +
-            '<div class="score-kicker">' + escHtml(t('whales.whaleCard2')) + '</div>' +
-            '<div class="score-val c-cobalt" style="font-size:21px;">' + escHtml(fmtCompactIota(gwByCat.timelock_vesting || 0, false)) + '</div>' +
-            '<div class="score-sub">' + escHtml(t('whales.whaleCard2Sub', { count: gwCounts.timelock_vesting || 0 })) + '</div>' +
-          '</div>' +
-          '<div class="score-card accent-cobalt">' +
-            '<div class="score-kicker">' + escHtml(t('whales.whaleCardFoundationOps')) + '</div>' +
-            '<div class="score-val c-cobalt" style="font-size:21px;">' + escHtml(fmtCompactIota(gwByCat.foundation_ops || 0, false)) + '</div>' +
-            '<div class="score-sub">' + escHtml(t('whales.whaleCardFoundationOpsSub', { count: gwCounts.foundation_ops || 0 })) + '</div>' +
-          '</div>' +
-          '<div class="score-card accent-emerald">' +
-            '<div class="score-kicker">' + escHtml(t('whales.whaleCard3')) + '</div>' +
-            '<div class="score-val c-emerald" style="font-size:21px;">' + escHtml(fmtCompactIota(gwByCat.large_staker || 0, false)) + '</div>' +
-            '<div class="score-sub">' + escHtml(t('whales.whaleCard3Sub', { count: gwCounts.large_staker || 0 })) + '</div>' +
-          '</div>' +
-          '<div class="score-card accent-ochre">' +
-            '<div class="score-kicker">' + escHtml(t('whales.whaleCard4')) + '</div>' +
-            '<div class="score-val" style="font-size:21px;">' + escHtml(fmtCompactIota(gwByCat.dormant_genesis_whale || 0, false)) + '</div>' +
-            '<div class="score-sub">' + escHtml(t('whales.whaleCard4Sub', { count: gwCounts.dormant_genesis_whale || 0 })) + '</div>' +
-          '</div>' +
-        '</div>' +
-
         '<div class="table-wrap">' +
           '<table class="swiss-table" id="genesis-whales-table">' +
-            '<thead>' +
-              '<tr>' +
-                '<th class="sortable" data-whale-sort="label">' + escHtml(t('whales.whaleColLabel')) + sortIndHtml(STATE.whaleSortCol, STATE.whaleSortDir, 'label') + '</th>' +
-                '<th>' + escHtml(t('whales.whaleColCat')) + '</th>' +
-                '<th class="num-col sortable" data-whale-sort="liquid">' + escHtml(t('whales.whaleColLiquid')) + sortIndHtml(STATE.whaleSortCol, STATE.whaleSortDir, 'liquid') + '</th>' +
-                '<th class="num-col sortable" data-whale-sort="staked">' + escHtml(t('whales.whaleColStaked')) + sortIndHtml(STATE.whaleSortCol, STATE.whaleSortDir, 'staked') + '</th>' +
-                '<th class="num-col sortable" data-whale-sort="timelocked">' + escHtml(t('whales.whaleColTimelock')) + sortIndHtml(STATE.whaleSortCol, STATE.whaleSortDir, 'timelocked') + '</th>' +
-                '<th class="num-col sortable" data-whale-sort="total">' + escHtml(t('whales.whaleColTotal')) + sortIndHtml(STATE.whaleSortCol, STATE.whaleSortDir, 'total') + '</th>' +
-                '<th class="num-col">' + escHtml(t('whales.whaleColDelta')) + '</th>' +
-                '<th class="num-col sortable" data-whale-sort="last">' + escHtml(t('whales.whaleColLast')) + sortIndHtml(STATE.whaleSortCol, STATE.whaleSortDir, 'last') + '</th>' +
-              '</tr>' +
-            '</thead>' +
+            '<thead><tr>' +
+              '<th class="sortable" data-whale-sort="label">' + escHtml(t('whales.whaleColLabel')) + sortIndHtml(STATE.whaleSortCol, STATE.whaleSortDir, 'label') + '</th>' +
+              '<th>' + escHtml(t('whales.whaleColCat')) + '</th>' +
+              '<th class="num-col sortable" data-whale-sort="liquid">' + escHtml(t('whales.whaleColLiquid')) + sortIndHtml(STATE.whaleSortCol, STATE.whaleSortDir, 'liquid') + '</th>' +
+              '<th class="num-col sortable" data-whale-sort="staked">' + escHtml(t('whales.whaleColStaked')) + sortIndHtml(STATE.whaleSortCol, STATE.whaleSortDir, 'staked') + '</th>' +
+              '<th class="num-col sortable" data-whale-sort="timelocked">' + escHtml(t('whales.whaleColTimelock')) + sortIndHtml(STATE.whaleSortCol, STATE.whaleSortDir, 'timelocked') + '</th>' +
+              '<th class="num-col sortable" data-whale-sort="total">' + escHtml(t('whales.whaleColTotal')) + sortIndHtml(STATE.whaleSortCol, STATE.whaleSortDir, 'total') + '</th>' +
+              '<th class="num-col">' + escHtml(t('whales.whaleColDelta')) + '</th>' +
+              '<th class="num-col sortable" data-whale-sort="last">' + escHtml(t('whales.whaleColLast')) + sortIndHtml(STATE.whaleSortCol, STATE.whaleSortDir, 'last') + '</th>' +
+            '</tr></thead>' +
             '<tbody>' +
               filteredWhales.map(function (w) {
                 const url = w.iotascan_url || ('https://iotascan.com/mainnet/account/' + w.address);
@@ -6259,28 +6178,13 @@
                 const d360 = w.dossier ? w.dossier.delta_360d_iota : 0;
                 return (
                   '<tr class="entity-row" tabindex="0" data-wallet-id="' + escHtml(w.id) + '">' +
-                    '<td>' +
-                      '<div class="proto-name" style="gap:6px;">' +
-                        '<span>' + escHtml(w.label) + '</span>' +
-                        '<span class="details-cue">' + escHtml(t('realworld.detailsCue')) + '</span>' +
-                      '</div>' +
-                      '<div class="mono c-muted" style="font-size:10px;margin-top:2px;">' + escHtml(shortAddr(w.address)) + ' · <a class="iotascan-link" href="' + escHtml(url) + '" target="_blank" rel="noopener noreferrer" data-stop-prop="1">iotascan ↗</a></div>' +
-                    '</td>' +
+                    '<td><div class="proto-name" style="gap:6px;"><span>' + escHtml(w.label) + '</span><span class="details-cue">' + escHtml(t('realworld.detailsCue')) + '</span></div><div class="mono c-muted" style="font-size:10.5px;margin-top:2px;">' + escHtml(shortAddr(w.address)) + ' · <a class="iotascan-link" href="' + escHtml(url) + '" target="_blank" rel="noopener noreferrer" data-stop-prop="1">iotascan ↗</a></div></td>' +
                     '<td class="nowrap">' + whaleBadgeHtml(w.category) + '</td>' +
                     '<td class="num-col mono nowrap" style="font-size:11.5px;">' + fmtWhaleAmt(w.liquid_iota) + '</td>' +
                     '<td class="num-col mono nowrap" style="font-size:11.5px;">' + fmtWhaleAmt(w.staked_iota) + '</td>' +
                     '<td class="num-col mono nowrap" style="font-size:11.5px;">' + fmtWhaleAmt(w.timelocked_iota) + '</td>' +
-                    '<td class="num-col mono nowrap">' +
-                      '<div style="font-weight:600;font-size:11.5px;">' + escHtml(fmtCompactIota(w.total_iota, false)) + '</div>' +
-                      '<div style="font-size:9.5px;color:#737373;">' + fmtDec(supPct, 2) + '% supply</div>' +
-                    '</td>' +
-                    '<td class="num-col nowrap">' +
-                      '<div class="delta-stack">' +
-                        '<span><span class="c-muted">30D</span> ' + fmtWhaleDelta(w.delta_30d_iota) + '</span>' +
-                        '<span><span class="c-muted">180D</span> ' + fmtWhaleDelta(w.delta_180d_iota) + '</span>' +
-                        '<span><span class="c-muted">360D</span> ' + fmtWhaleDelta(d360) + '</span>' +
-                      '</div>' +
-                    '</td>' +
+                    '<td class="num-col mono nowrap"><div style="font-weight:600;font-size:11.5px;">' + escHtml(fmtCompactIota(w.total_iota, false)) + '</div><div style="font-size:10px;color:#525252;">' + fmtDec(supPct, 2) + '% supply</div></td>' +
+                    '<td class="num-col nowrap"><div class="delta-stack"><span><span class="c-muted">30D</span> ' + fmtWhaleDelta(w.delta_30d_iota) + '</span><span><span class="c-muted">180D</span> ' + fmtWhaleDelta(w.delta_180d_iota) + '</span><span><span class="c-muted">360D</span> ' + fmtWhaleDelta(d360) + '</span></div></td>' +
                     '<td class="num-col mono nowrap c-sec" style="font-size:11.5px;">' + escHtml(fmtDateOnly(w.last_active_utc)) + '</td>' +
                   '</tr>'
                 );
@@ -6288,46 +6192,15 @@
             '</tbody>' +
           '</table>' +
         '</div>' +
-      '</div>' +
 
-      /* [ 04 ] TOP 20 LARGEST WHALE MOVEMENTS */
-      '<div class="section-block" id="section-whale-top20">' +
-        '<div class="sec-head">' +
-          '<div>' +
-            '<div class="sec-kicker">' + escHtml(t('whales.s4Kicker')) + '</div>' +
-            '<h2 class="sec-title">' + escHtml(t('whales.s4Title')) + '</h2>' +
-          '</div>' +
-          '<div class="sec-right"><span>' + escHtml(t('whales.s4Right')) + '</span></div>' +
-        '</div>' +
-
-        '<div class="table-wrap">' +
-          '<table class="swiss-table" id="whale-top20-table">' +
-            '<thead>' +
-              '<tr>' +
-                '<th>' + escHtml(t('whales.mvColDate')) + '</th>' +
-                '<th>' + escHtml(t('whales.mvColDir')) + '</th>' +
-                '<th class="num-col">' + escHtml(t('whales.mvColAmt')) + '</th>' +
-                '<th>' + escHtml(t('whales.mvColFlow')) + '</th>' +
-                '<th class="num-col">' + escHtml(t('whales.mvColTx')) + '</th>' +
-              '</tr>' +
-            '</thead>' +
-            '<tbody>' +
-              top20.map(function (m) {
-                const fromDisp = m.from_label ? ('<strong>' + escHtml(m.from_label) + '</strong>') : ('<span class="mono c-sec">' + escHtml(shortAddr(m.from_address)) + '</span>');
-                const toDisp = m.to_label ? ('<strong>' + escHtml(m.to_label) + '</strong>') : ('<span class="mono c-sec">' + escHtml(shortAddr(m.to_address)) + '</span>');
-                return (
-                  '<tr>' +
-                    '<td class="mono nowrap c-sec" style="font-size:11.5px;">' + escHtml(fmtDateWd(m.date_utc)) + '</td>' +
-                    '<td class="nowrap">' + dirBadge(m.flow_type) + '</td>' +
-                    '<td class="num-col mono nowrap" style="font-weight:600;">' + escHtml(fmtIota(m.amount_iota, 0)) + '</td>' +
-                    '<td style="font-size:12px;">' + fromDisp + ' <span class="mono c-muted">→</span> ' + toDisp + '</td>' +
-                    '<td class="num-col nowrap"><a class="iotascan-pill" href="' + escHtml(m.iotascan_tx_url) + '" target="_blank" rel="noopener noreferrer">iotascan ↗</a></td>' +
-                  '</tr>'
-                );
-              }).join('') +
-            '</tbody>' +
-          '</table>' +
-        '</div>' +
+        renderProgDrawer({
+          id: 'whales-top20',
+          wrapperId: 'drawer-whales-top20',
+          kicker: t('w7.whalesTop20Kicker'),
+          title: t('w7.whalesTop20Title'),
+          meta: t('w7.whalesTop20Meta'),
+          bodyHtml: whalesTop20BodyHtml
+        }) +
       '</div>';
   }
 
@@ -7163,28 +7036,28 @@
         '</div>'
       : '';
 
-    const monJumpBarHtml = renderSectionJumpBar([
-      { label: t('monetary.jumpYield'), target: '#section-yield' },
-      { label: t('monetary.jumpBurn'), target: '#section-burn' },
-      { label: t('monetary.jumpLeaderboard'), target: '#section-fee-leaderboard' },
-      { label: t('monetary.jumpStorage'), target: '#section-storage' },
-      { label: t('monetary.jumpSim'), target: '#section-reality' },
-      { label: t('monetary.jumpValidators'), target: '#section-staking' }
-    ]);
+    const monOpenerHtml = renderSplitOpener({
+      id: 'mon-split-opener',
+      kicker: t('monetary.yKicker'),
+      title: t('monetary.yTitle'),
+      intro: t('w7.opMonIntro'),
+      facts: [
+        { label: t('w7.ed2M1Lbl'), val: '+' + fmtDec(def.real_staking_yield_pct, 2) + '%', sub: 'Nom. ' + fmtDec(def.nominal_staking_apy_pct, 2) + '% · Infl. ' + fmtDec(def.net_annualized_inflation_pct, 2) + '%', cls: 'c-emerald' },
+        { label: t('w7.ed2M2Lbl'), val: fmtDec(nm.supply.staking_ratio_of_total_pct, 1) + '%', sub: fmtInt(sd.active_validator_count) + ' validators · Nak. ' + fmtInt(sd.nakamoto_voting_power), cls: 'c-cobalt' },
+        { label: t('w7.ed2M3Lbl'), val: fmtInt(Math.round(def.avg_epoch_burn_iota)) + ' IOTA', sub: fmtDec(def.burn_to_issuance_pct, 2) + '% of issuance', cls: 'c-ochre' }
+      ],
+      chartKind: 'monetary',
+      htrId: 'mon-main',
+      htrTake: t('w7.htr.monTake'),
+      htrBody: t('w7.htr.monBody')
+    });
+
+    const visibleVals = (vq || STATE.valShowAll) ? sortedVals : sortedVals.slice(0, 10);
 
     panel.innerHTML =
-      monJumpBarHtml +
-      /* SECTION 01 (#section-yield): REAL STAKING YIELD — VISUAL EXPLAINER */
+      /* SECTION 01 (#section-yield): SPLIT OPENER + REAL STAKING YIELD & CALCULATOR */
       '<div class="section-block" id="section-yield">' +
-        '<div class="sec-head">' +
-          '<div>' +
-            '<div class="sec-kicker">' + escHtml(t('monetary.yKicker')) + '</div>' +
-            '<h1 class="sec-title">' + escHtml(t('monetary.yTitle')) + infoBtnHtml('real_yield') + '</h1>' +
-          '</div>' +
-          '<div class="sec-right">' +
-            '<span class="c-emerald" style="font-weight:500;">' + escHtml(t('monetary.yRight', { fisher: fmtDec(def.real_staking_yield_pct, 2), simple: fmtDec(simpleRealYield, 2) })) + '</span>' +
-          '</div>' +
-        '</div>' +
+        monOpenerHtml +
 
         '<div class="yield-explainer-frame">' +
           '<div class="yield-explain-grid">' +
@@ -7365,42 +7238,44 @@
 
         '<div class="chart-card" id="monetary-burn-chart-card">' + burnChartHtml + '</div>' +
 
-        '<div class="sub-table-bar">' +
-          '<span>' + escHtml(t('monetary.trailingTitle', { first: tFirstE, last: tLastE })) + '</span>' +
-          '<span>ALL-TIME CUMULATIVE BURN: ' + escHtml(fmtIota(allEpochs[allEpochs.length - 1].cumulative_burned_iota, 0)) + '</span>' +
-        '</div>' +
-        '<div class="table-wrap">' +
-          '<table class="swiss-table">' +
-            '<thead>' +
-              '<tr>' +
-                '<th>' + escHtml(t('monetary.colEpoch')) + '</th>' +
-                '<th>' + escHtml(t('monetary.colDate')) + '</th>' +
-                '<th class="num-col">' + escHtml(t('monetary.colTx')) + '</th>' +
-                '<th class="num-col">' + escHtml(t('monetary.colIss')) + '</th>' +
-                '<th class="num-col">' + escHtml(t('monetary.colBurn')) + '</th>' +
-                '<th class="num-col">' + escHtml(t('monetary.colNet')) + '</th>' +
-                '<th class="num-col">' + escHtml(t('monetary.colRatio')) + '</th>' +
-                '<th class="num-col">' + escHtml(t('monetary.colStorage')) + '</th>' +
-              '</tr>' +
-            '</thead>' +
-            '<tbody>' +
-              trailing7.slice().reverse().map(function (e) {
-                return (
-                  '<tr>' +
-                    '<td class="mono" style="font-weight:500;">E' + e.epoch_id + '</td>' +
-                    '<td class="mono c-sec">' + escHtml(fmtDateWd(e.end_timestamp_utc)) + '</td>' +
-                    '<td class="num-col mono">' + fmtInt(e.total_transactions) + '</td>' +
-                    '<td class="num-col mono">+' + escHtml(fmtIota(e.rewards_iota, 0)) + '</td>' +
-                    '<td class="num-col mono c-ochre">-' + escHtml(fmtIota(e.burn_iota, 1)) + '</td>' +
-                    '<td class="num-col mono">+' + escHtml(fmtIota(e.net_issuance_iota, 0)) + '</td>' +
-                    '<td class="num-col mono c-cobalt">' + fmtDec(e.burn_to_issuance_pct, 2) + '%</td>' +
-                    '<td class="num-col mono c-teal">' + escHtml(fmtIota(e.storage_fund_iota, 0)) + '</td>' +
-                  '</tr>'
-                );
-              }).join('') +
-            '</tbody>' +
-          '</table>' +
-        '</div>' +
+        renderProgDrawer({
+          id: 'mon-trailing7',
+          wrapperId: 'drawer-mon-trailing7',
+          kicker: t('w7.monTrailingKicker'),
+          title: t('w7.monTrailingTitle', { first: tFirstE, last: tLastE }),
+          meta: t('w7.monTrailingMeta'),
+          bodyHtml:
+            '<div class="table-wrap">' +
+              '<table class="swiss-table">' +
+                '<thead><tr>' +
+                  '<th>' + escHtml(t('monetary.colEpoch')) + '</th>' +
+                  '<th>' + escHtml(t('monetary.colDate')) + '</th>' +
+                  '<th class="num-col">' + escHtml(t('monetary.colTx')) + '</th>' +
+                  '<th class="num-col">' + escHtml(t('monetary.colIss')) + '</th>' +
+                  '<th class="num-col">' + escHtml(t('monetary.colBurn')) + '</th>' +
+                  '<th class="num-col">' + escHtml(t('monetary.colNet')) + '</th>' +
+                  '<th class="num-col">' + escHtml(t('monetary.colRatio')) + '</th>' +
+                  '<th class="num-col">' + escHtml(t('monetary.colStorage')) + '</th>' +
+                '</tr></thead>' +
+                '<tbody>' +
+                  trailing7.slice().reverse().map(function (e) {
+                    return (
+                      '<tr>' +
+                        '<td class="mono" style="font-weight:500;">E' + e.epoch_id + '</td>' +
+                        '<td class="mono c-sec">' + escHtml(fmtDateWd(e.end_timestamp_utc)) + '</td>' +
+                        '<td class="num-col mono">' + fmtInt(e.total_transactions) + '</td>' +
+                        '<td class="num-col mono">+' + escHtml(fmtIota(e.rewards_iota, 0)) + '</td>' +
+                        '<td class="num-col mono c-ochre">-' + escHtml(fmtIota(e.burn_iota, 1)) + '</td>' +
+                        '<td class="num-col mono">+' + escHtml(fmtIota(e.net_issuance_iota, 0)) + '</td>' +
+                        '<td class="num-col mono c-cobalt">' + fmtDec(e.burn_to_issuance_pct, 2) + '%</td>' +
+                        '<td class="num-col mono c-teal">' + escHtml(fmtIota(e.storage_fund_iota, 0)) + '</td>' +
+                      '</tr>'
+                    );
+                  }).join('') +
+                '</tbody>' +
+              '</table>' +
+            '</div>'
+        }) +
       '</div>' +
 
       /* SECTION 02B (#section-fee-leaderboard): MAINNET FEE & GAS BURN LEADERBOARD */
@@ -7791,7 +7666,7 @@
               '</tr>' +
             '</thead>' +
             '<tbody>' +
-              sortedVals.map(function (v) {
+              visibleVals.map(function (v) {
                 const barW = Math.min(100, (v.voting_power_share_pct / 12) * 100);
                 const isCapped = Number(v.voting_power_share_pct || 0) >= 9.99;
                 return (
@@ -7803,7 +7678,7 @@
                         (isCapped ? '<span class="tag-badge tag-cobalt" style="font-size:8px;padding:1px 4px;">10% CAP</span>' : '') +
                         '<span class="details-cue">' + escHtml(t('realworld.detailsCue')) + '</span>' +
                       '</div>' +
-                      '<div class="mono c-muted" style="font-size:9.5px;">' + escHtml(shortAddr(v.address)) + '</div>' +
+                      '<div class="mono c-muted" style="font-size:10px;">' + escHtml(shortAddr(v.address)) + '</div>' +
                     '</td>' +
                     '<td class="num-col mono nowrap">' + escHtml(fmtCompactIota(v.staked_iota, false)) + '</td>' +
                     '<td class="num-col mono nowrap">' + fmtDec(v.stake_share_pct, 2) + '%</td>' +
@@ -7819,6 +7694,14 @@
             '</tbody>' +
           '</table>' +
         '</div>' +
+        (!vq && sortedVals.length > 10
+          ? '<div class="show-more-row-bar">' +
+              '<span class="show-more-meta">' + escHtml(t('w7.valShowingMeta', { shown: visibleVals.length, total: sortedVals.length })) + '</span>' +
+              '<button type="button" class="rail-action-btn" id="btn-toggle-all-validators" aria-expanded="' + (STATE.valShowAll ? 'true' : 'false') + '">' +
+                escHtml(STATE.valShowAll ? t('w7.valShowTop10') : t('w7.valShowAll', { n: sortedVals.length })) +
+              '</button>' +
+            '</div>'
+          : '') +
       '</div>';
 
     updateSimulatorOutputs();
@@ -8545,28 +8428,79 @@
       }
     }
 
-    const defiJumpBarHtml = renderSectionJumpBar([
-      { label: t('defi.jumpTvlAudit'), target: '#defi-sec-tvl-audit' },
-      { label: t('defi.jumpDeepDive'), target: '#section-defi-deepdive' },
-      { label: t('defi.jumpTvlHist'), target: '#section-defi-tvl' },
-      { label: t('defi.jumpBridge'), target: '#defi-usdt0-bridge' },
-      { label: t('defi.jumpEmerging'), target: '#defi-emerging-ecosystem' },
-      { label: t('defi.jumpDerivs'), target: '#defi-sec-derivatives' }
-    ]);
+    const defiOpenerHtml = renderSplitOpener({
+      id: 'defi-split-opener',
+      kicker: t('defi.s1Kicker'),
+      title: t('defi.s1Title'),
+      intro: t('w7.opDefiIntro'),
+      facts: [
+        { label: t('w7.ed3M1Lbl'), val: fmtCompactUsd(adjL1), sub: '+' + fmtDec(df.defillama_tvl_gap_pct, 0) + '% vs. DefiLlama', cls: 'c-cobalt' },
+        { label: t('w7.ed3M2Lbl'), val: fmtCompactUsd(lstTvl), sub: '4 live LSTs (incl. Idunn)', cls: 'c-teal' },
+        { label: 'STABLECOINS', val: fmtCompactUsd(stables.combined_tracked_stablecoins_usd), sub: 'USDT0 + VUSD RPC', cls: 'c-ink' }
+      ],
+      chartKind: 'defi',
+      htrId: 'defi-main',
+      htrTake: t('w7.htr.defiTake'),
+      htrBody: t('w7.htr.defiBody'),
+      actionsHtml: '<button type="button" class="cta-btn cta-btn-sm" id="btn-open-real-markets-defi" data-open-real-markets="defi">' + escHtml(t('defi.rmForensicsCta')) + '</button>'
+    });
+
+    const defiDerivsBodyHtml =
+      '<div id="defi-sec-derivatives">' +
+        '<div class="scorecard-grid-4" style="margin-bottom:22px;">' +
+          '<div class="score-card"><div class="score-kicker">' + escHtml(t('defi.mCard1')) + '</div><div class="score-val">$' + Number(mk.spot_reference_price_usd).toFixed(5) + '</div><div class="score-sub">' + escHtml(t('defi.mCard1Sub', { chg: fmtDec(refChg, 2) })) + '</div></div>' +
+          '<div class="score-card accent-cobalt"><div class="score-kicker">' + escHtml(t('defi.mCard2')) + '</div><div class="score-val c-cobalt">' + escHtml(fmtCompactIota(totalOiIota, false)) + '</div><div class="score-sub">' + escHtml(t('defi.mCard2Sub', { usd: fmtCompactUsd(ag.total_tracked_perp_oi_usd) })) + '</div></div>' +
+          '<div class="score-card accent-teal"><div class="score-kicker">' + escHtml(t('defi.mCard3')) + '</div><div class="score-val">' + escHtml(fmtCompactUsd(ag.total_tracked_spot_volume_24h_usd + ag.total_tracked_perp_volume_24h_usd)) + '</div><div class="score-sub">' + escHtml(t('defi.mCard3Sub', { spot: fmtCompactUsd(ag.total_tracked_spot_volume_24h_usd), perp: fmtCompactUsd(ag.total_tracked_perp_volume_24h_usd) })) + '</div></div>' +
+          '<div class="score-card accent-ochre"><div class="score-kicker">' + escHtml(t('defi.mCard4')) + '</div><div class="score-val ' + (ag.oi_weighted_funding_rate_8h_pct < 0 ? 'c-ochre' : 'c-emerald') + '">' + (ag.oi_weighted_funding_rate_8h_pct > 0 ? '+' : '') + fmtDec(ag.oi_weighted_funding_rate_8h_pct, 4) + '%</div><div class="score-sub">' + escHtml(t('defi.mCard4Sub', { ann: fmtDec(oiAnnFunding, 1) })) + '</div></div>' +
+        '</div>' +
+        '<div class="table-wrap">' +
+          '<table class="swiss-table">' +
+            '<thead><tr>' +
+              '<th>' + escHtml(t('defi.colVenue')) + '</th>' +
+              '<th>' + escHtml(t('defi.colScope')) + '</th>' +
+              '<th class="num-col">' + escHtml(t('defi.colSpotPrice')) + '</th>' +
+              '<th class="num-col">' + escHtml(t('defi.colSpotVol')) + '</th>' +
+              '<th class="num-col">' + escHtml(t('defi.colPerpVol')) + '</th>' +
+              '<th class="num-col">' + escHtml(t('defi.colOi')) + '</th>' +
+              '<th class="num-col">' + escHtml(t('defi.colFunding')) + '</th>' +
+            '</tr></thead>' +
+            '<tbody>' +
+              venueOrder.map(function (vk) {
+                const v = mk.venues[vk];
+                if (!v) return '';
+                const oiShare = totalOiIota > 0 ? ((v.perp_open_interest_iota || 0) / totalOiIota) * 100 : 0;
+                const fundCls = (v.funding_rate_8h_pct || 0) >= 0 ? 'c-emerald' : 'c-ochre';
+                const spotHtml = v.spot_listed && v.spot_price_usd != null
+                  ? '$' + Number(v.spot_price_usd).toFixed(4) + (v.spot_change_24h_pct != null ? ' <span class="' + (v.spot_change_24h_pct < 0 ? 'c-red' : 'c-emerald') + '" style="font-size:11px;">(' + (v.spot_change_24h_pct > 0 ? '+' : '') + fmtDec(v.spot_change_24h_pct, 2) + '%)</span>' : '')
+                  : '<span class="c-muted">—</span>';
+                return (
+                  '<tr>' +
+                    '<td style="font-weight:500;">' + escHtml(venueNames[vk]) + '</td>' +
+                    '<td><span class="tag-badge ' + (v.spot_listed ? 'tag-verified' : 'tag-watch') + '">' + (v.spot_listed ? 'SPOT + PERP' : 'PERP ONLY') + '</span></td>' +
+                    '<td class="num-col mono">' + spotHtml + '</td>' +
+                    '<td class="num-col mono">' + (v.spot_listed ? escHtml(fmtUsd(v.spot_volume_24h_usd, 0)) : '<span class="c-muted">—</span>') + '</td>' +
+                    '<td class="num-col mono">' + (v.perp_volume_24h_usd != null ? escHtml(fmtUsd(v.perp_volume_24h_usd, 0)) : '<span class="c-muted">—</span>') + '</td>' +
+                    '<td class="num-col mono"><div style="font-weight:500;">' + escHtml(fmtIota(v.perp_open_interest_iota, 0)) + '</div><div style="font-size:10.5px;color:#525252;">' + escHtml(fmtUsd(v.perp_open_interest_usd, 0)) + ' · ' + fmtDec(oiShare, 1) + '%</div></td>' +
+                    '<td class="num-col mono ' + fundCls + '"><div>' + ((v.funding_rate_8h_pct || 0) > 0 ? '+' : '') + fmtDec(v.funding_rate_8h_pct, 4) + '%</div><div style="font-size:10.5px;color:#525252;">(' + ((v.funding_rate_annualized_pct || 0) > 0 ? '+' : '') + fmtDec(v.funding_rate_annualized_pct, 1) + '% ann.)</div></td>' +
+                  '</tr>'
+                );
+              }).join('') +
+            '</tbody>' +
+            '<tfoot><tr>' +
+              '<td colspan="3">' + escHtml(t('defi.totalVenues')) + '</td>' +
+              '<td class="num-col mono">' + escHtml(fmtUsd(ag.total_tracked_spot_volume_24h_usd, 0)) + '</td>' +
+              '<td class="num-col mono">' + escHtml(fmtUsd(ag.total_tracked_perp_volume_24h_usd, 0)) + '</td>' +
+              '<td class="num-col mono">' + escHtml(fmtIota(ag.total_tracked_perp_oi_iota, 0)) + ' <span style="font-weight:400;color:#4A4A4A;">(' + escHtml(fmtUsd(ag.total_tracked_perp_oi_usd, 0)) + ')</span></td>' +
+              '<td class="num-col mono">' + fmtDec(ag.oi_weighted_funding_rate_8h_pct, 4) + '%</td>' +
+            '</tr></tfoot>' +
+          '</table>' +
+        '</div>' +
+      '</div>';
 
     panel.innerHTML =
-      defiJumpBarHtml +
-      /* SECTION 01: TRANSPARENT TVL RECONCILIATION */
+      /* SECTION 01: SPLIT OPENER + TRANSPARENT TVL RECONCILIATION */
       '<div class="section-block" id="defi-sec-tvl-audit">' +
-        '<div class="sec-head">' +
-          '<div>' +
-            '<div class="sec-kicker">' + escHtml(t('defi.s1Kicker')) + '</div>' +
-            '<h1 class="sec-title">' + escHtml(t('defi.s1Title')) + '</h1>' +
-          '</div>' +
-          '<div class="sec-right">' +
-            '<button type="button" class="cta-btn" id="btn-open-real-markets-defi" data-open-real-markets="defi">' + escHtml(t('defi.rmForensicsCta')) + '</button>' +
-          '</div>' +
-        '</div>' +
+        defiOpenerHtml +
 
         '<div class="reconcile-box">' +
           '<div class="rec-row">' +
@@ -8590,11 +8524,8 @@
             '<div class="rec-val c-teal">+' + escHtml(fmtUsd(lstTvl, 0)) + '</div>' +
           '</div>' +
           (lstBreakdown.length
-            ? '<div class="rec-lst-breakdown" id="defi-rec-lst-breakdown">' +
-                '<span class="c-muted">' + escHtml(t('wave4Addons.lstAll4Note')) + '</span> ' +
-                lstBreakdown.map(function (item) {
-                  return '<strong>' + escHtml(item.symbol) + '</strong> ' + escHtml(fmtCompactUsd(item.tvl_usd));
-                }).join(' · ') +
+            ? '<div class="rec-lst-breakdown" id="defi-rec-lst-breakdown"><span class="c-muted">' + escHtml(t('wave4Addons.lstAll4Note')) + '</span> ' +
+                lstBreakdown.map(function (item) { return '<strong>' + escHtml(item.symbol) + '</strong> ' + escHtml(fmtCompactUsd(item.tvl_usd)); }).join(' · ') +
               '</div>'
             : '') +
           '<div class="rec-row is-total">' +
@@ -8609,14 +8540,7 @@
             '<div class="sub-panel-title">' + escHtml(t('defi.protoTitle')) + '</div>' +
             '<div class="table-wrap">' +
               '<table class="swiss-table cex-table" id="defi-protocols-table">' +
-                '<thead>' +
-                  '<tr>' +
-                    '<th>' + escHtml(t('defi.colProto')) + '</th>' +
-                    '<th>' + escHtml(t('defi.colCat')) + '</th>' +
-                    '<th>' + escHtml(t('defi.colSource')) + '</th>' +
-                    '<th class="num-col">' + escHtml(t('defi.colTvl')) + '</th>' +
-                  '</tr>' +
-                '</thead>' +
+                '<thead><tr><th>' + escHtml(t('defi.colProto')) + '</th><th>' + escHtml(t('defi.colCat')) + '</th><th>' + escHtml(t('defi.colSource')) + '</th><th class="num-col">' + escHtml(t('defi.colTvl')) + '</th></tr></thead>' +
                 '<tbody>' +
                   protoRows.map(function (p) {
                     const rowAttrs = p.clickableRm
@@ -8627,11 +8551,8 @@
                       : (p.routeHash ? '<span class="details-cue">' + escHtml(t('realworld.detailsCue')) + '</span>' : '');
                     return (
                       '<tr ' + rowAttrs + '>' +
-                        '<td>' +
-                          '<div class="proto-name" style="font-size:12.5px;"><span>' + escHtml(p.name) + '</span>' + cueHtml + '</div>' +
-                          '<div class="proto-sub" style="font-size:10.5px;">' + escHtml(p.sub) + '</div>' +
-                        '</td>' +
-                        '<td class="c-sec nowrap" style="font-size:11.5px;">' + escHtml(p.category) + '</td>' +
+                        '<td><div class="proto-name" style="font-size:12.5px;"><span>' + escHtml(p.name) + '</span>' + cueHtml + '</div><div class="proto-sub" style="font-size:11px;">' + escHtml(p.sub) + '</div></td>' +
+                        '<td class="c-sec nowrap" style="font-size:12px;">' + escHtml(p.category) + '</td>' +
                         '<td class="nowrap"><span class="tag-badge ' + p.badgeCls + '">' + escHtml(p.source) + '</span></td>' +
                         '<td class="num-col mono nowrap" style="font-weight:500;">' + escHtml(fmtUsd(p.tvl, 0)) + '</td>' +
                       '</tr>'
@@ -8646,95 +8567,30 @@
             '<div class="sub-panel-title">' + escHtml(t('defi.stableTitle')) + '</div>' +
             '<div class="table-wrap">' +
               '<table class="swiss-table cex-table">' +
-                '<thead>' +
-                  '<tr>' +
-                    '<th>' + escHtml(t('defi.colAsset')) + '</th>' +
-                    '<th class="num-col">' + escHtml(t('defi.colSupply')) + '</th>' +
-                    '<th>' + escHtml(t('defi.colNotes')) + '</th>' +
-                  '</tr>' +
-                '</thead>' +
+                '<thead><tr><th>' + escHtml(t('defi.colAsset')) + '</th><th class="num-col">' + escHtml(t('defi.colSupply')) + '</th><th>' + escHtml(t('defi.colNotes')) + '</th></tr></thead>' +
                 '<tbody>' +
-                  '<tr>' +
-                    '<td><div class="proto-name">USDT0</div><div class="proto-sub mono" style="font-size:10.5px;">LayerZero OFT</div></td>' +
-                    '<td class="num-col mono" style="font-weight:500;">' + escHtml(fmtUsd(stables.usdt0.supply_usd, 0)) + '</td>' +
-                    '<td style="font-size:12px;color:#4A4A4A;">' + escHtml(t('defi.usdt0Note', { pct: fmtDec(stables.usdt0.real_markets_vault_share_pct, 2) })) + '</td>' +
-                  '</tr>' +
-                  '<tr>' +
-                    '<td><div class="proto-name">VUSD</div><div class="proto-sub mono" style="font-size:10.5px;">Virtue Money CDP</div></td>' +
-                    '<td class="num-col mono" style="font-weight:500;">' + escHtml(fmtUsd(stables.vusd.supply_usd, 0)) + '</td>' +
-                    '<td style="font-size:12px;color:#B45309;">' + escHtml(t('defi.vusdNote', { cdp: fmtUsd(virtueCdpTvl, 0), spot: vusdSpot })) + '</td>' +
-                  '</tr>' +
+                  '<tr><td><div class="proto-name">USDT0</div><div class="proto-sub mono" style="font-size:11px;">LayerZero OFT</div></td><td class="num-col mono" style="font-weight:500;">' + escHtml(fmtUsd(stables.usdt0.supply_usd, 0)) + '</td><td style="font-size:12.5px;color:#4A4A4A;">' + escHtml(t('defi.usdt0Note', { pct: fmtDec(stables.usdt0.real_markets_vault_share_pct, 2) })) + '</td></tr>' +
+                  '<tr><td><div class="proto-name">VUSD</div><div class="proto-sub mono" style="font-size:11px;">Virtue Money CDP</div></td><td class="num-col mono" style="font-weight:500;">' + escHtml(fmtUsd(stables.vusd.supply_usd, 0)) + '</td><td style="font-size:12.5px;color:#B45309;">' + escHtml(t('defi.vusdNote', { cdp: fmtUsd(virtueCdpTvl, 0), spot: vusdSpot })) + '</td></tr>' +
                 '</tbody>' +
-                '<tfoot>' +
-                  '<tr>' +
-                    '<td>' + escHtml(t('defi.combinedStable')) + '</td>' +
-                    '<td class="num-col mono">' + escHtml(fmtUsd(stables.combined_tracked_stablecoins_usd, 0)) + '</td>' +
-                    '<td class="mono c-muted" style="font-size:10.5px;">ON-CHAIN RPC SUPPLY</td>' +
-                  '</tr>' +
-                '</tfoot>' +
+                '<tfoot><tr><td>' + escHtml(t('defi.combinedStable')) + '</td><td class="num-col mono">' + escHtml(fmtUsd(stables.combined_tracked_stablecoins_usd, 0)) + '</td><td class="mono c-muted" style="font-size:10.5px;">ON-CHAIN RPC SUPPLY</td></tr></tfoot>' +
               '</table>' +
             '</div>' +
           '</div>' +
         '</div>' +
 
-        /* Transparent Pools Finance Direct-RPC Audit Callout */
-        (poolsAudit.omitted_major_pools_usd
-          ? '<div class="rpc-audit-box" id="pools-rpc-audit-box">' +
-              '<div class="rpc-audit-head">' +
-                '<span>' + escHtml(t('defi.poolsAuditTitle', { omitted: fmtCompactUsd(poolsAudit.omitted_major_pools_usd) })) + '</span>' +
-                '<span>' + escHtml(t('defi.poolsAuditSpot', { spot: vusdSpot })) + '</span>' +
-              '</div>' +
-              '<div class="rpc-audit-body">' + escHtml(t('defi.poolsAuditBody', {
-                dl: fmtUsd(poolsAudit.defillama_tvl_usd, 0),
-                count: fmtInt(poolsAudit.total_pools || 14),
-                rpcMajor: fmtUsd(poolsAudit.direct_rpc_major_tvl_usd, 0),
-                omitted: fmtCompactUsd(poolsAudit.omitted_major_pools_usd),
-                spot: vusdSpot
-              })) + '</div>' +
-              '<div class="rpc-pools-pills">' +
-                (poolsAudit.major_pools || []).slice(0, 5).map(function (mp) {
-                  return '<span class="rpc-pool-chip"><strong>' + escHtml(mp.pair) + '</strong> · ' + escHtml(fmtCompactUsd(mp.major_reserves_usd)) + '</span>';
-                }).join('') +
-              '</div>' +
-            '</div>'
-          : '') +
-
         /* 6-Card Dedicated DeFi, Bridge & Ecosystem Deep-Dive Hub */
         '<div class="deepdive-hub-strip" id="defi-deepdive-hub">' +
           '<div class="deepdive-hub-head"><span>' + escHtml(t('defi.hubKicker')) + '</span></div>' +
           '<div class="deepdive-hub-grid">' +
-            '<button type="button" class="deepdive-card" data-route-hash="#bridge/usdt0" data-origin-tab="defi">' +
-              '<div><div class="deepdive-card-title">' + escHtml(t('defi.hubUsdt0Title')) + '</div><div class="deepdive-card-meta">' + escHtml(t('defi.hubUsdt0Meta', { sup: fmtCompactUsd(stables.usdt0.supply_usd) })) + '</div></div>' +
-              '<span class="deepdive-card-arrow" aria-hidden="true">→</span>' +
-            '</button>' +
-            '<button type="button" class="deepdive-card" data-route-hash="#defi/vusd-peg" data-origin-tab="defi">' +
-              '<div><div class="deepdive-card-title">' + escHtml(t('defi.hubVusdTitle')) + '</div><div class="deepdive-card-meta">' + escHtml(t('defi.hubVusdMeta', { days: (dd && dd.vusd_peg_history && dd.vusd_peg_history.active_days) || 494 })) + '</div></div>' +
-              '<span class="deepdive-card-arrow" aria-hidden="true">→</span>' +
-            '</button>' +
-            '<button type="button" class="deepdive-card" data-route-hash="#defi/pools-finance" data-origin-tab="defi">' +
-              '<div><div class="deepdive-card-title">' + escHtml(t('defi.hubPoolsTitle')) + '</div><div class="deepdive-card-meta">' + escHtml(t('defi.hubPoolsMeta', { vol: fmtCompactUsd((dd && dd.pools_finance && dd.pools_finance.total_volume_all_time_usd) || 35015982) })) + '</div></div>' +
-              '<span class="deepdive-card-arrow" aria-hidden="true">→</span>' +
-            '</button>' +
-            '<button type="button" class="deepdive-card" data-route-hash="#defi/lst-staking" data-origin-tab="defi">' +
-              '<div><div class="deepdive-card-title">' + escHtml(t('defi.hubLstTitle')) + '</div><div class="deepdive-card-meta">' + escHtml(t('defi.hubLstMeta')) + '</div></div>' +
-              '<span class="deepdive-card-arrow" aria-hidden="true">→</span>' +
-            '</button>' +
-            '<button type="button" class="deepdive-card" data-open-real-markets="defi">' +
-              '<div><div class="deepdive-card-title">' + escHtml(t('defi.hubRmTitle')) + '</div><div class="deepdive-card-meta">' + escHtml(t('defi.hubRmMeta')) + '</div></div>' +
-              '<span class="deepdive-card-arrow" aria-hidden="true">→</span>' +
-            '</button>' +
-            '<button type="button" class="deepdive-card" data-route-hash="#ecosystem/iota-names" data-origin-tab="defi">' +
-              '<div><div class="deepdive-card-title">' + escHtml(t('defi.hubNamesTitle')) + '</div><div class="deepdive-card-meta">' + escHtml(t('defi.hubNamesMeta', { active: fmtInt((STATE.data.ecosystem_iota_names && STATE.data.ecosystem_iota_names.active_total) || 3111) })) + '</div></div>' +
-              '<span class="deepdive-card-arrow" aria-hidden="true">→</span>' +
-            '</button>' +
+            '<button type="button" class="deepdive-card" data-route-hash="#defi/lst-staking" data-origin-tab="defi"><div><div class="deepdive-card-title">' + escHtml(t('defi.hubLstTitle')) + '</div><div class="deepdive-card-meta">' + escHtml(t('defi.hubLstMeta')) + '</div></div><span class="deepdive-card-arrow" aria-hidden="true">→</span></button>' +
+            '<button type="button" class="deepdive-card" data-open-real-markets="defi"><div><div class="deepdive-card-title">' + escHtml(t('defi.hubRmTitle')) + '</div><div class="deepdive-card-meta">' + escHtml(t('defi.hubRmMeta')) + '</div></div><span class="deepdive-card-arrow" aria-hidden="true">→</span></button>' +
+            '<button type="button" class="deepdive-card" data-route-hash="#defi/pools-finance" data-origin-tab="defi"><div><div class="deepdive-card-title">' + escHtml(t('defi.hubPoolsTitle')) + '</div><div class="deepdive-card-meta">' + escHtml(t('defi.hubPoolsMeta', { vol: fmtCompactUsd((dd && dd.pools_finance && dd.pools_finance.total_volume_all_time_usd) || 35015982) })) + '</div></div><span class="deepdive-card-arrow" aria-hidden="true">→</span></button>' +
+            '<button type="button" class="deepdive-card" data-route-hash="#defi/vusd-peg" data-origin-tab="defi"><div><div class="deepdive-card-title">' + escHtml(t('defi.hubVusdTitle')) + '</div><div class="deepdive-card-meta">' + escHtml(t('defi.hubVusdMeta', { days: (dd && dd.vusd_peg_history && dd.vusd_peg_history.active_days) || 494 })) + '</div></div><span class="deepdive-card-arrow" aria-hidden="true">→</span></button>' +
+            '<button type="button" class="deepdive-card" data-route-hash="#bridge/usdt0" data-origin-tab="defi"><div><div class="deepdive-card-title">' + escHtml(t('defi.hubUsdt0Title')) + '</div><div class="deepdive-card-meta">' + escHtml(t('defi.hubUsdt0Meta', { sup: fmtCompactUsd(stables.usdt0.supply_usd) })) + '</div></div><span class="deepdive-card-arrow" aria-hidden="true">→</span></button>' +
+            '<button type="button" class="deepdive-card" data-route-hash="#ecosystem/iota-names" data-origin-tab="exchanges"><div><div class="deepdive-card-title">' + escHtml(t('defi.hubNamesTitle')) + '</div><div class="deepdive-card-meta">' + escHtml(t('defi.hubNamesMeta', { active: fmtInt((STATE.data.ecosystem_iota_names && STATE.data.ecosystem_iota_names.active_total) || 3111) })) + '</div></div><span class="deepdive-card-arrow" aria-hidden="true">→</span></button>' +
           '</div>' +
         '</div>' +
       '</div>' +
-
-      defiDonutSection +
-
-      /* SECTION 01C: PROTOCOL DEEP-DIVE ACCORDIONS */
-      defiDeepDiveSection +
 
       /* SECTION 02: HISTORICAL DEFI TVL TRAJECTORY */
       '<div class="section-block" id="section-defi-tvl">' +
@@ -8763,125 +8619,36 @@
         '</div>' +
 
         '<div class="tvl-callout-grid-3">' +
-          '<div class="tvl-callout">' +
-            '<div class="win-kpi-label">' + escHtml(t('defi.tvlPeakLabel')) + '</div>' +
-            '<div class="win-kpi-val c-teal">' + escHtml(fmtCompactUsd(peakVal)) + '</div>' +
-            '<div class="win-kpi-sub">' + escHtml(fmtUsd(peakVal, 0)) + ' · ' + escHtml(peakDate) + '</div>' +
-          '</div>' +
-          '<div class="tvl-callout">' +
-            '<div class="win-kpi-label">' + escHtml(t('defi.tvlCurrentLabel')) + '</div>' +
-            '<div class="win-kpi-val c-cobalt">' + escHtml(fmtUsd(lastVal, 0)) + '</div>' +
-            '<div class="win-kpi-sub">' + escHtml(latestSub) + '</div>' +
-          '</div>' +
-          '<div class="tvl-callout">' +
-            '<div class="win-kpi-label">' + escHtml(t('defi.tvlDeltaLabel')) + '</div>' +
-            '<div class="win-kpi-val ' + deltaCls + '">' + (deltaUsd >= 0 ? '+' : '') + escHtml(fmtCompactUsd(deltaUsd)) + '</div>' +
-            '<div class="win-kpi-sub">' + (deltaPct !== null ? ((deltaPct >= 0 ? '+' : '') + fmtDec(deltaPct, 1) + '% vs. ' + firstDate) : ('from $0 on ' + firstDate)) + '</div>' +
-          '</div>' +
+          '<div class="tvl-callout"><div class="win-kpi-label">' + escHtml(t('defi.tvlPeakLabel')) + '</div><div class="win-kpi-val c-teal">' + escHtml(fmtCompactUsd(peakVal)) + '</div><div class="win-kpi-sub">' + escHtml(fmtUsd(peakVal, 0)) + ' · ' + escHtml(peakDate) + '</div></div>' +
+          '<div class="tvl-callout"><div class="win-kpi-label">' + escHtml(t('defi.tvlCurrentLabel')) + '</div><div class="win-kpi-val c-cobalt">' + escHtml(fmtUsd(lastVal, 0)) + '</div><div class="win-kpi-sub">' + escHtml(latestSub) + '</div></div>' +
+          '<div class="tvl-callout"><div class="win-kpi-label">' + escHtml(t('defi.tvlDeltaLabel')) + '</div><div class="win-kpi-val ' + deltaCls + '">' + (deltaUsd >= 0 ? '+' : '') + escHtml(fmtCompactUsd(deltaUsd)) + '</div><div class="win-kpi-sub">' + (deltaPct !== null ? ((deltaPct >= 0 ? '+' : '') + fmtDec(deltaPct, 1) + '% vs. ' + firstDate) : ('from $0 on ' + firstDate)) + '</div></div>' +
         '</div>' +
 
         '<div class="chart-card">' +
-          '<div class="tier2-top">' +
-            '<div class="mono" style="font-size:10px;letter-spacing:0.05em;color:#737373;">' + escHtml(chartTitle) + '</div>' +
-          '</div>' +
+          '<div class="tier2-top"><div class="mono" style="font-size:11px;letter-spacing:0.05em;color:#525252;">' + escHtml(chartTitle) + '</div></div>' +
           tvlChartSvg +
           '<div class="chart-footnote"><span>' + escHtml(chartNote) + '</span></div>' +
         '</div>' +
-      '</div>' +
 
-      /* SECTION 02B: USDT0 LAYERZERO OFT BRIDGE FLOWS */
-      usdt0BridgeSection +
-
-      /* SECTION 02C: EMERGING DEFI & ECOSYSTEM PULSE */
-      emergingEcoSection +
-
-      /* SECTION 03: SPOT & PERPETUAL DERIVATIVES */
-      '<div class="section-block" id="defi-sec-derivatives">' +
-        '<div class="sec-head">' +
-          '<div>' +
-            '<div class="sec-kicker">' + escHtml(t('defi.s3Kicker')) + '</div>' +
-            '<h2 class="sec-title">' + escHtml(t('defi.s3Title')) + '</h2>' +
-          '</div>' +
-          '<div class="sec-right">' +
-            '<span>' + escHtml(t('defi.s3Right')) + '</span>' +
-          '</div>' +
-        '</div>' +
-
-        '<div class="scorecard-grid-4" style="margin-bottom:26px;">' +
-          '<div class="score-card">' +
-            '<div class="score-kicker">' + escHtml(t('defi.mCard1')) + '</div>' +
-            '<div class="score-val">$' + Number(mk.spot_reference_price_usd).toFixed(5) + '</div>' +
-            '<div class="score-sub">' + escHtml(t('defi.mCard1Sub', { chg: fmtDec(refChg, 2) })) + '</div>' +
-          '</div>' +
-          '<div class="score-card accent-cobalt">' +
-            '<div class="score-kicker">' + escHtml(t('defi.mCard2')) + '</div>' +
-            '<div class="score-val c-cobalt">' + escHtml(fmtCompactIota(totalOiIota, false)) + '</div>' +
-            '<div class="score-sub">' + escHtml(t('defi.mCard2Sub', { usd: fmtCompactUsd(ag.total_tracked_perp_oi_usd) })) + '</div>' +
-          '</div>' +
-          '<div class="score-card accent-teal">' +
-            '<div class="score-kicker">' + escHtml(t('defi.mCard3')) + '</div>' +
-            '<div class="score-val">' + escHtml(fmtCompactUsd(ag.total_tracked_spot_volume_24h_usd + ag.total_tracked_perp_volume_24h_usd)) + '</div>' +
-            '<div class="score-sub">' + escHtml(t('defi.mCard3Sub', { spot: fmtCompactUsd(ag.total_tracked_spot_volume_24h_usd), perp: fmtCompactUsd(ag.total_tracked_perp_volume_24h_usd) })) + '</div>' +
-          '</div>' +
-          '<div class="score-card accent-ochre">' +
-            '<div class="score-kicker">' + escHtml(t('defi.mCard4')) + '</div>' +
-            '<div class="score-val ' + (ag.oi_weighted_funding_rate_8h_pct < 0 ? 'c-ochre' : 'c-emerald') + '">' + (ag.oi_weighted_funding_rate_8h_pct > 0 ? '+' : '') + fmtDec(ag.oi_weighted_funding_rate_8h_pct, 4) + '%</div>' +
-            '<div class="score-sub">' + escHtml(t('defi.mCard4Sub', { ann: fmtDec(oiAnnFunding, 1) })) + '</div>' +
-          '</div>' +
-        '</div>' +
-
-        '<div class="table-wrap">' +
-          '<table class="swiss-table">' +
-            '<thead>' +
-              '<tr>' +
-                '<th>' + escHtml(t('defi.colVenue')) + '</th>' +
-                '<th>' + escHtml(t('defi.colScope')) + '</th>' +
-                '<th class="num-col">' + escHtml(t('defi.colSpotPrice')) + '</th>' +
-                '<th class="num-col">' + escHtml(t('defi.colSpotVol')) + '</th>' +
-                '<th class="num-col">' + escHtml(t('defi.colPerpVol')) + '</th>' +
-                '<th class="num-col">' + escHtml(t('defi.colOi')) + '</th>' +
-                '<th class="num-col">' + escHtml(t('defi.colFunding')) + '</th>' +
-              '</tr>' +
-            '</thead>' +
-            '<tbody>' +
-              venueOrder.map(function (vk) {
-                const v = mk.venues[vk];
-                if (!v) return '';
-                const oiShare = totalOiIota > 0 ? ((v.perp_open_interest_iota || 0) / totalOiIota) * 100 : 0;
-                const fundCls = (v.funding_rate_8h_pct || 0) >= 0 ? 'c-emerald' : 'c-ochre';
-                const spotHtml = v.spot_listed && v.spot_price_usd != null
-                  ? '$' + Number(v.spot_price_usd).toFixed(4) + (v.spot_change_24h_pct != null ? ' <span class="' + (v.spot_change_24h_pct < 0 ? 'c-red' : 'c-emerald') + '" style="font-size:11px;">(' + (v.spot_change_24h_pct > 0 ? '+' : '') + fmtDec(v.spot_change_24h_pct, 2) + '%)</span>' : '')
-                  : '<span class="c-muted">—</span>';
-                return (
-                  '<tr>' +
-                    '<td style="font-weight:500;">' + escHtml(venueNames[vk]) + '</td>' +
-                    '<td><span class="tag-badge ' + (v.spot_listed ? 'tag-verified' : 'tag-watch') + '">' + (v.spot_listed ? 'SPOT + PERP' : 'PERP ONLY') + '</span></td>' +
-                    '<td class="num-col mono">' + spotHtml + '</td>' +
-                    '<td class="num-col mono">' + (v.spot_listed ? escHtml(fmtUsd(v.spot_volume_24h_usd, 0)) : '<span class="c-muted">—</span>') + '</td>' +
-                    '<td class="num-col mono">' + (v.perp_volume_24h_usd != null ? escHtml(fmtUsd(v.perp_volume_24h_usd, 0)) : '<span class="c-muted">—</span>') + '</td>' +
-                    '<td class="num-col mono">' +
-                      '<div style="font-weight:500;">' + escHtml(fmtIota(v.perp_open_interest_iota, 0)) + '</div>' +
-                      '<div style="font-size:10.5px;color:#737373;">' + escHtml(fmtUsd(v.perp_open_interest_usd, 0)) + ' · ' + fmtDec(oiShare, 1) + '%</div>' +
-                    '</td>' +
-                    '<td class="num-col mono ' + fundCls + '">' +
-                      '<div>' + ((v.funding_rate_8h_pct || 0) > 0 ? '+' : '') + fmtDec(v.funding_rate_8h_pct, 4) + '%</div>' +
-                      '<div style="font-size:10.5px;color:#737373;">(' + ((v.funding_rate_annualized_pct || 0) > 0 ? '+' : '') + fmtDec(v.funding_rate_annualized_pct, 1) + '% ann.)</div>' +
-                    '</td>' +
-                  '</tr>'
-                );
-              }).join('') +
-            '</tbody>' +
-            '<tfoot>' +
-              '<tr>' +
-                '<td colspan="3">' + escHtml(t('defi.totalVenues')) + '</td>' +
-                '<td class="num-col mono">' + escHtml(fmtUsd(ag.total_tracked_spot_volume_24h_usd, 0)) + '</td>' +
-                '<td class="num-col mono">' + escHtml(fmtUsd(ag.total_tracked_perp_volume_24h_usd, 0)) + '</td>' +
-                '<td class="num-col mono">' + escHtml(fmtIota(ag.total_tracked_perp_oi_iota, 0)) + ' <span style="font-weight:400;color:#4A4A4A;">(' + escHtml(fmtUsd(ag.total_tracked_perp_oi_usd, 0)) + ')</span></td>' +
-                '<td class="num-col mono">' + fmtDec(ag.oi_weighted_funding_rate_8h_pct, 4) + '%</td>' +
-              '</tr>' +
-            '</tfoot>' +
-          '</table>' +
-        '</div>' +
+        /* PROGRESSIVE DISCLOSURE DRAWERS: PROTOCOL AUDITS + CEX DERIVATIVES */
+        (defiDeepDiveSection
+          ? renderProgDrawer({
+              id: 'defi-accordions',
+              wrapperId: 'drawer-defi-accordions',
+              kicker: t('w7.defiAccKicker'),
+              title: t('w7.defiAccTitle'),
+              meta: t('w7.defiAccMeta'),
+              bodyHtml: defiDonutSection + defiDeepDiveSection
+            })
+          : '') +
+        renderProgDrawer({
+          id: 'defi-derivs',
+          wrapperId: 'drawer-defi-derivs',
+          kicker: t('w7.defiDerivsKicker'),
+          title: t('w7.defiDerivsTitle'),
+          meta: t('w7.defiDerivsMeta'),
+          bodyHtml: defiDerivsBodyHtml
+        }) +
       '</div>';
   }
 
@@ -8900,9 +8667,9 @@
     '#defi/vusd-peg': { origin: 'defi' },
     '#defi/pools-finance': { origin: 'defi' },
     '#defi/lst-staking': { origin: 'defi' },
-    '#network/wallets-builders': { origin: 'overview' },
-    '#network/gasless-ux': { origin: 'overview' },
-    '#ecosystem/iota-names': { origin: 'defi' }
+    '#network/wallets-builders': { origin: 'exchanges' },
+    '#network/gasless-ux': { origin: 'exchanges' },
+    '#ecosystem/iota-names': { origin: 'exchanges' }
   };
 
   function getDeepDiveBackLabel(originTab) {
@@ -9051,26 +8818,31 @@
       const txsOut = ub.largest_transfers_out || [];
       const shownTxs = txFlt === 'in' ? txsIn : txFlt === 'out' ? txsOut : txsAll;
 
+      const allBridgers = ub.top_bridgers || [];
+      const visBridgers = STATE.usdt0ShowAll ? allBridgers : allBridgers.slice(0, 8);
+      const visTxs = STATE.usdt0ShowAll ? shownTxs : shownTxs.slice(0, 8);
+
       panel.innerHTML =
         '<div class="section-block" id="deepdive-usdt0">' +
-          pageTopbar('BRIDGE / USDT0 · LAYERZERO OFT · EID 30101') +
-          '<div class="dossier-hero">' +
-            '<div class="sec-kicker">' + escHtml(t('deepdives.usdt0.kicker')) + '</div>' +
-            '<div class="dossier-title-row">' +
-              '<h1 class="dossier-title">' + escHtml(t('deepdives.usdt0.title')) + '</h1>' +
-              '<span class="tag-badge tag-cobalt">' + escHtml(t('defi.brEthBadge')) + '</span>' +
-            '</div>' +
-            '<div class="dossier-usecase">' + escHtml(t('deepdives.usdt0.sub', { users: fmtInt(ub.unique_users_all), top2: fmtDec(ub.top2_inbound_share_pct, 2) })) + '</div>' +
-          '</div>' +
-          '<div class="scorecard-grid-4" style="margin-bottom:20px;">' +
-            '<div class="score-card accent-cobalt"><div class="score-kicker">' + escHtml(t('defi.brKpiSupply')) + '</div><div class="score-val c-cobalt">' + escHtml(fmtCompactUsd(ub.live_supply_usd)) + '</div><div class="score-sub">' + escHtml(t('defi.brKpiSupplySub', { rmShare: fmtDec(ub.real_markets_vault_share_pct, 1), holders: fmtInt(ub.wallet_holders_gt0), nonDust: fmtInt(ub.wallet_holders_non_dust) })) + '</div></div>' +
-            '<div class="score-card accent-emerald"><div class="score-kicker">' + escHtml(t('defi.brKpiIn', { win: bWinLbl })) + '</div><div class="score-val c-emerald">+' + escHtml(fmtCompactUsd(bw.in_usd)) + '</div><div class="score-sub">' + escHtml(t('defi.brKpiInSub', { tx: fmtInt(bw.in_tx) })) + '</div></div>' +
-            '<div class="score-card"><div class="score-kicker">' + escHtml(t('defi.brKpiOut', { win: bWinLbl })) + '</div><div class="score-val c-red">-' + escHtml(fmtCompactUsd(bw.out_usd)) + '</div><div class="score-sub">' + escHtml(t('defi.brKpiOutSub', { tx: fmtInt(bw.out_tx) })) + '</div></div>' +
-            '<div class="score-card accent-teal"><div class="score-kicker">' + escHtml(t('defi.brKpiNet', { win: bWinLbl })) + '</div><div class="score-val ' + netCls + '">' + (Number(bw.net_usd || 0) >= 0 ? '+' : '') + escHtml(fmtCompactUsd(bw.net_usd)) + '</div><div class="score-sub">' + escHtml(t('defi.brKpiNetSub')) + '</div></div>' +
-          '</div>' +
+          renderSplitOpener({
+            id: 'usdt0-split-opener',
+            kicker: t('deepdives.usdt0.kicker'),
+            title: t('deepdives.usdt0.title'),
+            badgeHtml: '<span class="tag-badge tag-cobalt">' + escHtml(t('defi.brEthBadge')) + '</span>',
+            intro: t('w7.opUsdt0Intro'),
+            facts: [
+              { label: t('defi.brKpiSupply'), val: fmtCompactUsd(ub.live_supply_usd), sub: fmtDec(ub.real_markets_vault_share_pct, 1) + '% in REAL Markets', cls: 'c-cobalt' },
+              { label: t('defi.brKpiNet', { win: bWinLbl }), val: (Number(bw.net_usd || 0) >= 0 ? '+' : '') + fmtCompactUsd(bw.net_usd), sub: fmtInt(ub.unique_users_all) + ' bridgers', cls: netCls },
+              { label: 'TOP 2 SHARE', val: fmtDec(ub.top2_inbound_share_pct, 1) + '%', sub: 'of all inflows', cls: 'c-ink' }
+            ],
+            chartKind: 'usdt0',
+            htrId: 'dd-usdt0',
+            htrTake: t('w7.htr.usdt0Take'),
+            htrBody: t('w7.htr.usdt0Body')
+          }) +
           '<div class="chart-card" style="margin-bottom:26px;">' +
             '<div class="tier2-top">' +
-              '<div class="mono" style="font-size:10px;letter-spacing:0.05em;color:#737373;">' + escHtml(t('defi.brChartTitle', { win: bWinLbl })) + '</div>' +
+              '<div class="mono" style="font-size:11px;letter-spacing:0.05em;color:#525252;">' + escHtml(t('defi.brChartTitle', { win: bWinLbl })) + '</div>' +
               '<div class="seg-toggle seg-toggle-sm" role="group" aria-label="USDT0 bridge window">' +
                 '<button type="button" class="seg-btn ' + (bWin === '30d' ? 'active' : '') + '" data-bridge-win="30d">30D</button>' +
                 '<button type="button" class="seg-btn ' + (bWin === '90d' ? 'active' : '') + '" data-bridge-win="90d">90D</button>' +
@@ -9082,31 +8854,17 @@
           '</div>' +
           '<div class="section-block compact-gap">' +
             '<div class="sec-head"><div><div class="sec-kicker">' + escHtml(t('deepdives.usdt0.topBridgersKicker')) + '</div><h2 class="sec-title">' + escHtml(t('deepdives.usdt0.topBridgersTitle')) + '</h2></div></div>' +
-            '<p style="font-size:12.5px;color:#4A4A4A;margin:-10px 0 14px;">' + escHtml(t('deepdives.usdt0.topBridgersSub', { top2: fmtDec(ub.top2_inbound_share_pct, 2), top5: fmtDec(ub.top5_inbound_share_pct, 2) })) + '</p>' +
+            '<p style="font-size:14px;color:#4A4A4A;margin:-10px 0 14px;">' + escHtml(t('deepdives.usdt0.topBridgersSub', { top2: fmtDec(ub.top2_inbound_share_pct, 2), top5: fmtDec(ub.top5_inbound_share_pct, 2) })) + '</p>' +
             '<div class="table-wrap">' +
               '<table class="swiss-table compact-table" id="usdt0-top-bridgers-table">' +
-                '<thead><tr>' +
-                  '<th>' + escHtml(t('deepdives.usdt0.colRank')) + '</th>' +
-                  '<th>' + escHtml(t('deepdives.usdt0.colAddr')) + '</th>' +
-                  '<th class="num-col">' + escHtml(t('deepdives.usdt0.colIn')) + '</th>' +
-                  '<th class="num-col">' + escHtml(t('deepdives.usdt0.colOut')) + '</th>' +
-                  '<th class="num-col">' + escHtml(t('deepdives.usdt0.colNet')) + '</th>' +
-                  '<th class="num-col">' + escHtml(t('deepdives.usdt0.colTx')) + '</th>' +
-                  '<th class="num-col">' + escHtml(t('deepdives.usdt0.colLast')) + '</th>' +
-                '</tr></thead>' +
+                '<thead><tr><th>' + escHtml(t('deepdives.usdt0.colRank')) + '</th><th>' + escHtml(t('deepdives.usdt0.colAddr')) + '</th><th class="num-col">' + escHtml(t('deepdives.usdt0.colIn')) + '</th><th class="num-col">' + escHtml(t('deepdives.usdt0.colOut')) + '</th><th class="num-col">' + escHtml(t('deepdives.usdt0.colNet')) + '</th><th class="num-col">' + escHtml(t('deepdives.usdt0.colTx')) + '</th><th class="num-col">' + escHtml(t('deepdives.usdt0.colLast')) + '</th></tr></thead>' +
                 '<tbody>' +
-                  (ub.top_bridgers || []).map(function (b, i) {
+                  visBridgers.map(function (b, i) {
                     const nCls = Number(b.net_usd || 0) >= 0 ? 'c-emerald' : 'c-red';
                     return (
                       '<tr>' +
                         '<td class="mono c-muted">' + (i + 1) + '</td>' +
-                        '<td>' +
-                          '<div class="proto-name" style="font-size:12px;gap:6px;">' +
-                            '<a class="iotascan-link" href="' + escHtml(b.iotascan_url || ('https://iotascan.com/mainnet/account/' + b.user_address)) + '" target="_blank" rel="noopener noreferrer">' + escHtml(shortAddr(b.user_address)) + ' ↗</a>' +
-                            (b.is_real_markets_depositor ? '<span class="tag-badge tag-cobalt">' + escHtml(t('deepdives.usdt0.rmDepositorBadge')) + '</span>' : '') +
-                          '</div>' +
-                          (b.label ? '<div class="proto-sub" style="font-size:10.5px;">' + escHtml(b.label) + '</div>' : '') +
-                        '</td>' +
+                        '<td><div class="proto-name" style="font-size:12px;gap:6px;"><a class="iotascan-link" href="' + escHtml(b.iotascan_url || ('https://iotascan.com/mainnet/account/' + b.user_address)) + '" target="_blank" rel="noopener noreferrer">' + escHtml(shortAddr(b.user_address)) + ' ↗</a>' + (b.is_real_markets_depositor ? '<span class="tag-badge tag-cobalt">' + escHtml(t('deepdives.usdt0.rmDepositorBadge')) + '</span>' : '') + '</div>' + (b.label ? '<div class="proto-sub" style="font-size:11px;">' + escHtml(b.label) + '</div>' : '') + '</td>' +
                         '<td class="num-col mono nowrap c-emerald">+' + escHtml(fmtUsd(b.in_usd, 0)) + '</td>' +
                         '<td class="num-col mono nowrap c-red">-' + escHtml(fmtUsd(b.out_usd, 0)) + '</td>' +
                         '<td class="num-col mono nowrap ' + nCls + '" style="font-weight:600;">' + (Number(b.net_usd || 0) >= 0 ? '+' : '') + escHtml(fmtUsd(b.net_usd, 0)) + '</td>' +
@@ -9118,41 +8876,26 @@
                 '</tbody>' +
               '</table>' +
             '</div>' +
+            (allBridgers.length > 8
+              ? '<div class="show-more-row-bar"><span class="show-more-meta">' + visBridgers.length + ' / ' + allBridgers.length + '</span><button type="button" class="rail-action-btn" id="btn-toggle-usdt0-rows">' + escHtml(STATE.usdt0ShowAll ? t('w7.showTopRows', { k: 8 }) : t('w7.showAllRows', { n: allBridgers.length })) + '</button></div>'
+              : '') +
           '</div>' +
           '<div class="section-block compact-gap">' +
             '<div class="sec-head">' +
               '<div><div class="sec-kicker">' + escHtml(t('deepdives.usdt0.transfersKicker')) + '</div><h2 class="sec-title">' + escHtml(t('deepdives.usdt0.transfersTitle')) + '</h2></div>' +
-              '<div class="sec-right">' +
-                '<div class="seg-toggle seg-toggle-sm" role="group" aria-label="USDT0 transfer direction filter" id="usdt0-tx-filter-toggle">' +
-                  '<button type="button" class="seg-btn ' + (txFlt === 'all' ? 'active' : '') + '" data-usdt0-tx-filter="all">' + escHtml(t('deepdives.usdt0.filterAll', { n: txsAll.length })) + '</button>' +
-                  '<button type="button" class="seg-btn ' + (txFlt === 'in' ? 'active' : '') + '" data-usdt0-tx-filter="in">' + escHtml(t('deepdives.usdt0.filterIn', { n: txsIn.length })) + '</button>' +
-                  '<button type="button" class="seg-btn ' + (txFlt === 'out' ? 'active' : '') + '" data-usdt0-tx-filter="out">' + escHtml(t('deepdives.usdt0.filterOut', { n: txsOut.length })) + '</button>' +
-                '</div>' +
-              '</div>' +
+              '<div class="sec-right"><div class="seg-toggle seg-toggle-sm" role="group" aria-label="USDT0 transfer direction filter" id="usdt0-tx-filter-toggle">' +
+                '<button type="button" class="seg-btn ' + (txFlt === 'all' ? 'active' : '') + '" data-usdt0-tx-filter="all">' + escHtml(t('deepdives.usdt0.filterAll', { n: txsAll.length })) + '</button>' +
+                '<button type="button" class="seg-btn ' + (txFlt === 'in' ? 'active' : '') + '" data-usdt0-tx-filter="in">' + escHtml(t('deepdives.usdt0.filterIn', { n: txsIn.length })) + '</button>' +
+                '<button type="button" class="seg-btn ' + (txFlt === 'out' ? 'active' : '') + '" data-usdt0-tx-filter="out">' + escHtml(t('deepdives.usdt0.filterOut', { n: txsOut.length })) + '</button>' +
+              '</div></div>' +
             '</div>' +
             '<div class="table-wrap">' +
               '<table class="swiss-table compact-table" id="usdt0-largest-tx-table">' +
-                '<thead><tr>' +
-                  '<th>' + escHtml(t('deepdives.usdt0.colTime')) + '</th>' +
-                  '<th>' + escHtml(t('deepdives.usdt0.colDir')) + '</th>' +
-                  '<th class="num-col">' + escHtml(t('deepdives.usdt0.colAmt')) + '</th>' +
-                  '<th>' + escHtml(t('deepdives.usdt0.colChain')) + '</th>' +
-                  '<th>' + escHtml(t('deepdives.usdt0.colUser')) + '</th>' +
-                  '<th class="num-col">TX</th>' +
-                '</tr></thead>' +
+                '<thead><tr><th>' + escHtml(t('deepdives.usdt0.colTime')) + '</th><th>' + escHtml(t('deepdives.usdt0.colDir')) + '</th><th class="num-col">' + escHtml(t('deepdives.usdt0.colAmt')) + '</th><th>' + escHtml(t('deepdives.usdt0.colChain')) + '</th><th>' + escHtml(t('deepdives.usdt0.colUser')) + '</th><th class="num-col">TX</th></tr></thead>' +
                 '<tbody>' +
-                  shownTxs.map(function (tx) {
+                  visTxs.map(function (tx) {
                     const isIn = tx.direction === 'in';
-                    return (
-                      '<tr>' +
-                        '<td class="mono nowrap c-sec" style="font-size:11px;">' + escHtml(fmtUtcStamp(tx.ts_utc)) + '</td>' +
-                        '<td class="nowrap"><span class="tag-badge ' + (isIn ? 'tag-verified' : 'tag-red') + '">' + (isIn ? 'INBOUND' : 'OUTBOUND') + '</span></td>' +
-                        '<td class="num-col mono nowrap ' + (isIn ? 'c-emerald' : 'c-red') + '" style="font-weight:600;">' + escHtml(fmtUsd(tx.amount_usd, 2)) + '</td>' +
-                        '<td class="nowrap" style="font-size:12px;">' + escHtml(tx.chain_name || 'Ethereum Mainnet') + ' <span class="mono c-muted">(EID ' + fmtInt(tx.peer_eid || 30101) + ')</span></td>' +
-                        '<td class="mono nowrap"><a class="iotascan-link" href="https://iotascan.com/mainnet/account/' + escHtml(tx.user_address) + '" target="_blank" rel="noopener noreferrer">' + escHtml(shortAddr(tx.user_address)) + ' ↗</a></td>' +
-                        '<td class="num-col nowrap"><a class="iotascan-pill" href="' + escHtml(tx.iotascan_url || ('https://iotascan.com/mainnet/tx/' + tx.digest)) + '" target="_blank" rel="noopener noreferrer">tx ↗</a></td>' +
-                      '</tr>'
-                    );
+                    return '<tr><td class="mono nowrap c-sec" style="font-size:11px;">' + escHtml(fmtUtcStamp(tx.ts_utc)) + '</td><td class="nowrap"><span class="tag-badge ' + (isIn ? 'tag-verified' : 'tag-red') + '">' + (isIn ? 'INBOUND' : 'OUTBOUND') + '</span></td><td class="num-col mono nowrap ' + (isIn ? 'c-emerald' : 'c-red') + '" style="font-weight:600;">' + escHtml(fmtUsd(tx.amount_usd, 2)) + '</td><td class="nowrap" style="font-size:12px;">' + escHtml(tx.chain_name || 'Ethereum Mainnet') + ' <span class="mono c-muted">(EID ' + fmtInt(tx.peer_eid || 30101) + ')</span></td><td class="mono nowrap"><a class="iotascan-link" href="https://iotascan.com/mainnet/account/' + escHtml(tx.user_address) + '" target="_blank" rel="noopener noreferrer">' + escHtml(shortAddr(tx.user_address)) + ' ↗</a></td><td class="num-col nowrap"><a class="iotascan-pill" href="' + escHtml(tx.iotascan_url || ('https://iotascan.com/mainnet/tx/' + tx.digest)) + '" target="_blank" rel="noopener noreferrer">tx ↗</a></td></tr>';
                   }).join('') +
                 '</tbody>' +
               '</table>' +
@@ -9160,12 +8903,7 @@
           '</div>' +
           '<div class="ibtc-frozen-box" style="margin-top:22px;">' +
             '<div class="depeg-alert-title">⚠ ' + escHtml(t('deepdives.usdt0.ibtcContrastTitle')) + '</div>' +
-            '<div style="font-size:12.5px;color:#333333;line-height:1.55;">' + escHtml(t('deepdives.usdt0.ibtcContrastBody', {
-              frozen: fmtUtcStamp(ibtc.frozen_since_utc),
-              supply: fmtDec(ibtc.supply_ibtc, 4),
-              usd: fmtUsd(ibtc.supply_usd, 0),
-              holders: fmtInt(ibtc.wallet_holders_gt0)
-            })) + '</div>' +
+            '<div style="font-size:14px;color:#333333;line-height:1.58;">' + escHtml(t('deepdives.usdt0.ibtcContrastBody', { frozen: fmtUtcStamp(ibtc.frozen_since_utc), supply: fmtDec(ibtc.supply_ibtc, 4), usd: fmtUsd(ibtc.supply_usd, 0), holders: fmtInt(ibtc.wallet_holders_gt0) })) + '</div>' +
           '</div>' +
         '</div>';
       return;
@@ -9186,21 +8924,22 @@
 
       panel.innerHTML =
         '<div class="section-block" id="deepdive-vusd-peg">' +
-          pageTopbar('DEFI / VUSD-PEG · VIRTUE MONEY FORENSICS') +
-          '<div class="dossier-hero">' +
-            '<div class="sec-kicker">' + escHtml(t('deepdives.vusd.kicker')) + '</div>' +
-            '<div class="dossier-title-row">' +
-              '<h1 class="dossier-title">' + escHtml(t('deepdives.vusd.title')) + '</h1>' +
-              '<span class="tag-badge tag-red">VUSD $' + fmtDec(vp.latest_usd, 4) + ' · DEPEGGED</span>' +
-            '</div>' +
-            '<div class="dossier-usecase">' + escHtml(t('deepdives.vusd.sub', { days: fmtInt(vp.active_days), date: vp.as_of_complete_utc_day || '2026-12-21' })) + '</div>' +
-          '</div>' +
-          '<div class="scorecard-grid-4" style="margin-bottom:22px;">' +
-            '<div class="score-card"><div class="score-kicker">' + escHtml(t('deepdives.vusd.kpiLatest')) + '</div><div class="score-val c-red">$' + fmtDec(vp.latest_usd, 4) + '</div><div class="score-sub">' + escHtml(t('deepdives.vusd.kpiLatestSub', { iota: fmtDec(vp.latest_iota, 2), date: vp.latest_date_utc || '2026-12-21' })) + '</div></div>' +
-            '<div class="score-card accent-emerald"><div class="score-kicker">' + escHtml(t('deepdives.vusd.kpiPre', { n: fmtInt(vp.pre_depeg_days) })) + '</div><div class="score-val c-emerald">$' + fmtDec(vp.pre_depeg_avg_usd, 4) + '</div><div class="score-sub">' + escHtml(t('deepdives.vusd.kpiPreSub')) + '</div></div>' +
-            '<div class="score-card accent-ochre"><div class="score-kicker">' + escHtml(t('deepdives.vusd.kpiTrough')) + '</div><div class="score-val c-ochre">$' + fmtDec(vp.trough_usd, 4) + '</div><div class="score-sub">' + escHtml(t('deepdives.vusd.kpiTroughSub', { inc: fmtDec(vp.incident_low_usd, 4) })) + '</div></div>' +
-            '<div class="score-card accent-cobalt"><div class="score-kicker">' + escHtml(t('deepdives.vusd.kpiRec')) + '</div><div class="score-val c-cobalt">$' + fmtDec(vp.recovery_high_usd, 3) + '</div><div class="score-sub">' + escHtml(t('deepdives.vusd.kpiRecSub', { recDate: vp.recovery_high_date_utc || '2026-11-26', postAvg: fmtDec(vp.post_depeg_avg_usd, 4) })) + '</div></div>' +
-          '</div>' +
+          renderSplitOpener({
+            id: 'vusd-split-opener',
+            kicker: t('deepdives.vusd.kicker'),
+            title: t('deepdives.vusd.title'),
+            badgeHtml: '<span class="tag-badge tag-red">VUSD $' + fmtDec(vp.latest_usd, 4) + ' · DEPEGGED</span>',
+            intro: t('w7.opVusdIntro'),
+            facts: [
+              { label: t('deepdives.vusd.kpiLatest'), val: '$' + fmtDec(vp.latest_usd, 4), sub: fmtDec(vp.latest_iota, 2) + ' IOTA / VUSD', cls: 'c-red' },
+              { label: t('deepdives.vusd.kpiPre', { n: fmtInt(vp.pre_depeg_days) }), val: '$' + fmtDec(vp.pre_depeg_avg_usd, 4), sub: 'Pre-Aug 28 avg', cls: 'c-emerald' },
+              { label: 'VAULT AGG. CR', val: fmtDec(vm.aggregate_cr_pct, 1) + '%', sub: 'Active vaults backing', cls: 'c-cobalt' }
+            ],
+            chartKind: 'vusd',
+            htrId: 'dd-vusd',
+            htrTake: t('w7.htr.vusdTake'),
+            htrBody: t('w7.htr.vusdBody')
+          }) +
           '<div class="section-block compact-gap">' +
             '<div class="sec-head">' +
               '<div><div class="sec-kicker">' + escHtml(t('deepdives.vusd.chartKicker')) + '</div><h2 class="sec-title">' + escHtml(t(qMode === 'iota' ? 'deepdives.vusd.chartTitleIota' : 'deepdives.vusd.chartTitleUsd')) + '</h2></div>' +
@@ -9315,20 +9054,25 @@
         ? window.IOTA_CHARTS.renderAllTimeDexVolumeChart(STATE.data, { lang: STATE.lang, source: 'pools' })
         : '';
 
+      const visPools = STATE.poolsShowAll ? mergedPools : mergedPools.slice(0, 8);
       panel.innerHTML =
         '<div class="section-block" id="deepdive-pools-finance">' +
-          pageTopbar('DEFI / POOLS-FINANCE · ALL-TIME DEX & 14 POOLS') +
-          '<div class="dossier-hero">' +
-            '<div class="sec-kicker">' + escHtml(t('deepdives.pools.kicker')) + '</div>' +
-            '<div class="dossier-title-row"><h1 class="dossier-title">' + escHtml(t('deepdives.pools.title')) + '</h1><span class="tag-badge tag-verified">DIRECT RPC · 14 POOLS</span></div>' +
-            '<div class="dossier-usecase">' + escHtml(t('deepdives.pools.sub', { start: range[0], end: range[1] })) + '</div>' +
-          '</div>' +
-          '<div class="scorecard-grid-4" style="margin-bottom:22px;">' +
-            '<div class="score-card accent-cobalt"><div class="score-kicker">' + escHtml(t('deepdives.pools.kpiVolAll')) + '</div><div class="score-val c-cobalt">' + escHtml(fmtCompactUsd(pf.total_volume_all_time_usd)) + '</div><div class="score-sub">' + escHtml(t('deepdives.pools.kpiVolAllSub', { swaps: fmtInt(pf.total_swaps_all_time) })) + '</div></div>' +
-            '<div class="score-card accent-teal"><div class="score-kicker">' + escHtml(t('deepdives.pools.kpiVol30')) + '</div><div class="score-val">' + escHtml(fmtCompactUsd(pfSwap.total_volume_usd_30d)) + '</div><div class="score-sub">' + escHtml(t('deepdives.pools.kpiVol30Sub', { swaps: fmtInt(pfSwap.total_swaps_30d) })) + '</div></div>' +
-            '<div class="score-card accent-emerald"><div class="score-kicker">' + escHtml(t('deepdives.pools.kpiMtm')) + '</div><div class="score-val c-emerald">' + escHtml(fmtCompactUsd(pf.mtm_tvl_usd)) + '</div><div class="score-sub">' + escHtml(t('deepdives.pools.kpiMtmSub', { dl: fmtCompactUsd(pf.defillama_tvl_usd), omit: fmtCompactUsd(pf.omitted_vs_defillama_mtm_usd), par: fmtCompactUsd(pf.par_tvl_usd) })) + '</div></div>' +
-            '<div class="score-card accent-ochre"><div class="score-kicker">' + escHtml(t('deepdives.pools.kpiTopPool')) + '</div><div class="score-val">' + escHtml(topAll.pair) + '</div><div class="score-sub">' + escHtml(t('deepdives.pools.kpiTopPoolSub', { share: fmtDec(topAll.share_pct, 1), vol: fmtCompactUsd(topAll.volume_usd_all) })) + '</div></div>' +
-          '</div>' +
+          renderSplitOpener({
+            id: 'pools-split-opener',
+            kicker: t('deepdives.pools.kicker'),
+            title: t('deepdives.pools.title'),
+            badgeHtml: '<span class="tag-badge tag-verified">DIRECT RPC · 14 POOLS</span>',
+            intro: t('w7.opPoolsIntro'),
+            facts: [
+              { label: t('deepdives.pools.kpiVolAll'), val: fmtCompactUsd(pf.total_volume_all_time_usd), sub: fmtInt(pf.total_swaps_all_time) + ' swaps', cls: 'c-cobalt' },
+              { label: t('deepdives.pools.kpiMtm'), val: fmtCompactUsd(pf.mtm_tvl_usd), sub: 'DefiLlama ' + fmtCompactUsd(pf.defillama_tvl_usd), cls: 'c-emerald' },
+              { label: t('deepdives.pools.kpiVol30'), val: fmtCompactUsd(pfSwap.total_volume_usd_30d), sub: fmtInt(pfSwap.total_swaps_30d) + ' swaps (30D)', cls: 'c-ink' }
+            ],
+            chartKind: 'pools',
+            htrId: 'dd-pools',
+            htrTake: t('w7.htr.poolsTake'),
+            htrBody: t('w7.htr.poolsBody')
+          }) +
           '<div class="section-block compact-gap">' +
             '<div class="sec-head"><div><div class="sec-kicker">' + escHtml(t('deepdives.pools.chartKicker')) + '</div><h2 class="sec-title">' + escHtml(t('deepdives.pools.chartTitle', { start: range[0], end: range[1] })) + '</h2></div></div>' +
             '<div class="chart-card">' + volSvg + '</div>' +
@@ -9342,16 +9086,7 @@
                   (pf.price_audit || []).map(function (pa) {
                     const dev = Number(pa.deviation_pct || 0);
                     const cls = Math.abs(dev) > 5 ? 'c-red' : (Math.abs(dev) > 1 ? 'c-ochre' : 'c-emerald');
-                    return (
-                      '<tr>' +
-                        '<td><strong>' + escHtml(pa.pair) + '</strong></td>' +
-                        '<td class="mono">' + escHtml(pa.amm_spot_label) + '</td>' +
-                        '<td class="mono c-sec">' + escHtml(pa.reference_label) + '</td>' +
-                        '<td class="num-col mono nowrap ' + cls + '" style="font-weight:600;">' + (dev > 0 ? '+' : '') + fmtDec(dev, 2) + '%</td>' +
-                        '<td class="num-col mono nowrap">' + escHtml(fmtUsd(pa.mtm_tvl_usd, 0)) + '</td>' +
-                        '<td class="num-col mono nowrap">' + fmtInt(pa.swaps_30d) + '</td>' +
-                      '</tr>'
-                    );
+                    return '<tr><td><strong>' + escHtml(pa.pair) + '</strong></td><td class="mono">' + escHtml(pa.amm_spot_label) + '</td><td class="mono c-sec">' + escHtml(pa.reference_label) + '</td><td class="num-col mono nowrap ' + cls + '" style="font-weight:600;">' + (dev > 0 ? '+' : '') + fmtDec(dev, 2) + '%</td><td class="num-col mono nowrap">' + escHtml(fmtUsd(pa.mtm_tvl_usd, 0)) + '</td><td class="num-col mono nowrap">' + fmtInt(pa.swaps_30d) + '</td></tr>';
                   }).join('') +
                 '</tbody>' +
               '</table>' +
@@ -9372,23 +9107,15 @@
                   '<th class="num-col">EXPLORER</th>' +
                 '</tr></thead>' +
                 '<tbody>' +
-                  mergedPools.map(function (pl) {
-                    return (
-                      '<tr>' +
-                        '<td class="nowrap"><strong>' + escHtml(pl.pair) + '</strong></td>' +
-                        '<td class="mono c-sec nowrap" style="font-size:11px;">' + escHtml(fmtCompactNum(pl.reserve_a, false) + ' ' + pl.coin_a_symbol + ' / ' + fmtCompactNum(pl.reserve_b, false) + ' ' + pl.coin_b_symbol) + '</td>' +
-                        '<td class="num-col mono nowrap" style="font-weight:500;">' + escHtml(fmtUsd(pl.mtm_tvl_usd, 0)) + '</td>' +
-                        '<td class="num-col mono nowrap">' + fmtInt(pl.swaps_30d) + '</td>' +
-                        '<td class="num-col mono nowrap c-cobalt">' + escHtml(fmtUsd(pl.volume_30d_usd, 0)) + '</td>' +
-                        '<td class="num-col mono nowrap">' + escHtml(fmtCompactUsd(pl.volume_usd_all)) + ' <span class="c-muted" style="font-size:10px;">(' + fmtDec(pl.share_pct_all, 1) + '%)</span></td>' +
-                        '<td class="num-col mono nowrap c-sec">' + fmtDec(pl.trade_fee_pct, 2) + '%</td>' +
-                        '<td class="num-col nowrap"><a class="iotascan-pill" href="' + escHtml(pl.iotascan_url || ('https://iotascan.com/mainnet/object/' + pl.pool_id)) + '" target="_blank" rel="noopener noreferrer">iotascan ↗</a></td>' +
-                      '</tr>'
-                    );
+                  visPools.map(function (pl) {
+                    return '<tr><td class="nowrap"><strong>' + escHtml(pl.pair) + '</strong></td><td class="mono c-sec nowrap" style="font-size:11px;">' + escHtml(fmtCompactNum(pl.reserve_a, false) + ' ' + pl.coin_a_symbol + ' / ' + fmtCompactNum(pl.reserve_b, false) + ' ' + pl.coin_b_symbol) + '</td><td class="num-col mono nowrap" style="font-weight:500;">' + escHtml(fmtUsd(pl.mtm_tvl_usd, 0)) + '</td><td class="num-col mono nowrap">' + fmtInt(pl.swaps_30d) + '</td><td class="num-col mono nowrap c-cobalt">' + escHtml(fmtUsd(pl.volume_30d_usd, 0)) + '</td><td class="num-col mono nowrap">' + escHtml(fmtCompactUsd(pl.volume_usd_all)) + ' <span class="c-muted" style="font-size:10px;">(' + fmtDec(pl.share_pct_all, 1) + '%)</span></td><td class="num-col mono nowrap c-sec">' + fmtDec(pl.trade_fee_pct, 2) + '%</td><td class="num-col nowrap"><a class="iotascan-pill" href="' + escHtml(pl.iotascan_url || ('https://iotascan.com/mainnet/object/' + pl.pool_id)) + '" target="_blank" rel="noopener noreferrer">iotascan ↗</a></td></tr>';
                   }).join('') +
                 '</tbody>' +
               '</table>' +
             '</div>' +
+            (mergedPools.length > 8
+              ? '<div class="show-more-row-bar"><span class="show-more-meta">' + visPools.length + ' / ' + mergedPools.length + ' pools</span><button type="button" class="rail-action-btn" id="btn-toggle-pools-rows">' + escHtml(STATE.poolsShowAll ? t('w7.showTopRows', { k: 8 }) : t('w7.showAllRows', { n: mergedPools.length })) + '</button></div>'
+              : '') +
           '</div>' +
         '</div>';
       return;
@@ -9412,14 +9139,27 @@
       const sz1k = Math.round(1000 / Math.max(0.001, spotUsd));
       const sz10k = Math.round(10000 / Math.max(0.001, spotUsd));
 
+      const lstTotUsd = STATE.data.defi_and_bridges && STATE.data.defi_and_bridges.direct_rpc_lst_total_usd
+        ? Number(STATE.data.defi_and_bridges.direct_rpc_lst_total_usd)
+        : 0;
       panel.innerHTML =
         '<div class="section-block" id="deepdive-lst-staking">' +
-          pageTopbar('DEFI / LST-STAKING · SWIRL SUNSET · TOKENLABS · IDUNN STAKING') +
-          '<div class="dossier-hero">' +
-            '<div class="sec-kicker">' + escHtml(t('deepdives.lst.kicker')) + '</div>' +
-            '<div class="dossier-title-row"><h1 class="dossier-title">' + escHtml(t('deepdives.lst.title')) + '</h1><span class="tag-badge tag-cobalt">4 LIVE LSTS TRACKED</span></div>' +
-            '<div class="dossier-usecase">' + escHtml(t('deepdives.lst.sub')) + '</div>' +
-          '</div>' +
+          renderSplitOpener({
+            id: 'lst-split-opener',
+            kicker: t('deepdives.lst.kicker'),
+            title: t('deepdives.lst.title'),
+            badgeHtml: '<span class="tag-badge tag-cobalt">4 LIVE LSTS TRACKED</span>',
+            intro: t('w7.opLstIntro'),
+            facts: [
+              { label: t('w7.ed3M2Lbl'), val: fmtCompactUsd(lstTotUsd), sub: 'stIOTA · vIOTA · IDUNN · BALDUR', cls: 'c-cobalt' },
+              { label: t('deepdives.lst.sunsetM2'), val: fmtCompactIota(sw.remaining_underlying_iota, false), sub: 'Swirl remaining', cls: 'c-ochre' },
+              { label: t('deepdives.lst.sunsetM3'), val: fmtCompactIota(sw.tokenlabs_nov_dec_net_inflow_iota, true), sub: 'TokenLabs net flow', cls: 'c-emerald' }
+            ],
+            chartKind: 'lst',
+            htrId: 'dd-lst',
+            htrTake: t('w7.htr.lstTake'),
+            htrBody: t('w7.htr.lstBody')
+          }) +
 
           /* Swirl Sunset Alert Card */
           '<div class="sunset-alert-box" id="lst-swirl-sunset-card">' +
@@ -9612,14 +9352,25 @@
         });
       });
 
+      const soW = as.summary_organic || {};
       panel.innerHTML =
         '<div class="section-block" id="deepdive-wallets-builders">' +
-          pageTopbar('NETWORK / WALLETS-BUILDERS · ADOPTION & GAS PERCENTILES') +
-          '<div class="dossier-hero">' +
-            '<div class="sec-kicker">' + escHtml(t('deepdives.wallets.kicker')) + '</div>' +
-            '<div class="dossier-title-row"><h1 class="dossier-title">' + escHtml(t('deepdives.wallets.title')) + '</h1><span class="tag-badge tag-verified">FLAT 0.001 IOTA GAS</span><span class="tag-badge tag-cobalt">' + fmtInt(md.total_packages_published_all_time) + ' MOVE PKGS</span></div>' +
-            '<div class="dossier-usecase">' + escHtml(t('deepdives.wallets.sub')) + '</div>' +
-          '</div>' +
+          renderSplitOpener({
+            id: 'wallets-split-opener',
+            kicker: t('deepdives.wallets.kicker'),
+            title: t('deepdives.wallets.title'),
+            badgeHtml: '<span class="tag-badge tag-verified">FLAT 0.001 IOTA GAS</span><span class="tag-badge tag-cobalt">' + fmtInt(md.total_packages_published_all_time) + ' MOVE PKGS</span>',
+            intro: t('w7.opWalletsIntro'),
+            facts: [
+              { label: 'ORGANIC MAU (30D)', val: fmtInt(soW.mau_organic_30d || as.active_30d_excl_turingcerts), sub: 'Excl. TuringCerts', cls: 'c-emerald' },
+              { label: 'MOVE PACKAGES', val: fmtInt(md.total_packages_published_all_time), sub: 'Published all-time', cls: 'c-cobalt' },
+              { label: 'MEDIAN GAS (P50)', val: '0.0010 IOTA', sub: '180D ultra-flat comp', cls: 'c-ink' }
+            ],
+            chartKind: 'wallets',
+            htrId: 'dd-wallets',
+            htrTake: t('w7.htr.walletsTake'),
+            htrBody: t('w7.htr.walletsBody')
+          }) +
           buildOrganicDauCardsHtml(as) +
           buildOrganicPeakCalloutHtml(as) +
           '<div class="section-block compact-gap">' +
@@ -9694,29 +9445,26 @@
         ? window.IOTA_CHARTS.renderAdoptionMomentumChart(STATE.data, { lang: STATE.lang, mode: 'gasless' })
         : '';
 
+      const allSponsors = gs.top_sponsors || [];
+      const visSponsors = STATE.gaslessShowAll ? allSponsors : allSponsors.slice(0, 8);
       panel.innerHTML =
         '<div class="section-block" id="deepdive-gasless-ux">' +
-          pageTopbar('NETWORK / GASLESS-UX · SPONSORSHIP ECONOMY') +
-          '<div class="dossier-hero">' +
-            '<div class="sec-kicker">' + escHtml(t('deepdives.gasless.kicker')) + '</div>' +
-            '<div class="dossier-title-row"><h1 class="dossier-title">' + escHtml(t('deepdives.gasless.title')) + '</h1><span class="tag-badge tag-verified">' + fmtDec(gs30.real_world_gasless_pct, 2) + '% REAL-WORLD GASLESS</span></div>' +
-            '<div class="dossier-usecase">' + escHtml(t('deepdives.gasless.sub')) + '</div>' +
-          '</div>' +
-          '<div class="cold-rot-explainer">' +
-            '<div class="mono c-cobalt" style="font-size:10px;font-weight:600;letter-spacing:0.06em;margin-bottom:4px;">' + escHtml(t('deepdives.gasless.howTitle')) + '</div>' +
-            '<div>' + escHtml(t('deepdives.gasless.howBody', {
-              rwPct: fmtDec(gs30.real_world_gasless_pct, 2),
-              rwTx: fmtInt(gs30.real_world_gasless_tx),
-              rwUsd: fmtUsd(gs.real_world_30d_subsidy_usd || 40.26, 2),
-              rwIota: fmtIota(gs.real_world_30d_subsidy_iota || 1664, 0)
-            })) + '</div>' +
-          '</div>' +
-          '<div class="scorecard-grid-4" style="margin-bottom:22px;">' +
-            '<div class="score-card accent-cobalt"><div class="score-kicker">' + escHtml(t('deepdives.gasless.kpiMainnet')) + '</div><div class="score-val c-cobalt">' + fmtDec(gs30.gasless_ptb_pct, 2) + '%</div><div class="score-sub">Organic non-HFT: ' + fmtDec(gs30.organic_gasless_pct, 2) + '%</div></div>' +
-            '<div class="score-card accent-emerald"><div class="score-kicker">' + escHtml(t('deepdives.gasless.kpiRw')) + '</div><div class="score-val c-emerald">' + fmtDec(gs30.real_world_gasless_pct, 2) + '%</div><div class="score-sub">' + fmtInt(gs30.real_world_gasless_tx) + ' / ' + fmtInt(gs30.real_world_tx) + ' RW TXs</div></div>' +
-            '<div class="score-card accent-ochre"><div class="score-kicker">' + escHtml(t('deepdives.gasless.kpiSub')) + '</div><div class="score-val c-ochre">' + escHtml(fmtUsd(gs.real_world_30d_subsidy_usd || 40.26, 2)) + '</div><div class="score-sub">' + escHtml(fmtIota(gs.real_world_30d_subsidy_iota || 1664, 1)) + ' across all RW tenants</div></div>' +
-            '<div class="score-card accent-teal"><div class="score-kicker">' + escHtml(t('deepdives.gasless.kpiTop15')) + '</div><div class="score-val">' + fmtDec(gs.top15_coverage_pct || 99.98, 2) + '%</div><div class="score-sub">Of all sponsored mainnet PTBs</div></div>' +
-          '</div>' +
+          renderSplitOpener({
+            id: 'gasless-split-opener',
+            kicker: t('deepdives.gasless.kicker'),
+            title: t('deepdives.gasless.title'),
+            badgeHtml: '<span class="tag-badge tag-verified">' + fmtDec(gs30.real_world_gasless_pct, 2) + '% REAL-WORLD GASLESS</span>',
+            intro: t('w7.opGaslessIntro'),
+            facts: [
+              { label: t('deepdives.gasless.kpiRw'), val: fmtDec(gs30.real_world_gasless_pct, 2) + '%', sub: fmtInt(gs30.real_world_gasless_tx) + ' sponsored RW TXs', cls: 'c-emerald' },
+              { label: t('deepdives.gasless.kpiSub'), val: fmtUsd(gs.real_world_30d_subsidy_usd || 40.26, 2), sub: fmtIota(gs.real_world_30d_subsidy_iota || 1664, 0) + ' / 30D', cls: 'c-ochre' },
+              { label: t('deepdives.gasless.kpiMainnet'), val: fmtDec(gs30.gasless_ptb_pct, 2) + '%', sub: 'Organic ' + fmtDec(gs30.organic_gasless_pct, 1) + '%', cls: 'c-cobalt' }
+            ],
+            chartKind: 'gasless',
+            htrId: 'dd-gasless',
+            htrTake: t('w7.htr.gaslessTake'),
+            htrBody: t('w7.htr.gaslessBody')
+          }) +
           '<div class="chart-card" style="margin-bottom:26px;">' + gaslessSvg + '</div>' +
           '<div class="section-block compact-gap">' +
             '<div class="sec-head">' +
@@ -9740,16 +9488,7 @@
                 '<tbody>' +
                   rawRows.map(function (r) {
                     const hasDossier = Boolean(findEntityRecord(r.id));
-                    return (
-                      '<tr' + (hasDossier ? ' class="entity-row" tabindex="0" data-entity-id="' + escHtml(r.id) + '"' : '') + '>' +
-                        '<td><div class="proto-name" style="font-size:12.5px;"><span>' + escHtml(r.name) + '</span>' + (hasDossier ? '<span class="details-cue">' + escHtml(t('realworld.detailsCue')) + '</span>' : '') + '</div></td>' +
-                        '<td class="num-col mono nowrap">' + fmtCompactCount(r.tx_total) + '</td>' +
-                        '<td class="num-col mono nowrap" style="font-weight:500;">' + fmtCompactCount(r.sponsored_tx) + '</td>' +
-                        '<td class="num-col nowrap">' + gaslessBadgeHtml(r.sponsored_pct, r.tx_total) + '</td>' +
-                        '<td class="num-col mono nowrap">' + fmtInt(r.unique_users) + '</td>' +
-                        '<td class="num-col mono nowrap c-ochre">' + escHtml(fmtBurnIota(r.net_sub_iota)) + ' <span class="c-muted">(' + escHtml(fmtUsd(r.net_sub_usd, 2)) + ')</span></td>' +
-                      '</tr>'
-                    );
+                    return '<tr' + (hasDossier ? ' class="entity-row" tabindex="0" data-entity-id="' + escHtml(r.id) + '"' : '') + '><td><div class="proto-name" style="font-size:12.5px;"><span>' + escHtml(r.name) + '</span>' + (hasDossier ? '<span class="details-cue">' + escHtml(t('realworld.detailsCue')) + '</span>' : '') + '</div></td><td class="num-col mono nowrap">' + fmtCompactCount(r.tx_total) + '</td><td class="num-col mono nowrap" style="font-weight:500;">' + fmtCompactCount(r.sponsored_tx) + '</td><td class="num-col nowrap">' + gaslessBadgeHtml(r.sponsored_pct, r.tx_total) + '</td><td class="num-col mono nowrap">' + fmtInt(r.unique_users) + '</td><td class="num-col mono nowrap c-ochre">' + escHtml(fmtBurnIota(r.net_sub_iota)) + ' <span class="c-muted">(' + escHtml(fmtUsd(r.net_sub_usd, 2)) + ')</span></td></tr>';
                   }).join('') +
                 '</tbody>' +
               '</table>' +
@@ -9761,25 +9500,15 @@
               '<table class="swiss-table compact-table" id="gasless-top-sponsors-table">' +
                 '<thead><tr><th>#</th><th>' + escHtml(t('deepdives.gasless.colSponsor')) + '</th><th>' + escHtml(t('deepdives.gasless.colCat')) + '</th><th class="num-col">' + escHtml(t('deepdives.gasless.colSponAll')) + '</th><th class="num-col">' + escHtml(t('deepdives.gasless.colSpon30')) + '</th><th class="num-col">' + escHtml(t('deepdives.gasless.colUsers')) + '</th><th class="num-col">' + escHtml(t('deepdives.gasless.colGasAll')) + '</th></tr></thead>' +
                 '<tbody>' +
-                  (gs.top_sponsors || []).map(function (sp) {
-                    return (
-                      '<tr>' +
-                        '<td class="mono c-muted">' + fmtInt(sp.rank) + '</td>' +
-                        '<td>' +
-                          '<div class="proto-name" style="font-size:12px;gap:6px;"><span>' + escHtml(sp.attributed_project || shortAddr(sp.gas_owner)) + '</span><a class="iotascan-pill" href="' + escHtml(sp.iotascan_url || ('https://iotascan.com/mainnet/account/' + sp.gas_owner)) + '" target="_blank" rel="noopener noreferrer">iotascan ↗</a></div>' +
-                          '<div class="mono c-muted" style="font-size:10px;">' + escHtml(shortAddr(sp.gas_owner)) + '</div>' +
-                        '</td>' +
-                        '<td class="nowrap"><span class="tag-badge ' + (sp.category === 'real_world' ? 'tag-verified' : sp.category === 'hft_perps' ? 'tag-hft' : 'tag-watch') + '">' + escHtml(String(sp.category || '').toUpperCase()) + '</span></td>' +
-                        '<td class="num-col mono nowrap" style="font-weight:500;">' + fmtCompactCount(sp.sponsored_tx_all) + '</td>' +
-                        '<td class="num-col mono nowrap">' + fmtCompactCount(sp.sponsored_tx_30d) + '</td>' +
-                        '<td class="num-col mono nowrap">' + fmtInt(sp.unique_users_all) + '</td>' +
-                        '<td class="num-col mono nowrap c-ochre">' + escHtml(fmtBurnIota(sp.comp_gas_iota)) + ' / ' + escHtml(fmtBurnIota(sp.net_gas_iota)) + '</td>' +
-                      '</tr>'
-                    );
+                  visSponsors.map(function (sp) {
+                    return '<tr><td class="mono c-muted">' + fmtInt(sp.rank) + '</td><td><div class="proto-name" style="font-size:12px;gap:6px;"><span>' + escHtml(sp.attributed_project || shortAddr(sp.gas_owner)) + '</span><a class="iotascan-pill" href="' + escHtml(sp.iotascan_url || ('https://iotascan.com/mainnet/account/' + sp.gas_owner)) + '" target="_blank" rel="noopener noreferrer">iotascan ↗</a></div><div class="mono c-muted" style="font-size:10.5px;">' + escHtml(shortAddr(sp.gas_owner)) + '</div></td><td class="nowrap"><span class="tag-badge ' + (sp.category === 'real_world' ? 'tag-verified' : sp.category === 'hft_perps' ? 'tag-hft' : 'tag-watch') + '">' + escHtml(String(sp.category || '').toUpperCase()) + '</span></td><td class="num-col mono nowrap" style="font-weight:500;">' + fmtCompactCount(sp.sponsored_tx_all) + '</td><td class="num-col mono nowrap">' + fmtCompactCount(sp.sponsored_tx_30d) + '</td><td class="num-col mono nowrap">' + fmtInt(sp.unique_users_all) + '</td><td class="num-col mono nowrap c-ochre">' + escHtml(fmtBurnIota(sp.comp_gas_iota)) + ' / ' + escHtml(fmtBurnIota(sp.net_gas_iota)) + '</td></tr>';
                   }).join('') +
                 '</tbody>' +
               '</table>' +
             '</div>' +
+            (allSponsors.length > 8
+              ? '<div class="show-more-row-bar"><span class="show-more-meta">' + visSponsors.length + ' / ' + allSponsors.length + ' sponsors</span><button type="button" class="rail-action-btn" id="btn-toggle-gasless-rows">' + escHtml(STATE.gaslessShowAll ? t('w7.showTopRows', { k: 8 }) : t('w7.showAllRows', { n: allSponsors.length })) + '</button></div>'
+              : '') +
           '</div>' +
         '</div>';
       return;
@@ -9796,18 +9525,22 @@
 
       panel.innerHTML =
         '<div class="section-block" id="deepdive-iota-names">' +
-          pageTopbar('ECOSYSTEM / IOTA-NAMES · LIVE .IOTA REGISTRY AUDIT') +
-          '<div class="dossier-hero">' +
-            '<div class="sec-kicker">' + escHtml(t('deepdives.names.kicker')) + '</div>' +
-            '<div class="dossier-title-row"><h1 class="dossier-title">' + escHtml(t('deepdives.names.title')) + '</h1><span class="tag-badge tag-cobalt">' + fmtInt(ecoNames.active_total) + ' LIVE .IOTA</span></div>' +
-            '<div class="dossier-usecase">' + escHtml(t('deepdives.names.sub', { active: fmtInt(ecoNames.active_total) })) + '</div>' +
-          '</div>' +
-          '<div class="scorecard-grid-4" style="margin-bottom:18px;">' +
-            '<div class="score-card accent-cobalt"><div class="score-kicker">' + escHtml(t('deepdives.names.kpiActive')) + '</div><div class="score-val c-cobalt">' + fmtInt(ecoNames.active_total) + '</div><div class="score-sub">' + escHtml(t('deepdives.names.kpiActiveSub', { top: fmtInt(ecoNames.top_level_count), sub: fmtInt(ecoNames.subnames_count), target: fmtInt(ecoNames.with_target_address), rev: fmtInt(ecoNames.reverse_lookups) })) + '</div></div>' +
-            '<div class="score-card accent-emerald"><div class="score-kicker">' + escHtml(t('deepdives.names.kpiRev')) + '</div><div class="score-val c-emerald">' + escHtml(fmtCompactIota(ecoNames.primary_revenue_iota, false)) + '</div><div class="score-sub">' + escHtml(t('deepdives.names.kpiRevSub', { usd: fmtCompactUsd(ecoNames.primary_revenue_usd), auc: fmtCompactIota(rb.genesis_auctions_iota, false), dir: fmtCompactIota(rb.direct_registrations_iota, false), ren: fmtCompactIota(rb.renewals_iota, false) })) + '</div></div>' +
-            '<div class="score-card accent-teal"><div class="score-kicker">' + escHtml(t('deepdives.names.kpiTreas')) + '</div><div class="score-val">' + escHtml(fmtIota(ecoNames.treasury_balance_iota, 0)) + '</div><div class="score-sub">' + escHtml(t('deepdives.names.kpiTreasSub')) + '</div></div>' +
-            '<div class="score-card accent-ochre"><div class="score-kicker">' + escHtml(t('deepdives.names.kpiCliff')) + '</div><div class="score-val c-red">' + fmtInt(ecoNames.q1_2027_cliff_count) + '<span class="score-unit">' + fmtDec(ecoNames.q1_2027_cliff_share_pct, 1) + '%</span></div><div class="score-sub">' + escHtml(t('deepdives.names.kpiCliffSub', { pct: fmtDec(ecoNames.q1_2027_cliff_share_pct, 1), top: fmtInt(ecoNames.q1_2027_cliff_top_level) })) + '</div></div>' +
-          '</div>' +
+          renderSplitOpener({
+            id: 'names-split-opener',
+            kicker: t('deepdives.names.kicker'),
+            title: t('deepdives.names.title'),
+            badgeHtml: '<span class="tag-badge tag-cobalt">' + fmtInt(ecoNames.active_total) + ' LIVE .IOTA</span>',
+            intro: t('w7.opNamesIntro'),
+            facts: [
+              { label: t('deepdives.names.kpiActive'), val: fmtInt(ecoNames.active_total), sub: fmtInt(ecoNames.top_level_count) + ' top · ' + fmtInt(ecoNames.subnames_count) + ' sub', cls: 'c-cobalt' },
+              { label: t('deepdives.names.kpiRev'), val: fmtCompactIota(ecoNames.primary_revenue_iota, false), sub: fmtCompactUsd(ecoNames.primary_revenue_usd) + ' primary', cls: 'c-emerald' },
+              { label: t('deepdives.names.kpiCliff'), val: fmtDec(ecoNames.q1_2027_cliff_share_pct, 1) + '%', sub: fmtInt(ecoNames.q1_2027_cliff_count) + ' expire Q1 2027', cls: 'c-red' }
+            ],
+            chartKind: 'names',
+            htrId: 'dd-names',
+            htrTake: t('w7.htr.namesTake'),
+            htrBody: t('w7.htr.namesBody')
+          }) +
           '<div class="names-cliff-alert">' +
             '<strong class="mono c-ochre" style="font-size:10px;letter-spacing:0.05em;">' + escHtml(t('deepdives.names.cliffBannerTitle')) + '</strong> ' +
             '<span>' + escHtml(t('deepdives.names.cliffBannerBody', { cnt: fmtInt(ecoNames.q1_2027_cliff_count), tot: fmtInt(ecoNames.active_total), pct: fmtDec(ecoNames.q1_2027_cliff_share_pct, 1) })) + '</span>' +
@@ -9882,14 +9615,11 @@
     const ddPanel = document.getElementById('panel-deepdive');
     const showRm = STATE.realMarketsOpen;
     const showDd = Boolean(!showRm && STATE.activeDeepDive);
+    const activeChapter = getActiveTopChapter();
 
     document.querySelectorAll('#main-tabs .nav-tab').forEach(function (btn) {
       const tab = btn.getAttribute('data-tab');
-      const isAct = showRm
-        ? (tab === STATE.rmOriginTab)
-        : showDd
-          ? (tab === STATE.deepDiveOriginTab)
-          : (tab === STATE.activeTab);
+      const isAct = tab === activeChapter;
       btn.classList.toggle('active', isAct);
       btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
     });
@@ -9911,6 +9641,8 @@
       ddPanel.hidden = !showDd;
       ddPanel.classList.toggle('active', showDd);
     }
+
+    renderSubpageNavBar();
   }
 
   function setActiveTab(tabId, opts) {
@@ -10177,6 +9909,7 @@
       STATE.activeDeepDive = null;
       STATE.selectedEntityId = null;
       STATE.activeTab = 'realworld';
+      STATE.openDrawers['rw-outlook'] = true;
       renderRealWorld();
       syncPanelVisibility();
       const target = document.getElementById('section-rw-outlook');
@@ -10203,7 +9936,27 @@
   }
 
   function jumpToTabAndSection(tabId, sectionSelector) {
+    if (sectionSelector === '#section-rw-outlook') {
+      STATE.openDrawers['rw-outlook'] = true;
+    } else if (sectionSelector === '#rw-section-radar') {
+      STATE.openDrawers['rw-hft-radar'] = true;
+    } else if (sectionSelector === '#rw-project-comparator') {
+      STATE.openDrawers['rw-comparator'] = true;
+    } else if (sectionSelector === '#exchanges-cold-rotations') {
+      STATE.openDrawers['ex-cold'] = true;
+    } else if (sectionSelector === '#section-defi-deepdive') {
+      STATE.openDrawers['defi-accordions'] = true;
+    } else if (sectionSelector === '#defi-sec-derivatives') {
+      STATE.openDrawers['defi-derivs'] = true;
+    }
     setActiveTab(tabId, { clearDossier: true });
+    if (sectionSelector === '#section-rw-outlook' || sectionSelector === '#rw-section-radar' || sectionSelector === '#rw-project-comparator') {
+      renderRealWorld();
+    } else if (sectionSelector === '#exchanges-cold-rotations') {
+      renderExchanges();
+    } else if (sectionSelector === '#section-defi-deepdive' || sectionSelector === '#defi-sec-derivatives') {
+      renderDefi();
+    }
     if (sectionSelector) {
       const target = document.querySelector(sectionSelector);
       if (target) {
@@ -10323,6 +10076,36 @@
       setActiveTab(tab, { clearDossier: true });
       window.scrollTo({ top: 0, behavior: 'auto' });
     });
+
+    const subBar = document.getElementById('subpage-nav-bar');
+    if (subBar) {
+      subBar.addEventListener('click', function (e) {
+        const backBtn = e.target.closest('[data-sub-back]');
+        if (backBtn) {
+          const bKind = backBtn.getAttribute('data-sub-back');
+          if (bKind === 'realworld') closeEntityDossier(true);
+          else if (bKind === 'whales') closeWalletDossier(true);
+          else if (bKind === 'monetary') closeValidatorDossier(true);
+          return;
+        }
+        const subRoute = e.target.closest('[data-sub-route]');
+        if (subRoute) {
+          const rh = subRoute.getAttribute('data-sub-route');
+          if (rh === '#real-markets') {
+            openRealMarketsForensics('defi', true);
+          } else if (DEEP_DIVE_ROUTES[rh]) {
+            openDeepDive(rh, DEEP_DIVE_ROUTES[rh].origin, true);
+          }
+          return;
+        }
+        const subTab = e.target.closest('[data-sub-tab]');
+        if (subTab) {
+          const tab = subTab.getAttribute('data-sub-tab');
+          setActiveTab(tab, { clearDossier: true });
+          window.scrollTo({ top: 0, behavior: 'auto' });
+        }
+      });
+    }
 
     document.getElementById('brand-home').addEventListener('click', function (e) {
       e.preventDefault();
@@ -10507,6 +10290,56 @@
     document.querySelector('.stage').addEventListener('click', function (e) {
       if (e.target.closest('.info-btn')) return;
       if (e.target.closest('a[data-stop-prop]') || e.target.closest('a.iotascan-pill') || e.target.closest('a.iotascan-link') || e.target.closest('a.dossier-ext-link')) {
+        return;
+      }
+
+      // Wave 7: Universal R05-B 'How to Read' & Progressive Disclosure Drawers
+      const howReadBtn = e.target.closest('[data-howread-toggle]');
+      if (howReadBtn) {
+        const hid = howReadBtn.getAttribute('data-howread-toggle');
+        if (hid) {
+          const key = 'htr:' + hid;
+          STATE.openDrawers[key] = !STATE.openDrawers[key];
+          const isOpen = Boolean(STATE.openDrawers[key]);
+          howReadBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+          howReadBtn.textContent = isOpen ? t('w7.howReadClose') : t('w7.howReadOpen');
+          const body = document.getElementById('howread-body-' + hid);
+          if (body) body.hidden = !isOpen;
+        }
+        return;
+      }
+      const progBtn = e.target.closest('[data-prog-drawer]');
+      if (progBtn) {
+        const pid = progBtn.getAttribute('data-prog-drawer');
+        if (pid) {
+          STATE.openDrawers[pid] = !STATE.openDrawers[pid];
+          const isOpen = Boolean(STATE.openDrawers[pid]);
+          progBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+          const cue = progBtn.querySelector('.prog-drawer-cue');
+          if (cue) cue.textContent = isOpen ? t('w7.drawerCollapse') : t('w7.drawerExpand');
+          const body = document.getElementById('prog-body-' + pid);
+          if (body) body.hidden = !isOpen;
+        }
+        return;
+      }
+      if (e.target.closest('#btn-toggle-all-validators')) {
+        STATE.valShowAll = !STATE.valShowAll;
+        renderMonetary();
+        return;
+      }
+      if (e.target.closest('#btn-toggle-usdt0-rows')) {
+        STATE.usdt0ShowAll = !STATE.usdt0ShowAll;
+        renderDeepDivePage();
+        return;
+      }
+      if (e.target.closest('#btn-toggle-pools-rows')) {
+        STATE.poolsShowAll = !STATE.poolsShowAll;
+        renderDeepDivePage();
+        return;
+      }
+      if (e.target.closest('#btn-toggle-gasless-rows')) {
+        STATE.gaslessShowAll = !STATE.gaslessShowAll;
+        renderDeepDivePage();
         return;
       }
 

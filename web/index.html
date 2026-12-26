@@ -20,25 +20,32 @@
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <!-- Rail 1: Quiet Top Telemetry Bar -->
-  <div class="rail-telemetry" role="region" aria-label="Network Telemetry">
-    <div class="container rail-telemetry-inner">
-      <div class="telemetry-stream" id="telemetry-stream">
-        <span class="tele-item"><strong>IOTA MAINNET</strong></span>
-        <span class="tele-dot" aria-hidden="true">·</span>
-        <span class="tele-item tele-live"><span class="live-square"></span><span data-i18n="rail.live">LIVE</span></span>
-        <span class="tele-dot" aria-hidden="true">·</span>
-        <span class="tele-item"><span data-i18n="rail.epoch">EPOCH</span> <strong id="tele-epoch">—</strong></span>
-        <span class="tele-dot" aria-hidden="true">·</span>
-        <button type="button" class="tele-item tele-link" id="telemetry-validators"><strong id="tele-validators">—</strong> <span data-i18n="rail.validators">VALIDATORS</span></button>
-        <span class="tele-dot" aria-hidden="true">·</span>
-        <span class="tele-item tele-help tip-trigger" id="telemetry-nakamoto" tabindex="0" role="button" aria-describedby="svg-tooltip"><span data-i18n="rail.nakamoto">NAKAMOTO</span> <strong id="tele-nakamoto">—</strong></span>
-        <span class="tele-dot" aria-hidden="true">·</span>
-        <span class="tele-item"><strong id="tele-price">—</strong></span>
-        <span class="tele-dot" aria-hidden="true">·</span>
-        <span class="tele-item"><span data-i18n="rail.snapshot">SNAPSHOT</span> <strong id="tele-timestamp">—</strong></span>
+  <!-- Minimal 5-Chapter Single-Line Swiss Gallery Header (R04-A) -->
+  <header class="site-header" id="site-header">
+    <div class="container site-header-inner">
+      <div class="header-left">
+        <a href="#overview" class="brand" id="brand-home" aria-label="IOTA Analyzer Home">
+          <span>IOTA ANALYZER</span><span class="brand-cursor" aria-hidden="true"></span>
+        </a>
+        <button type="button" class="header-status-pill" id="telemetry-validators" title="Jump to Validator Set in Monetary &amp; Staking">
+          <span class="live-square" aria-hidden="true"></span>
+          <span class="pill-net">Mainnet</span>
+          <span class="pill-sep" aria-hidden="true">·</span>
+          <span>E<strong id="tele-epoch">—</strong></span>
+          <span class="pill-sep" aria-hidden="true">·</span>
+          <strong id="tele-price">—</strong>
+        </button>
       </div>
-      <div class="telemetry-controls">
+
+      <nav class="nav-tabs" role="tablist" aria-label="Dashboard chapters" id="main-tabs">
+        <button type="button" role="tab" class="nav-tab active" data-tab="overview" aria-selected="true" data-i18n="nav.overview">Overview</button>
+        <button type="button" role="tab" class="nav-tab" data-tab="realworld" aria-selected="false" data-i18n="nav.realworld">Real World</button>
+        <button type="button" role="tab" class="nav-tab" data-tab="monetary" aria-selected="false" data-i18n="nav.monetary">Monetary</button>
+        <button type="button" role="tab" class="nav-tab" data-tab="defi" aria-selected="false" data-i18n="nav.defi">DeFi &amp; Markets</button>
+        <button type="button" role="tab" class="nav-tab" data-tab="exchanges" aria-selected="false" data-i18n="nav.exchanges">Exchanges &amp; Net</button>
+      </nav>
+
+      <div class="header-utilities">
         <button type="button" class="rail-action-btn rail-search-btn" id="btn-quick-search" aria-label="Quick Jump Search" title="Quick Search (/)">
           <span data-i18n="rail.search">Search</span>
           <kbd class="kbd-key">/</kbd>
@@ -58,27 +65,13 @@
           <button type="button" class="seg-btn active" data-lang="en">EN</button>
           <button type="button" class="seg-btn" data-lang="de">DE</button>
         </div>
-        <button type="button" class="rail-action-btn" id="btn-export-json" data-i18n="rail.export">Export JSON</button>
+        <button type="button" class="rail-action-btn header-export-btn" id="btn-export-json" data-i18n="rail.export">JSON</button>
       </div>
     </div>
-  </div>
-
-  <!-- Rail 2: Airy Brand & Hairline Tab Navigation -->
-  <header class="rail-nav">
-    <div class="container rail-nav-inner">
-      <a href="#overview" class="brand" id="brand-home" aria-label="IOTA Analyzer Home">
-        <span>IOTA ANALYZER</span><span class="brand-cursor" aria-hidden="true"></span>
-      </a>
-      <nav class="nav-tabs" role="tablist" aria-label="Dashboard sections" id="main-tabs">
-        <button type="button" role="tab" class="nav-tab active" data-tab="overview" aria-selected="true" data-i18n="nav.overview">Overview</button>
-        <button type="button" role="tab" class="nav-tab" data-tab="realworld" aria-selected="false" data-i18n="nav.realworld">Real World</button>
-        <button type="button" role="tab" class="nav-tab" data-tab="exchanges" aria-selected="false" data-i18n="nav.exchanges">Exchanges</button>
-        <button type="button" role="tab" class="nav-tab" data-tab="whales" aria-selected="false" data-i18n="nav.whales">Whales</button>
-        <button type="button" role="tab" class="nav-tab" data-tab="monetary" aria-selected="false" data-i18n="nav.monetary">Monetary &amp; Staking</button>
-        <button type="button" role="tab" class="nav-tab" data-tab="defi" aria-selected="false" data-i18n="nav.defi">DeFi &amp; Market</button>
-      </nav>
-    </div>
   </header>
+
+  <!-- Calm Contextual Breadcrumb & Subpage Bar (R04-A) -->
+  <div id="subpage-nav-bar" class="subpage-nav-bar" hidden></div>
 
   <!-- Main Editorial Canvas -->
   <main class="stage">
@@ -92,14 +85,14 @@
       <!-- TAB 3: EXCHANGES -->
       <section id="panel-exchanges" class="tab-panel" role="tabpanel" aria-label="Exchanges" hidden></section>
 
-      <!-- TAB 4: WHALES -->
+      <!-- TAB 4: WHALES (accessed via Exchanges & Net subpage bar or #whales) -->
       <section id="panel-whales" class="tab-panel" role="tabpanel" aria-label="Whales" hidden></section>
 
       <!-- TAB 5: MONETARY & STAKING -->
       <section id="panel-monetary" class="tab-panel" role="tabpanel" aria-label="Monetary & Staking" hidden></section>
 
       <!-- TAB 6: DEFI & MARKET -->
-      <section id="panel-defi" class="tab-panel" role="tabpanel" aria-label="DeFi & Market" hidden></section>
+      <section id="panel-defi" class="tab-panel" role="tabpanel" aria-label="DeFi & Markets" hidden></section>
 
       <!-- DEDICATED SUBPAGE: REAL MARKETS FORENSICS (#real-markets) -->
       <section id="panel-real-markets" class="tab-panel" role="tabpanel" aria-label="REAL Markets Forensics" hidden></section>
@@ -109,11 +102,22 @@
     </div>
   </main>
 
-  <!-- Quiet Editorial Footer -->
+  <!-- Quiet Editorial Footer with Network Metadata -->
   <footer class="site-footer">
-    <div class="container footer-inner">
-      <div class="footer-left" id="footer-sources"></div>
-      <div class="footer-right" data-i18n="footer.invariant">ALL NATIVE AMOUNTS STRICTLY IN IOTA · ZERO-BUILD STATIC SNAPSHOT</div>
+    <div class="container">
+      <div class="footer-meta-bar">
+        <span class="tele-item"><span class="live-square"></span><span data-i18n="rail.live">LIVE</span></span>
+        <span class="tele-dot" aria-hidden="true">·</span>
+        <span class="tele-item"><strong id="tele-validators">—</strong> <span data-i18n="rail.validators">VALIDATORS</span></span>
+        <span class="tele-dot" aria-hidden="true">·</span>
+        <span class="tele-item tele-help tip-trigger" id="telemetry-nakamoto" tabindex="0" role="button" aria-describedby="svg-tooltip"><span data-i18n="rail.nakamoto">NAKAMOTO</span> <strong id="tele-nakamoto">—</strong></span>
+        <span class="tele-dot" aria-hidden="true">·</span>
+        <span class="tele-item"><span data-i18n="rail.snapshot">SNAPSHOT</span> <strong id="tele-timestamp">—</strong></span>
+      </div>
+      <div class="footer-inner">
+        <div class="footer-left" id="footer-sources"></div>
+        <div class="footer-right" data-i18n="footer.invariant">ALL NATIVE AMOUNTS STRICTLY IN IOTA · ZERO-BUILD STATIC SNAPSHOT</div>
+      </div>
     </div>
   </footer>
 
