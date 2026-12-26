@@ -3,7 +3,7 @@
   <id>urn:iota-analyzer:feeds:alerts</id>
   <title>IOTA Analyzer — Live On-Chain Notifications</title>
   <subtitle>Unified site-wide IOTA Mainnet notifications: Salus critical-minerals trades, real-world IoT &amp; shared-rail shifts, DeFi/LST rotations, exchange &amp; whale flows, and network milestones.</subtitle>
-  <updated>2026-12-26T05:51:45Z</updated>
+  <updated>2026-12-26T13:01:00Z</updated>
   <link rel="self" type="application/atom+xml" href="https://iota-analyzer.idxiota.workers.dev/feeds/alerts.xml" />
   <link rel="alternate" type="text/html" href="https://iota-analyzer.idxiota.workers.dev/" />
   <author>
@@ -33,15 +33,15 @@
     <updated>2026-12-25T23:59:59Z</updated>
     <link rel="alternate" type="text/html" href="https://iota-analyzer.idxiota.workers.dev/#real-markets" />
     <category term="defi_lst" />
-    <summary type="text">84.1% DefiLlama TVL blind spot (Gross DeFi incl. all 4 LSTs: $2.60M). Post-v7 fees jumped 11.3x and NVDA-USDT launched at $628.5K Day-1 volume. | Key Metric: $2.60M DeFi+LST | Date: 2026-12-25 (FR) | Inspect on IOTA Analyzer: https://iota-analyzer.idxiota.workers.dev/#real-markets</summary>
+    <summary type="text">84.5% DefiLlama TVL blind spot (Gross DeFi incl. all 4 LSTs: $2.58M). Post-v7 fees jumped 11.3x and NVDA-USDT launched at $628.5K Day-1 volume. | Key Metric: $2.58M DeFi+LST | Date: 2026-12-25 (FR) | Inspect on IOTA Analyzer: https://iota-analyzer.idxiota.workers.dev/#real-markets</summary>
   </entry>
   <entry>
     <id>urn:iota-analyzer:alert:defi:vusd:peg:2026-12-25</id>
-    <title>[STABLECOIN PEG] VUSD Peg Watch: $0.6264 on Pools Finance (-37.4%)</title>
+    <title>[STABLECOIN PEG] VUSD Peg Watch: $0.6168 on Pools Finance (-38.3%)</title>
     <updated>2026-12-25T23:59:59Z</updated>
     <link rel="alternate" type="text/html" href="https://iota-analyzer.idxiota.workers.dev/#defi/vusd-peg" />
     <category term="defi_lst" />
-    <summary type="text">Secondary AMM price stands at $0.6264 (pre-incident avg $0.3466, Aug 29 trough $0.0797) following the Aug 28 Switchboard oracle key compromise. | Key Metric: $0.6264 VUSD | Date: 2026-12-25 (FR) | Inspect on IOTA Analyzer: https://iota-analyzer.idxiota.workers.dev/#defi/vusd-peg</summary>
+    <summary type="text">Secondary AMM price stands at $0.6168 (pre-incident avg $0.3418, Aug 29 trough $0.0785) following the Aug 28 Switchboard oracle key compromise. | Key Metric: $0.6168 VUSD | Date: 2026-12-25 (FR) | Inspect on IOTA Analyzer: https://iota-analyzer.idxiota.workers.dev/#defi/vusd-peg</summary>
   </entry>
   <entry>
     <id>urn:iota-analyzer:alert:salus:v2:0x7f8c6c6f5f213f68369034e1add1f393cc17ed16762be11845ff9dc0a69d10ba:7KFz2STu1EDbsToVwNC2XyhXQihFRm5wQrfrQZwkkCmR</id>
@@ -83,7 +83,7 @@
     <updated>2026-12-25T23:59:59Z</updated>
     <link rel="alternate" type="text/html" href="https://iota-analyzer.idxiota.workers.dev/#exchanges" />
     <category term="exchanges" />
-    <summary type="text">Named exchanges: -2.41M IOTA vs. Unattributed Clusters U1–U5: +16.87M IOTA. Total tracked exchange custody: 1.42B IOTA (29.6% of circulating supply). | Key Metric: +14.47M IOTA | Date: 2026-12-25 (FR) | Inspect on IOTA Analyzer: https://iota-analyzer.idxiota.workers.dev/#exchanges</summary>
+    <summary type="text">Named exchanges: -2.41M IOTA vs. Unattributed Clusters U1–U5: +16.87M IOTA. Total tracked exchange custody: 1.42B IOTA (29.5% of circulating supply). | Key Metric: +14.47M IOTA | Date: 2026-12-25 (FR) | Inspect on IOTA Analyzer: https://iota-analyzer.idxiota.workers.dev/#exchanges</summary>
   </entry>
   <entry>
     <id>urn:iota-analyzer:alert:rw:frameworks:peak:2026-12-23</id>
@@ -120,25 +120,25 @@
   <entry>
     <id>urn:iota-analyzer:alert:rw:twin:cadence:2026-12-25</id>
     <title>[TRADE &amp; ID] TWIN Live Cadence: 16,542 Total TXs (1,939 in 30D)</title>
-    <updated>2026-12-24T18:07:23Z</updated>
+    <updated>2026-12-26T10:50:26Z</updated>
     <link rel="alternate" type="text/html" href="https://iota-analyzer.idxiota.workers.dev/#project/twin-immutable-proof" />
     <category term="real_world" />
-    <summary type="text">Zero double-counting across dedicated + shared rails. Active peers: TuringCerts (169,972 30D TXs) and IOTA Trade Finance pilot (569 TXs). | Key Metric: 1,939 30D TX | Date: 2026-12-24 (TH) | Inspect on IOTA Analyzer: https://iota-analyzer.idxiota.workers.dev/#project/twin-immutable-proof</summary>
+    <summary type="text">Zero double-counting across dedicated + shared rails. Active peers: TuringCerts (169,972 30D TXs) and IOTA Trade Finance pilot (569 TXs). | Key Metric: 1,939 30D TX | Date: 2026-12-26 (SA) | Inspect on IOTA Analyzer: https://iota-analyzer.idxiota.workers.dev/#project/twin-immutable-proof</summary>
   </entry>
   <entry>
-    <id>urn:iota-analyzer:alert:net:monetary:burn:2026-12-24</id>
+    <id>urn:iota-analyzer:alert:net:monetary:burn:2026-12-25</id>
     <title>[MONETARY &amp; BURN] 7-Epoch Gas Burn: 21.1K IOTA (0.39% of Issuance)</title>
-    <updated>2026-12-24T23:59:59Z</updated>
+    <updated>2026-12-25T23:59:59Z</updated>
     <link rel="alternate" type="text/html" href="https://iota-analyzer.idxiota.workers.dev/#monetary" />
     <category term="network" />
-    <summary type="text">Through Epoch 598: net inflation 5.51%, Fisher real staking yield 5.63% across 60 validators (Nakamoto Stake 6 / VP 7). | Key Metric: 0.39% Burn · 5.63% Real APY | Date: 2026-12-24 (TH) | Inspect on IOTA Analyzer: https://iota-analyzer.idxiota.workers.dev/#monetary</summary>
+    <summary type="text">Through Epoch 599: net inflation 5.51%, Fisher real staking yield 5.44% across 60 validators (Nakamoto Stake 6 / VP 7). | Key Metric: 0.39% Burn · 5.44% Real APY | Date: 2026-12-25 (FR) | Inspect on IOTA Analyzer: https://iota-analyzer.idxiota.workers.dev/#monetary</summary>
   </entry>
   <entry>
     <id>urn:iota-analyzer:alert:net:gasless:subsidy:2026-12-25</id>
-    <title>[GASLESS UX] Gasless Mainnet UX: 99.2% of Real-World TXs Sponsored ($44.58/mo)</title>
+    <title>[GASLESS UX] Gasless Mainnet UX: 99.2% of Real-World TXs Sponsored ($43.89/mo)</title>
     <updated>2026-12-25T23:59:59Z</updated>
     <link rel="alternate" type="text/html" href="https://iota-analyzer.idxiota.workers.dev/#network/gasless-ux" />
     <category term="network" />
-    <summary type="text">99.66% of all 30D PTBs ran gas-sponsored. All real-world operators combined spent just 1,794 IOTA ($44.58) in 30D gas subsidies. | Key Metric: $44.58/mo RW Gas | Date: 2026-12-25 (FR) | Inspect on IOTA Analyzer: https://iota-analyzer.idxiota.workers.dev/#network/gasless-ux</summary>
+    <summary type="text">99.66% of all 30D PTBs ran gas-sponsored. All real-world operators combined spent just 1,794 IOTA ($43.89) in 30D gas subsidies. | Key Metric: $43.89/mo RW Gas | Date: 2026-12-25 (FR) | Inspect on IOTA Analyzer: https://iota-analyzer.idxiota.workers.dev/#network/gasless-ux</summary>
   </entry>
 </feed>
