@@ -6250,9 +6250,342 @@ body {
   border-bottom-color: var(--cobalt);
 }
 
-/* R01-B + R02-B: Overview Magazine Cover Hero + 3 Economist Chapter Cards */
+/* R01-B + R02-B + Wave-7B Unified Interactive Monolith & 90D Live Data Hero (R01-A + R02-A + R03-C) */
 .magazine-hero {
   padding-bottom: 12px;
+}
+
+.hero-instrument-frame {
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.hero-lens-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 9px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.hero-lens-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: #525252;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.hero-lens-tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.hero-lens-tab {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink-2);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.015em;
+  padding: 4px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
+}
+
+.hero-lens-tab:hover:not(.active) {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.hero-lens-tab.active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
+  font-weight: 500;
+}
+
+.hero-lens-dot {
+  width: 6px;
+  height: 6px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+/* Upper Zone: Annotated Monolith Stage (R01-A) */
+.hero-monolith-stage {
+  position: relative;
+  height: 310px;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.hero-monolith-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center center;
+  pointer-events: none;
+  user-select: none;
+  display: block;
+}
+
+.hero-leader-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.hero-leader-line {
+  fill: none;
+  stroke-width: 1.1;
+  opacity: 0.68;
+  transition: stroke-width 140ms ease, opacity 140ms ease;
+}
+
+.hero-leader-dot {
+  opacity: 0.85;
+  transition: opacity 140ms ease;
+}
+
+.hero-monolith-stage[data-active-lens="realworld"] .hero-leader-line[data-hero-lens="realworld"],
+.hero-monolith-stage[data-hover-lens="realworld"] .hero-leader-line[data-hero-lens="realworld"],
+.hero-monolith-stage[data-active-lens="monetary"] .hero-leader-line[data-hero-lens="monetary"],
+.hero-monolith-stage[data-hover-lens="monetary"] .hero-leader-line[data-hero-lens="monetary"],
+.hero-monolith-stage[data-active-lens="defi"] .hero-leader-line[data-hero-lens="defi"],
+.hero-monolith-stage[data-hover-lens="defi"] .hero-leader-line[data-hero-lens="defi"],
+.hero-monolith-stage[data-active-lens="exchanges"] .hero-leader-line[data-hero-lens="exchanges"],
+.hero-monolith-stage[data-hover-lens="exchanges"] .hero-leader-line[data-hero-lens="exchanges"] {
+  stroke-width: 2.1;
+  opacity: 1;
+}
+
+.hero-crosshair-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  transition: transform 140ms ease;
+}
+
+.hero-crosshair-pin:hover,
+.hero-crosshair-pin:focus-visible,
+.hero-monolith-stage[data-active-lens="realworld"] .hero-crosshair-pin[data-hero-lens="realworld"],
+.hero-monolith-stage[data-hover-lens="realworld"] .hero-crosshair-pin[data-hero-lens="realworld"],
+.hero-monolith-stage[data-active-lens="monetary"] .hero-crosshair-pin[data-hero-lens="monetary"],
+.hero-monolith-stage[data-hover-lens="monetary"] .hero-crosshair-pin[data-hero-lens="monetary"],
+.hero-monolith-stage[data-active-lens="defi"] .hero-crosshair-pin[data-hero-lens="defi"],
+.hero-monolith-stage[data-hover-lens="defi"] .hero-crosshair-pin[data-hero-lens="defi"],
+.hero-monolith-stage[data-active-lens="exchanges"] .hero-crosshair-pin[data-hero-lens="exchanges"],
+.hero-monolith-stage[data-hover-lens="exchanges"] .hero-crosshair-pin[data-hero-lens="exchanges"] {
+  transform: translate(-50%, -50%) scale(1.18);
+  outline: none;
+}
+
+.hero-callouts-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.hero-callout-card {
+  position: absolute;
+  width: 266px;
+  height: 132px;
+  pointer-events: auto;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--line);
+  border-left: 2.5px solid var(--ink);
+  padding: 10px 12px 9px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  cursor: pointer;
+  min-width: 0;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.hero-callout-card[data-hero-lens="realworld"] { left: 16px; top: 16px; border-left-color: var(--emerald); }
+.hero-callout-card[data-hero-lens="defi"] { left: 16px; top: 162px; border-left-color: var(--ink); }
+.hero-callout-card[data-hero-lens="monetary"] { right: 16px; top: 16px; border-left-color: var(--cobalt); }
+.hero-callout-card[data-hero-lens="exchanges"] { right: 16px; top: 162px; border-left-color: var(--ochre); }
+
+.hero-callout-card:hover,
+.hero-callout-card:focus-visible,
+.hero-monolith-stage[data-hover-lens="realworld"] .hero-callout-card[data-hero-lens="realworld"],
+.hero-monolith-stage[data-hover-lens="monetary"] .hero-callout-card[data-hero-lens="monetary"],
+.hero-monolith-stage[data-hover-lens="defi"] .hero-callout-card[data-hero-lens="defi"],
+.hero-monolith-stage[data-hover-lens="exchanges"] .hero-callout-card[data-hero-lens="exchanges"] {
+  border-color: var(--ink);
+  background: #FFFFFF;
+  outline: none;
+}
+
+.hero-monolith-stage[data-active-lens="realworld"] .hero-callout-card[data-hero-lens="realworld"] { border-color: var(--emerald); background: #FAFEFB; }
+.hero-monolith-stage[data-active-lens="monetary"] .hero-callout-card[data-hero-lens="monetary"] { border-color: var(--cobalt); background: #F8FAFF; }
+.hero-monolith-stage[data-active-lens="defi"] .hero-callout-card[data-hero-lens="defi"] { border-color: var(--ink); background: #FAFAFA; }
+.hero-monolith-stage[data-active-lens="exchanges"] .hero-callout-card[data-hero-lens="exchanges"] { border-color: var(--ochre); background: #FFFCF7; }
+
+.hero-callout-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.07em;
+  color: #525252;
+  text-transform: uppercase;
+}
+
+.hero-callout-val-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+.hero-callout-val {
+  font-family: var(--mono);
+  font-size: 16.5px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.15;
+}
+
+.hero-callout-unit {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: #525252;
+}
+
+.hero-callout-spark {
+  width: 100%;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  margin: 2px 0;
+}
+
+.hero-callout-spark svg {
+  width: 100%;
+  height: 28px;
+  display: block;
+}
+
+.hero-callout-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: #525252;
+}
+
+.hero-callout-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.hero-callout-jump {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--cobalt);
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.hero-callout-jump:hover {
+  text-decoration: underline;
+  color: var(--ink);
+}
+
+/* Lower Zone: Integrated Live Interactive Chart Dock (R02-A + R03-C) */
+.hero-live-chart-dock {
+  border-top: 1px solid var(--line);
+  padding: 16px 20px 14px;
+  background: var(--bg);
+}
+
+.hero-dock-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-bottom: 10px;
+}
+
+.hero-dock-kicker {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  color: #525252;
+  text-transform: uppercase;
+}
+
+.hero-dock-stat {
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+  margin-top: 2px;
+}
+
+.hero-dock-svg {
+  width: 100%;
+}
+
+.hero-dock-svg svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.hero-dock-foot {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--ink-3);
 }
 
 .hero-plate-frame {
@@ -6987,10 +7320,35 @@ body {
   .salus-proof-grid { grid-template-columns: 1fr; }
 }
 
+@media (max-width: 1040px) {
+  .hero-leader-svg,
+  .hero-crosshair-pin { display: none !important; }
+  .hero-monolith-stage { height: auto; padding: 14px; overflow: visible; }
+  .hero-monolith-img { position: static; width: 100%; height: auto; aspect-ratio: 16 / 9; max-height: 210px; object-fit: contain; margin-bottom: 12px; }
+  .hero-callouts-layer { position: static; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; pointer-events: auto; }
+  .hero-callout-card { position: static; width: auto; height: auto; min-height: 118px; }
+}
+
 @media (max-width: 760px) {
   .container { padding: 0 16px; }
   .site-header .container,
   .subpage-nav-bar .container { padding: 0 12px; }
+  .hero-lens-bar { padding: 10px 12px; gap: 8px; }
+  .hero-lens-meta { font-size: 9.5px; white-space: normal; }
+  .hero-lens-tab { font-size: 10.5px; padding: 4px 8px; }
+  .hero-monolith-stage { padding: 10px; }
+  .hero-monolith-img { max-height: 170px; margin-bottom: 10px; }
+  .hero-callouts-layer { gap: 8px; }
+  .hero-callout-card { padding: 9px 10px 8px; min-height: 112px; }
+  .hero-callout-val { font-size: 13.5px; }
+  .hero-callout-unit { font-size: 9.5px; }
+  .hero-callout-foot { font-size: 9px; gap: 3px; flex-direction: column; align-items: flex-start; }
+  .hero-callout-sub { white-space: normal; overflow: visible; text-overflow: clip; }
+  .hero-callout-jump { font-size: 9.5px; }
+  .hero-live-chart-dock { padding: 12px; }
+  .hero-dock-kicker { font-size: 9.5px; }
+  .hero-dock-stat { font-size: 12.5px; }
+  .hero-dock-foot { font-size: 9.5px; }
   .stage { padding: 28px 0 56px; }
   .section-block + .section-block { margin-top: 52px; }
   .editorial-chapter { margin-top: 52px; padding-top: 24px; }

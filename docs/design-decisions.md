@@ -146,3 +146,21 @@ Combines the two highest-rated exchange-flow idioms into a single cohesive modul
   - `web/assets/hero-trade-finance.jpg` — `R07-A` Swiss trade-provenance dossier banner plate for `#project/iota-trade-finance` / `#project/twin-immutable-proof` (`1600×900`, progressive JPEG, `< 150 KB`).
 - **CDN Caching (`web/_headers`):** `/assets/*` served with `Cache-Control: public, max-age=604800, immutable` and `X-Content-Type-Options: nosniff`.
 - **Non-Negotiable Carry-Over Invariants:** Strict `IOTA`-only native units across all prose, charts, captions, and tooltips; neutral `[ HFT · FEE-PAYING ]` taxonomy (only 0-fee Consensus = Noise); complete 24h UTC days only; full EN + DE parity; zero broken legacy `#hash` links across all 18 views.
+
+---
+
+## Phase 4 Locked Interactive Overview Hero Decisions (iota-analyzer-phase4-hero-v1, 2026-12-26)
+
+**Arena Batch:** `iota-analyzer-phase4-hero-v1` (3/3 interactive Overview Hero architecture, guidance & default data-story rounds locked)  
+**Locked Date:** 2026-12-26  
+**Status:** Frozen for Wave-7B Production Interactive Overview Hero (`web/`)
+
+### Phase-4 Round-by-Round Winners Summary
+
+| Round | Component / Hero Scope | Locked Winner | Spec & Interactive Behavior |
+| :--- | :--- | :--- | :--- |
+| **R01** | Interactive Hero Architecture | **Option A** (`monolith-annotated-callouts`) | Centered `web/assets/hero-monolith.jpg` with **4 interactive Swiss optical crosshair pins**, crisp `1px` SVG leader lines, and **4 live translucent telemetry cards** with micro-SVG sparklines (`Real World`, `Monetary & Staking`, `DeFi & 4 LSTs`, `Exchanges 14D Netflow`). |
+| **R02** | Hero Interactivity & Guidance | **Option A** (`lens-tabs-hover-cursor`) | Self-explanatory interactive **lens switcher bar** top-right inside the Hero stage (synchronized live with clicking any of the 4 Monolith crosshair pins / telemetry cards) + active hover crosshair & detail tooltips. |
+| **R03** | Default Hero Live Data Story | **Option C** (`default-90d-fee-activity-burn`) | Default live Hero chart on initial load is the **90-Day Stacked Fee-Paying Mainnet Activity** (HFT / DeFi / Real-World — strictly excluding zero-fee consensus noise) paired with the **Cumulative Gas Burn Curve** (strictly in `IOTA` units). |
+
+- **Carry-Over Guardrails:** Strictly `IOTA` units only (zero metric-prefixed multiples or foreign unit aliases), neutral `[ HFT · FEE-PAYING ]` economic taxonomy, complete 24h UTC days only, full EN & DE parity, zero broken links, and zero horizontal overflow on desktop/laptop/mobile.

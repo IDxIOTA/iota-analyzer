@@ -231,14 +231,18 @@ def check_layout_and_invariants(page, view_id: str, lang: str = "en", mobile: bo
             const xAxisOverlaps = [];
             document.querySelectorAll('.tab-panel.active svg').forEach((svg, idx) => {
                 if (svg.closest('[hidden]')) return;
-                const st = getComputedStyle(svg);
-                if (st.display === 'none' || st.visibility === 'hidden') return;
+                let cur = svg;
+                while (cur && cur.nodeType === 1) {
+                    const cst = getComputedStyle(cur);
+                    if (cst.display === 'none' || cst.visibility === 'hidden') return;
+                    cur = cur.parentElement;
+                }
                 const r = svg.getBoundingClientRect();
                 if (r.width <= 0 || r.height <= 0) {
                     brokenSvgs.push({ idx, cls: svg.getAttribute('class') || '', w: r.width, h: r.height });
                     return;
                 }
-                if (!isMobile && /(nakamoto-trend|vusd-peg|dex-volume|lst-rate|iota-names|gas-percentiles|adoption-momentum|bridge-netflow|frameworks-stacked|salus-trade-timeline|compact-hero)-svg/.test(svg.getAttribute('class') || '')) {
+                if (!isMobile && /(nakamoto-trend|vusd-peg|dex-volume|lst-rate|iota-names|gas-percentiles|adoption-momentum|bridge-netflow|frameworks-stacked|salus-trade-timeline|compact-hero|hero-interactive)-svg/.test(svg.getAttribute('class') || '')) {
                     const xLabels = Array.from(svg.querySelectorAll('text')).filter(t => {
                         const tr = t.getBoundingClientRect();
                         return tr.top > r.bottom - 34 && tr.width > 0 && tr.height > 0 && tr.height < 22;
@@ -1564,6 +1568,98 @@ def verify_wave7_18_routes_and_metrics(page, snap: dict, lang: str = "en", captu
         print(f"[PASS] Wave-7 18/18 routes verified (DE, header={hdr_h}px, 18/18 R05-B explainers, 14/14 R06-C splits, 5/5 hero plates)")
 
 
+def verify_wave7b_interactive_hero(page, snap: dict, lang: str = "en", capture_shots: bool = False) -> None:
+    """Wave-7B Phase-4 Interactive Monolith + 90D Live Data Hero verification (R01-A + R02-A + R03-C)."""
+    page.click('#main-tabs .nav-tab[data-tab="overview"]')
+    page.wait_for_timeout(160)
+    page.evaluate("window.scrollTo(0, 0)")
+    page.wait_for_timeout(100)
+
+    # 1. Unified Hero Instrument Frame, Monolith Plate, 4 Crosshair Pins, 4 Leader Lines & 4 Sparkline Telemetry Cards
+    frame = page.locator("#hero-instrument-frame")
+    assert_true(frame.is_visible(), f"#hero-instrument-frame missing on Overview ({lang})")
+    mono_w = page.evaluate("() => { const i = document.querySelector('#hero-monolith-stage img.hero-monolith-img'); return i && i.complete ? i.naturalWidth : 0; }")
+    assert_true(mono_w == 1600, f"Hero monolith image naturalWidth != 1600 ({lang}): {mono_w}")
+    assert_true(page.locator("#hero-monolith-stage button.hero-crosshair-pin").count() == 4, f"Expected 4 .hero-crosshair-pin buttons ({lang})")
+    assert_true(page.locator("#hero-monolith-stage .hero-callout-card").count() == 4, f"Expected 4 .hero-callout-card telemetry cards ({lang})")
+    assert_true(page.locator("#hero-monolith-stage svg.hero-leader-svg polyline.hero-leader-line").count() == 4, f"Expected 4 SVG leader polylines ({lang})")
+
+    # Verify all 4 telemetry sparklines render valid non-zero SVGs
+    spark_ok = page.evaluate(
+        """() => {
+            const svgs = Array.from(document.querySelectorAll('#hero-monolith-stage .hero-callout-spark svg'));
+            return svgs.length === 4 && svgs.every(s => {
+                const r = s.getBoundingClientRect();
+                return r.width > 60 && r.height > 10;
+            });
+        }"""
+    )
+    assert_true(spark_ok, f"Expected 4 live non-zero renderHeroTelemetrySparkline SVGs ({lang})")
+
+    # 2. Default active lens == 'activity90d' (R03-C: 90D Fee-Paying Activity + Cumulative Burn Curve)
+    assert_true(
+        page.locator('#hero-lens-tabs .hero-lens-tab.active[data-hero-lens="activity90d"]').count() == 1
+        and page.locator("#hero-monolith-stage").get_attribute("data-active-lens") == "activity90d",
+        f"Default Hero lens must be 'activity90d' ({lang})",
+    )
+    hits_90d = page.locator("#hero-live-chart-svg svg.hero-interactive-svg.hero-lens-activity90d .chart-hit.tip-trigger").count()
+    assert_true(hits_90d == 90, f"Expected 90 daily hover hit zones in default activity90d Hero chart, got {hits_90d} ({lang})")
+
+    # Verify hover tooltip + weekday code + strict IOTA on default 90D chart
+    hit_last = page.locator('#hero-live-chart-svg svg.hero-lens-activity90d .chart-hit.tip-trigger rect[fill="transparent"]').last
+    hit_last.scroll_into_view_if_needed()
+    hit_last.hover()
+    page.wait_for_timeout(100)
+    tip_txt = page.inner_text("#svg-tooltip")
+    wd_re = DE_WEEKDAY_RE if lang == "de" else EN_WEEKDAY_RE
+    assert_true(bool(wd_re.search(tip_txt)) and "IOTA" in tip_txt, f"Hero 90D chart hover tooltip missing weekday/IOTA ({lang}): {tip_txt}")
+    page.mouse.move(0, 0)
+    page.evaluate("window.scrollTo(0, 0)")
+    page.wait_for_timeout(100)
+
+    if capture_shots and lang == "de":
+        page.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w7b-01-hero-default-90d-de.png"), full_page=False)
+
+    # 3. Click Monolith crosshair pin ('realworld') -> verify synchronized lens switch across tab, stage, pin, card & chart!
+    rw_pin = page.locator('#hero-monolith-stage button.hero-crosshair-pin[data-hero-lens="realworld"]')
+    rw_pin.hover()
+    page.wait_for_timeout(60)
+    assert_true(page.locator("#hero-monolith-stage").get_attribute("data-hover-lens") == "realworld", f"Pin hover did not set data-hover-lens=realworld ({lang})")
+    rw_pin.click()
+    page.wait_for_timeout(120)
+    assert_true(
+        page.locator("#hero-monolith-stage").get_attribute("data-active-lens") == "realworld"
+        and page.locator('#hero-lens-tabs .hero-lens-tab.active[data-hero-lens="realworld"]').count() == 1
+        and page.locator("#hero-live-chart-svg svg.hero-interactive-svg.hero-lens-realworld .chart-hit.tip-trigger").count() == 30,
+        f"Clicking Real World Monolith crosshair pin failed to synchronize lens/chart ({lang})",
+    )
+    page.mouse.move(0, 0)
+    page.evaluate("window.scrollTo(0, 0)")
+    page.wait_for_timeout(100)
+    if capture_shots and lang == "en":
+        page.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w7b-02-hero-realworld-active-en.png"), full_page=False)
+
+    # 4. Click all 5 lens tabs in #hero-lens-tabs & assert valid SVG, hit count & 0 X-axis overlaps on every lens
+    for lens_key, min_hits in (("monetary", 30), ("defi", 8), ("exchanges", 14), ("realworld", 30), ("activity90d", 90)):
+        page.click(f'#hero-lens-tabs .hero-lens-tab[data-hero-lens="{lens_key}"]')
+        page.wait_for_timeout(110)
+        assert_true(
+            page.locator("#hero-monolith-stage").get_attribute("data-active-lens") == lens_key
+            and page.locator(f'#hero-lens-tabs .hero-lens-tab.active[data-hero-lens="{lens_key}"]').count() == 1,
+            f"Hero lens tab '{lens_key}' failed to activate ({lang})",
+        )
+        svg_hits = page.locator(f"#hero-live-chart-svg svg.hero-interactive-svg.hero-lens-{lens_key} .chart-hit.tip-trigger").count()
+        assert_true(svg_hits >= min_hits, f"Hero lens '{lens_key}' expected >= {min_hits} hit zones, got {svg_hits} ({lang})")
+        check_layout_and_invariants(page, f"hero-lens-{lens_key}", lang, mobile=False)
+
+    # 5. Click telemetry card's chapter jump link (-> Real World) and confirm clean navigation, then return to Overview
+    page.click('#hero-monolith-stage .hero-callout-jump[data-hero-jump-tab="realworld"]')
+    page.wait_for_timeout(160)
+    assert_true(page.locator("#panel-realworld.active").is_visible(), f"Hero telemetry card jump link failed to open #realworld ({lang})")
+    page.click('#main-tabs .nav-tab[data-tab="overview"]')
+    page.wait_for_timeout(140)
+
+
 def run_verification() -> None:
     assert_true(INDEX_HTML.exists(), f"Missing {INDEX_HTML}")
     SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
@@ -1646,6 +1742,8 @@ def run_verification() -> None:
                 )
 
             verify_wave7_18_routes_and_metrics(page, snap, "en", capture_shots=True)
+            verify_wave7b_interactive_hero(page, snap, "en", capture_shots=True)
+            print("[PASS] Wave-7B Interactive Monolith, 4 Crosshairs/Leaders/Sparklines, 5 Lenses & 90D Burn Dock verified (EN)")
 
             verify_overview_and_signal_feed(page, snap, "en", capture_shots=True)
             print("[PASS] Overview Magazine Cover, 3 Chapter Cards, Signal Feed & Methodology/Ecosystem Stack drawer verified (EN)")
@@ -1669,6 +1767,8 @@ def run_verification() -> None:
             for expected_de in ("Start", "Realwirtschaft", "Geldpolitik", "DeFi & Märkte", "Börsen & Netz"):
                 assert_true(expected_de in nav_de, f"Missing DE chapter nav tab '{expected_de}' in: {nav_de}")
             verify_wave7_18_routes_and_metrics(page, snap, "de", capture_shots=True)
+            verify_wave7b_interactive_hero(page, snap, "de", capture_shots=True)
+            print("[PASS] Wave-7B Interactive Monolith, 4 Crosshairs/Leaders/Sparklines, 5 Lenses & 90D Burn Dock verified (DE)")
             verify_overview_and_signal_feed(page, snap, "de", capture_shots=False)
             verify_all_8_deepdive_subpages(page, snap, "de", capture_shots=False)
             verify_existing_tabs_and_wave4_upgrades(page, snap, "de", capture_shots=False)
@@ -1694,15 +1794,21 @@ def run_verification() -> None:
             for h in deepdive_hashes + flagship_dossiers:
                 navigate_to_hash(lpage, h)
                 check_layout_and_invariants(lpage, f"1280-{h}", "en", mobile=False)
-            # Laptop 1280x800 Unified Notification Center bounds + filter pills check
+            # Laptop 1280x800 Unified Notification Center bounds + Wave-7B Interactive Hero DE screenshot
             lpage.click('#main-tabs .nav-tab[data-tab="overview"]')
             lpage.wait_for_timeout(120)
             lpage.evaluate("window.scrollTo(0, 0)")
+            lpage.click('#lang-toggle .seg-btn[data-lang="de"]')
+            lpage.wait_for_timeout(140)
+            check_layout_and_invariants(lpage, "1280-hero-de", "de", mobile=False)
+            lpage.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w7b-03-hero-laptop-1280-de.png"), full_page=False)
+            lpage.click('#lang-toggle .seg-btn[data-lang="en"]')
+            lpage.wait_for_timeout(120)
             lpage.click("#btn-salus-alerts")
             lpage.wait_for_timeout(120)
             assert_notification_popover_bounds(lpage, "laptop-1280", "en")
             lpage.click("#btn-salus-alerts")
-            print("[PASS] Laptop 1280x800 verified across ALL 18 routes + Notification Center (0 overflow/clipping/overlaps)")
+            print("[PASS] Laptop 1280x800 verified across ALL 18 routes + Wave-7B Interactive Hero + Notification Center (0 overflow/clipping/overlaps)")
             l_ctx.close()
 
             # =====================================================================
@@ -1734,7 +1840,20 @@ def run_verification() -> None:
             check_layout_and_invariants(mpage, "mobile-overview-de", "de", mobile=True)
             mob_hdr_de = mpage.evaluate("Math.round(document.getElementById('site-header').getBoundingClientRect().height)")
             assert_true(mob_hdr_de <= 120, f"Mobile 390px DE #site-header too tall: {mob_hdr_de}px > 120px")
+            assert_true(
+                mpage.locator("#hero-instrument-frame").is_visible()
+                and mpage.locator("#hero-monolith-stage .hero-callout-card").count() == 4
+                and mpage.locator("#hero-live-chart-svg svg.hero-lens-activity90d").is_visible(),
+                "Mobile 390px DE Wave-7B Interactive Hero missing frame/cards/90D chart",
+            )
             mpage.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w7-08-mobile-390-overview-de.png"), full_page=False)
+            mpage.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w7b-04-hero-mobile-390-de.png"), full_page=False)
+            # Tap Real World telemetry card on mobile -> switches lens cleanly, then restore activity90d
+            mpage.locator('#hero-monolith-stage .hero-callout-card[data-hero-lens="realworld"]').click()
+            mpage.wait_for_timeout(100)
+            assert_true(mpage.locator("#hero-live-chart-svg svg.hero-lens-realworld").is_visible(), "Mobile tap on Real World hero card did not switch chart")
+            mpage.click('#hero-lens-tabs .hero-lens-tab[data-hero-lens="activity90d"]')
+            mpage.wait_for_timeout(80)
 
             mpage.click("#btn-salus-alerts")
             mpage.wait_for_timeout(120)
@@ -1802,12 +1921,14 @@ def run_verification() -> None:
             fpage.goto(file_url, wait_until="networkidle")
             fpage.wait_for_timeout(450)
             verify_wave7_18_routes_and_metrics(fpage, snap, "en", capture_shots=False)
+            verify_wave7b_interactive_hero(fpage, snap, "en", capture_shots=False)
             verify_overview_and_signal_feed(fpage, snap, "en", capture_shots=False)
             verify_all_8_deepdive_subpages(fpage, snap, "en", capture_shots=False)
             verify_salus_wave6(fpage, snap, "en", is_file=True, capture_shots=False, check_reload_persist=False)
             fpage.click('#lang-toggle .seg-btn[data-lang="de"]')
             fpage.wait_for_timeout(140)
             verify_wave7_18_routes_and_metrics(fpage, snap, "de", capture_shots=False)
+            verify_wave7b_interactive_hero(fpage, snap, "de", capture_shots=False)
             verify_overview_and_signal_feed(fpage, snap, "de", capture_shots=False)
             verify_salus_wave6(fpage, snap, "de", is_file=True, capture_shots=False, check_reload_persist=False)
             print("[PASS] Direct file:///.../web/index.html verified cleanly across EN & DE (ALL 18 routes + Hero Plates + Signal Feed + Notification Center + Salus Ledger)")

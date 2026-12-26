@@ -119,7 +119,8 @@
     valShowAll: false,
     usdt0ShowAll: false,
     poolsShowAll: false,
-    gaslessShowAll: false
+    gaslessShowAll: false,
+    heroLens: 'activity90d'
   };
 
   const DONUT_PALETTE = [
@@ -1652,6 +1653,143 @@
     }
   }
 
+  function renderHeroChartSafe(lens) {
+    const fn = (window.IOTA_CHARTS && typeof window.IOTA_CHARTS.renderHeroInteractiveChart === 'function')
+      ? window.IOTA_CHARTS.renderHeroInteractiveChart
+      : (window.IotaCharts && typeof window.IotaCharts.renderHeroInteractiveChart === 'function')
+        ? window.IotaCharts.renderHeroInteractiveChart
+        : null;
+    if (fn && STATE.data) {
+      try {
+        const svg = fn(lens, STATE.data, { lang: STATE.lang });
+        if (svg) return svg;
+      } catch (e) {}
+    }
+    return renderCompactChartSafe(lens === 'activity90d' ? 'realworld' : lens);
+  }
+
+  function renderHeroSparkSafe(kind) {
+    const fn = (window.IOTA_CHARTS && typeof window.IOTA_CHARTS.renderHeroTelemetrySparkline === 'function')
+      ? window.IOTA_CHARTS.renderHeroTelemetrySparkline
+      : (window.IotaCharts && typeof window.IotaCharts.renderHeroTelemetrySparkline === 'function')
+        ? window.IotaCharts.renderHeroTelemetrySparkline
+        : null;
+    if (!fn || !STATE.data) return '';
+    try {
+      return fn(kind, STATE.data) || '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function buildHeroCrosshairSvg(strokeColor, isLightOnBlue) {
+    const ring = isLightOnBlue ? '#FFFFFF' : strokeColor;
+    const dot = isLightOnBlue ? '#FFFFFF' : strokeColor;
+    const fillBg = isLightOnBlue ? 'rgba(30, 64, 175, 0.32)' : 'rgba(255, 255, 255, 0.88)';
+    return (
+      '<svg viewBox="0 0 26 26" width="26" height="26" aria-hidden="true">' +
+        '<circle cx="13" cy="13" r="8" fill="' + fillBg + '" stroke="' + ring + '" stroke-width="1.35" />' +
+        '<line x1="13" y1="1.5" x2="13" y2="5.5" stroke="' + ring + '" stroke-width="1.35" />' +
+        '<line x1="13" y1="20.5" x2="13" y2="24.5" stroke="' + ring + '" stroke-width="1.35" />' +
+        '<line x1="1.5" y1="13" x2="5.5" y2="13" stroke="' + ring + '" stroke-width="1.35" />' +
+        '<line x1="20.5" y1="13" x2="24.5" y2="13" stroke="' + ring + '" stroke-width="1.35" />' +
+        '<circle cx="13" cy="13" r="2.7" fill="' + dot + '" />' +
+      '</svg>'
+    );
+  }
+
+  function buildHeroDockInnerHtml(lens) {
+    const activeLens = ['activity90d', 'realworld', 'monetary', 'defi', 'exchanges'].indexOf(lens) !== -1 ? lens : 'activity90d';
+    const nm = STATE.data.network_and_monetary;
+    const def = nm.deflation_reality_check;
+    const act90 = (STATE.data.sentio_historical && STATE.data.sentio_historical.activity_windows && STATE.data.sentio_historical.activity_windows['90d']) || {};
+    const act30 = (STATE.data.sentio_historical && STATE.data.sentio_historical.activity_windows && STATE.data.sentio_historical.activity_windows['30d']) || {};
+    const dw90 = (nm.deflation_windows && nm.deflation_windows['90d']) || {};
+    const gs30 = (STATE.data.gas_sponsorship && STATE.data.gas_sponsorship.summary_30d) || {};
+    const defi = STATE.data.defi_and_bridges || {};
+    const cexCust = STATE.data.exchange_custody || {};
+    const cexFlows14 = (STATE.data.sentio_historical && STATE.data.sentio_historical.cex_flows && STATE.data.sentio_historical.cex_flows.summary_14d && STATE.data.sentio_historical.cex_flows.summary_14d.all_tracked_total) || {};
+    const cex14Net = Number(cexFlows14.netflow_iota || 0);
+
+    const daily90Rows = getCompleteDailyActivity().slice(-90);
+    const feeTx90 = daily90Rows.length
+      ? daily90Rows.reduce(function (s, r) {
+          const hft = Math.max(0, Number(r.hft || 0));
+          const defiTx = Math.max(0, Number(r.defi || 0));
+          const rw = Math.max(0, Number(r.rwp || 0)) + Math.max(0, Number(r.fw || 0));
+          return s + Math.max(hft + defiTx + rw, Number(r.ptb || 0));
+        }, 0)
+      : Number(act90.fee_paying_ptb_tx || 0);
+    const burn90Iota = daily90Rows.length
+      ? daily90Rows.reduce(function (s, r) { return s + Math.max(0, Number(r.gas || 0)); }, 0)
+      : (dw90.total_burn_iota != null ? Number(dw90.total_burn_iota) : 0);
+    const rwGaslessPct = gs30.real_world_gasless_pct != null ? Number(gs30.real_world_gasless_pct) : 99.1;
+    const lstTvlUsd = defi.direct_rpc_lst_total_usd != null
+      ? Number(defi.direct_rpc_lst_total_usd)
+      : Math.max(0, Number(defi.adjusted_total_defi_incl_lst_usd || 0) - Number(defi.adjusted_chain_tvl_usd || 0));
+
+    let kicker = '';
+    let statLine = '';
+    let ctaLabel = '';
+    let destTab = 'monetary';
+
+    if (activeLens === 'realworld') {
+      kicker = t('w7.w7b.dockRwKicker');
+      statLine = t('w7.w7b.dockRwStat', { tx: fmtInt(act30.real_world_projects_tx || 0), gasless: fmtDec(rwGaslessPct, 1) });
+      ctaLabel = t('w7.w7b.dockRwCta');
+      destTab = 'realworld';
+    } else if (activeLens === 'monetary') {
+      kicker = t('w7.w7b.dockMonKicker');
+      statLine = t('w7.w7b.dockMonStat', { yield: fmtDec(def.real_staking_yield_pct, 2), burn: fmtIota(Math.round(def.avg_epoch_burn_iota || 0), 0) });
+      ctaLabel = t('w7.w7b.dockMonCta');
+      destTab = 'monetary';
+    } else if (activeLens === 'defi') {
+      kicker = t('w7.w7b.dockDefiKicker');
+      statLine = t('w7.w7b.dockDefiStat', { gross: fmtCompactUsd(defi.adjusted_total_defi_incl_lst_usd || defi.adjusted_chain_tvl_usd || 0), lst: fmtCompactUsd(lstTvlUsd) });
+      ctaLabel = t('w7.w7b.dockDefiCta');
+      destTab = 'defi';
+    } else if (activeLens === 'exchanges') {
+      kicker = t('w7.w7b.dockExKicker');
+      statLine = t('w7.w7b.dockExStat', { net: fmtCompactIota(cex14Net, true), w: cexCust.combined_wallet_count || 27 });
+      ctaLabel = t('w7.w7b.dockExCta');
+      destTab = 'exchanges';
+    } else {
+      kicker = t('w7.w7b.dockAct90Kicker');
+      statLine = t('w7.w7b.dockAct90Stat', { tx: fmtCompactCount(feeTx90), burn: fmtCompactIota(burn90Iota, false) });
+      ctaLabel = t('w7.w7b.dockAct90Cta');
+      destTab = 'monetary';
+    }
+
+    return (
+      '<div class="hero-dock-head">' +
+        '<div>' +
+          '<div class="hero-dock-kicker">' + escHtml(kicker) + '</div>' +
+          '<div class="hero-dock-stat">' + escHtml(statLine) + '</div>' +
+        '</div>' +
+        '<button type="button" class="ed-link-btn" id="btn-hero-open-chapter" data-hero-jump-tab="' + escHtml(destTab) + '">' + escHtml(ctaLabel) + '</button>' +
+      '</div>' +
+      '<div class="hero-dock-svg" id="hero-live-chart-svg">' + renderHeroChartSafe(activeLens) + '</div>' +
+      '<div class="hero-dock-foot">' + escHtml(t('w7.w7b.dockHint')) + '</div>'
+    );
+  }
+
+  function setHeroLensInPlace(lens) {
+    const next = ['activity90d', 'realworld', 'monetary', 'defi', 'exchanges'].indexOf(lens) !== -1 ? lens : 'activity90d';
+    STATE.heroLens = next;
+    const stage = document.getElementById('hero-monolith-stage');
+    if (stage) stage.setAttribute('data-active-lens', next);
+    document.querySelectorAll('#hero-lens-tabs .hero-lens-tab').forEach(function (btn) {
+      const isAct = btn.getAttribute('data-hero-lens') === next;
+      btn.classList.toggle('active', isAct);
+      btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
+    });
+    const dock = document.getElementById('hero-live-chart-dock');
+    if (dock && STATE.data) {
+      dock.innerHTML = buildHeroDockInnerHtml(next);
+    }
+    hideTooltip();
+  }
+
   function renderHowToReadDrawer(id, takeaway, bodyText) {
     const key = 'htr:' + id;
     const isOpen = Boolean(STATE.openDrawers[key]);
@@ -2501,16 +2639,115 @@
         '</div>'
       : '';
 
+    const activeHeroLens = ['activity90d', 'realworld', 'monetary', 'defi', 'exchanges'].indexOf(STATE.heroLens) !== -1
+      ? STATE.heroLens
+      : 'activity90d';
+    const grossDefiUsd = Number(defi.adjusted_total_defi_incl_lst_usd || defi.adjusted_chain_tvl_usd || 0);
+    const cexNetHeroCls = cex14Net < 0 ? 'c-emerald' : cex14Net > 0 ? 'c-ochre' : 'c-ink';
+
     panel.innerHTML =
-      /* ABOVE THE FOLD: R01-B + R02-B MAGAZINE COVER HERO + 3 ECONOMIST CHAPTER CARDS */
+      /* ABOVE THE FOLD: WAVE-7B UNIFIED INTERACTIVE MONOLITH & 90D LIVE DATA HERO (R01-A + R02-A + R03-C) */
       '<div class="magazine-hero" id="overview-magazine-hero">' +
-        '<div class="hero-plate-frame">' +
-          '<img src="./assets/hero-monolith.jpg" alt="IOTA Mainnet Swiss architectural monolith panorama" loading="eager" decoding="async" />' +
+        '<div class="hero-instrument-frame" id="hero-instrument-frame">' +
+          /* TOP CONTROL BAR: LIVE STATUS + 5-LENS INTERACTIVE SWITCHER (R02-A) */
+          '<div class="hero-lens-bar" id="hero-lens-bar">' +
+            '<div class="hero-lens-meta">' +
+              '<span class="live-square" aria-hidden="true"></span>' +
+              '<span>' + escHtml(t('w7.w7b.barMeta', { epoch: curEpochId, attr: fmtDec(attrPct30, 2) })) + '</span>' +
+            '</div>' +
+            '<div class="hero-lens-tabs" id="hero-lens-tabs" role="tablist" aria-label="Interactive Hero Lens">' +
+              '<button type="button" role="tab" class="hero-lens-tab ' + (activeHeroLens === 'activity90d' ? 'active' : '') + '" data-hero-lens="activity90d" aria-selected="' + (activeHeroLens === 'activity90d' ? 'true' : 'false') + '"><span class="hero-lens-dot" style="background:#1E40AF;"></span>' + escHtml(t('w7.w7b.lensActivity90d')) + '</button>' +
+              '<button type="button" role="tab" class="hero-lens-tab ' + (activeHeroLens === 'realworld' ? 'active' : '') + '" data-hero-lens="realworld" aria-selected="' + (activeHeroLens === 'realworld' ? 'true' : 'false') + '"><span class="hero-lens-dot" style="background:#15803D;"></span>' + escHtml(t('w7.w7b.lensRealworld')) + '</button>' +
+              '<button type="button" role="tab" class="hero-lens-tab ' + (activeHeroLens === 'monetary' ? 'active' : '') + '" data-hero-lens="monetary" aria-selected="' + (activeHeroLens === 'monetary' ? 'true' : 'false') + '"><span class="hero-lens-dot" style="background:#1E40AF;"></span>' + escHtml(t('w7.w7b.lensMonetary')) + '</button>' +
+              '<button type="button" role="tab" class="hero-lens-tab ' + (activeHeroLens === 'defi' ? 'active' : '') + '" data-hero-lens="defi" aria-selected="' + (activeHeroLens === 'defi' ? 'true' : 'false') + '"><span class="hero-lens-dot" style="background:#000000;"></span>' + escHtml(t('w7.w7b.lensDefi')) + '</button>' +
+              '<button type="button" role="tab" class="hero-lens-tab ' + (activeHeroLens === 'exchanges' ? 'active' : '') + '" data-hero-lens="exchanges" aria-selected="' + (activeHeroLens === 'exchanges' ? 'true' : 'false') + '"><span class="hero-lens-dot" style="background:#B45309;"></span>' + escHtml(t('w7.w7b.lensExchanges')) + '</button>' +
+            '</div>' +
+          '</div>' +
+
+          /* UPPER ZONE: INTERACTIVE ANNOTATED MONOLITH CANVAS (R01-A) */
+          '<div class="hero-monolith-stage" id="hero-monolith-stage" data-active-lens="' + escHtml(activeHeroLens) + '">' +
+            '<img class="hero-monolith-img" src="./assets/hero-monolith.jpg" alt="IOTA Mainnet Swiss architectural monolith sculpture" loading="eager" decoding="async" />' +
+
+            /* 1px Architectural Orthogonal/Elbow Leader-Line SVG Layer (locked 1:1 to 1080x310 stage) */
+            '<svg class="hero-leader-svg" viewBox="0 0 1080 310" preserveAspectRatio="none" aria-hidden="true">' +
+              '<polyline class="hero-leader-line" data-hero-lens="realworld" stroke="#15803D" points="282,82 388,82 463,136" />' +
+              '<circle class="hero-leader-dot" cx="282" cy="82" r="2.2" fill="#15803D" />' +
+              '<polyline class="hero-leader-line" data-hero-lens="defi" stroke="#111111" points="282,228 374,228 452,223" />' +
+              '<circle class="hero-leader-dot" cx="282" cy="228" r="2.2" fill="#111111" />' +
+              '<polyline class="hero-leader-line" data-hero-lens="monetary" stroke="#1E40AF" points="798,82 684,82 603,133" />' +
+              '<circle class="hero-leader-dot" cx="798" cy="82" r="2.2" fill="#1E40AF" />' +
+              '<polyline class="hero-leader-line" data-hero-lens="exchanges" stroke="#B45309" points="798,228 740,228 689,189" />' +
+              '<circle class="hero-leader-dot" cx="798" cy="228" r="2.2" fill="#B45309" />' +
+            '</svg>' +
+
+            /* 4 Optical Crosshair Pins Anchored on Stepped Alabaster & Cobalt Glass */
+            '<button type="button" class="hero-crosshair-pin" data-hero-lens="realworld" style="left:42.87%;top:43.87%;" aria-label="' + escHtml(t('w7.w7b.pinAria', { label: t('w7.w7b.lensRealworld') })) + '">' + buildHeroCrosshairSvg('#15803D', false) + '</button>' +
+            '<button type="button" class="hero-crosshair-pin" data-hero-lens="defi" style="left:41.85%;top:71.94%;" aria-label="' + escHtml(t('w7.w7b.pinAria', { label: t('w7.w7b.lensDefi') })) + '">' + buildHeroCrosshairSvg('#111111', false) + '</button>' +
+            '<button type="button" class="hero-crosshair-pin" data-hero-lens="monetary" style="left:55.83%;top:42.90%;" aria-label="' + escHtml(t('w7.w7b.pinAria', { label: t('w7.w7b.lensMonetary') })) + '">' + buildHeroCrosshairSvg('#1E40AF', true) + '</button>' +
+            '<button type="button" class="hero-crosshair-pin" data-hero-lens="exchanges" style="left:63.80%;top:60.97%;" aria-label="' + escHtml(t('w7.w7b.pinAria', { label: t('w7.w7b.lensExchanges') })) + '">' + buildHeroCrosshairSvg('#B45309', false) + '</button>' +
+
+            /* 4 Live Translucent Telemetry Cards with Micro-SVG Sparklines */
+            '<div class="hero-callouts-layer">' +
+              /* Top-Left: Real World */
+              '<div class="hero-callout-card" role="button" tabindex="0" data-hero-lens="realworld">' +
+                '<div>' +
+                  '<div class="hero-callout-kicker"><span class="hero-lens-dot" style="background:#15803D;"></span>' + escHtml(t('w7.w7b.cardRwKicker')) + '</div>' +
+                  '<div class="hero-callout-val-row"><span class="hero-callout-val">' + fmtInt(act30.real_world_projects_tx || 0) + ' TX</span><span class="hero-callout-unit">' + escHtml(t('w7.w7b.cardRwUnit')) + '</span></div>' +
+                '</div>' +
+                '<div class="hero-callout-spark">' + renderHeroSparkSafe('realworld') + '</div>' +
+                '<div class="hero-callout-foot">' +
+                  '<span class="hero-callout-sub">' + escHtml(t('w7.w7b.cardRwSub', { gasless: fmtDec(rwGaslessPct, 1) })) + '</span>' +
+                  '<button type="button" class="hero-callout-jump" data-hero-jump-tab="realworld">' + escHtml(t('w7.w7b.cardRwLink')) + '</button>' +
+                '</div>' +
+              '</div>' +
+
+              /* Bottom-Left: DeFi & 4 LSTs */
+              '<div class="hero-callout-card" role="button" tabindex="0" data-hero-lens="defi">' +
+                '<div>' +
+                  '<div class="hero-callout-kicker"><span class="hero-lens-dot" style="background:#111111;"></span>' + escHtml(t('w7.w7b.cardDefiKicker')) + '</div>' +
+                  '<div class="hero-callout-val-row"><span class="hero-callout-val">' + escHtml(fmtCompactUsd(grossDefiUsd)) + '</span><span class="hero-callout-unit">' + escHtml(t('w7.w7b.cardDefiUnit')) + '</span></div>' +
+                '</div>' +
+                '<div class="hero-callout-spark">' + renderHeroSparkSafe('defi') + '</div>' +
+                '<div class="hero-callout-foot">' +
+                  '<span class="hero-callout-sub">' + escHtml(t('w7.w7b.cardDefiSub')) + '</span>' +
+                  '<button type="button" class="hero-callout-jump" data-hero-jump-tab="defi">' + escHtml(t('w7.w7b.cardDefiLink')) + '</button>' +
+                '</div>' +
+              '</div>' +
+
+              /* Top-Right: Staking & Monetary */
+              '<div class="hero-callout-card" role="button" tabindex="0" data-hero-lens="monetary">' +
+                '<div>' +
+                  '<div class="hero-callout-kicker"><span class="hero-lens-dot" style="background:#1E40AF;"></span>' + escHtml(t('w7.w7b.cardMonKicker')) + '</div>' +
+                  '<div class="hero-callout-val-row"><span class="hero-callout-val c-emerald">+' + fmtDec(def.real_staking_yield_pct, 2) + '%</span><span class="hero-callout-unit">' + escHtml(t('w7.w7b.cardMonUnit')) + '</span></div>' +
+                '</div>' +
+                '<div class="hero-callout-spark">' + renderHeroSparkSafe('monetary') + '</div>' +
+                '<div class="hero-callout-foot">' +
+                  '<span class="hero-callout-sub">' + escHtml(t('w7.w7b.cardMonSub', { staked: fmtDec(sup.staking_ratio_of_total_pct, 1) })) + '</span>' +
+                  '<button type="button" class="hero-callout-jump" data-hero-jump-tab="monetary">' + escHtml(t('w7.w7b.cardMonLink')) + '</button>' +
+                '</div>' +
+              '</div>' +
+
+              /* Bottom-Right: Exchange 14D Netflow */
+              '<div class="hero-callout-card" role="button" tabindex="0" data-hero-lens="exchanges">' +
+                '<div>' +
+                  '<div class="hero-callout-kicker"><span class="hero-lens-dot" style="background:#B45309;"></span>' + escHtml(t('w7.w7b.cardExKicker')) + '</div>' +
+                  '<div class="hero-callout-val-row"><span class="hero-callout-val ' + cexNetHeroCls + '">' + escHtml(fmtCompactIota(cex14Net, true)) + '</span></div>' +
+                '</div>' +
+                '<div class="hero-callout-spark">' + renderHeroSparkSafe('exchanges') + '</div>' +
+                '<div class="hero-callout-foot">' +
+                  '<span class="hero-callout-sub">' + escHtml(t('w7.w7b.cardExSub', { w: cexCust.combined_wallet_count || 27, pct: fmtDec(cexCust.combined_pct_of_circulating, 1) })) + '</span>' +
+                  '<button type="button" class="hero-callout-jump" data-hero-jump-tab="exchanges">' + escHtml(t('w7.w7b.cardExLink')) + '</button>' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+
+          /* LOWER ZONE: INTEGRATED LIVE INTERACTIVE CHART DOCK (R02-A + R03-C) */
+          '<div class="hero-live-chart-dock" id="hero-live-chart-dock">' +
+            buildHeroDockInnerHtml(activeHeroLens) +
+          '</div>' +
         '</div>' +
-        '<div class="hero-plate-caption">' +
-          '<span>' + escHtml(t('w7.heroCaption', { epoch: curEpochId, date: cutoffStr })) + '</span>' +
-          '<span>' + escHtml(fmtDec(attrPct30, 2) + '% PTB ATTRIBUTED') + '</span>' +
-        '</div>' +
+
         '<div class="magazine-hero-head">' +
           '<h1 class="magazine-hero-title">' + escHtml(t('w7.heroTitle')) + '</h1>' +
           '<p class="magazine-hero-sub">' + escHtml(t('w7.heroSub')) + '</p>' +
@@ -10293,6 +10530,24 @@
         return;
       }
 
+      // Wave 7B: Interactive Monolith & 90D Hero Lens Switcher + Chapter Jump Links
+      const heroJumpBtn = e.target.closest('[data-hero-jump-tab]');
+      if (heroJumpBtn) {
+        e.stopPropagation();
+        const tab = heroJumpBtn.getAttribute('data-hero-jump-tab');
+        if (tab) {
+          setActiveTab(tab, { clearDossier: true });
+          window.scrollTo({ top: 0, behavior: 'auto' });
+        }
+        return;
+      }
+      const heroLensEl = e.target.closest('[data-hero-lens]');
+      if (heroLensEl && !heroLensEl.classList.contains('hero-leader-line')) {
+        const nextLens = heroLensEl.getAttribute('data-hero-lens');
+        if (nextLens) setHeroLensInPlace(nextLens);
+        return;
+      }
+
       // Wave 7: Universal R05-B 'How to Read' & Progressive Disclosure Drawers
       const howReadBtn = e.target.closest('[data-howread-toggle]');
       if (howReadBtn) {
@@ -11094,9 +11349,31 @@
       }
     });
 
+    // Wave 7B: Synchronized Hover Highlight across Crosshair Pin, Leader Line & Telemetry Card
+    document.querySelector('.stage').addEventListener('mouseover', function (e) {
+      const stage = document.getElementById('hero-monolith-stage');
+      if (!stage) return;
+      const hit = e.target.closest('.hero-crosshair-pin[data-hero-lens], .hero-callout-card[data-hero-lens]');
+      if (hit) {
+        stage.setAttribute('data-hover-lens', hit.getAttribute('data-hero-lens'));
+      } else if (stage.hasAttribute('data-hover-lens')) {
+        stage.removeAttribute('data-hover-lens');
+      }
+    });
+    document.querySelector('.stage').addEventListener('mouseleave', function () {
+      const stage = document.getElementById('hero-monolith-stage');
+      if (stage) stage.removeAttribute('data-hover-lens');
+    });
+
     // Keyboard activation for clickable rows & Ecosystem Stack SVG nodes
     document.querySelector('.stage').addEventListener('keydown', function (e) {
       if (e.key === 'Enter' || e.key === ' ') {
+        const heroCard = e.target.closest('.hero-callout-card[data-hero-lens]');
+        if (heroCard && !e.target.closest('.hero-callout-jump')) {
+          e.preventDefault();
+          setHeroLensInPlace(heroCard.getAttribute('data-hero-lens'));
+          return;
+        }
         const ecoNode = e.target.closest('.eco-stack-node');
         if (ecoNode) {
           e.preventDefault();
