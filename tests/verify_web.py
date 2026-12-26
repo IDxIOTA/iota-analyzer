@@ -1575,9 +1575,25 @@ def verify_wave7b_interactive_hero(page, snap: dict, lang: str = "en", capture_s
     page.evaluate("window.scrollTo(0, 0)")
     page.wait_for_timeout(100)
 
-    # 1. Unified Hero Instrument Frame, Monolith Plate, 4 Crosshair Pins, 4 Leader Lines & 4 Sparkline Telemetry Cards
+    # 1. Unified Hero Instrument Frame, Headline-Above-Hero order, Monolith Plate, 4 Crosshair Pins, 4 Leader Lines & 4 Sparkline Telemetry Cards
     frame = page.locator("#hero-instrument-frame")
     assert_true(frame.is_visible(), f"#hero-instrument-frame missing on Overview ({lang})")
+    hero_order = page.evaluate(
+        """() => {
+            const h1 = document.querySelector('#overview-magazine-hero h1.magazine-hero-title');
+            const fr = document.getElementById('hero-instrument-frame');
+            const cards = document.getElementById('overview-chapter-cards');
+            if (!h1 || !fr || !cards) return null;
+            const rh = h1.getBoundingClientRect();
+            const rf = fr.getBoundingClientRect();
+            const rc = cards.getBoundingClientRect();
+            return { h1Bottom: Math.round(rh.bottom), frameTop: Math.round(rf.top), frameBottom: Math.round(rf.bottom), cardsTop: Math.round(rc.top) };
+        }"""
+    )
+    assert_true(
+        hero_order and hero_order["h1Bottom"] <= hero_order["frameTop"] and hero_order["frameBottom"] <= hero_order["cardsTop"],
+        f"Overview Hero vertical order invalid (expected h1 above #hero-instrument-frame above #overview-chapter-cards, {lang}): {hero_order}",
+    )
     mono_w = page.evaluate("() => { const i = document.querySelector('#hero-monolith-stage img.hero-monolith-img'); return i && i.complete ? i.naturalWidth : 0; }")
     assert_true(mono_w == 1600, f"Hero monolith image naturalWidth != 1600 ({lang}): {mono_w}")
     assert_true(page.locator("#hero-monolith-stage button.hero-crosshair-pin").count() == 4, f"Expected 4 .hero-crosshair-pin buttons ({lang})")

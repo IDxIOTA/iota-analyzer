@@ -6252,6 +6252,7 @@ body {
 
 /* R01-B + R02-B + Wave-7B Unified Interactive Monolith & 90D Live Data Hero (R01-A + R02-A + R03-C) */
 .magazine-hero {
+  margin-top: -18px;
   padding-bottom: 12px;
 }
 
@@ -6622,14 +6623,14 @@ body {
 
 .magazine-hero-head {
   text-align: center;
-  max-width: 780px;
-  margin: 36px auto 40px;
+  max-width: 860px;
+  margin: 0 auto 20px;
 }
 
 .magazine-hero-title {
-  margin: 0 0 14px;
+  margin: 0 0 10px;
   font-family: var(--sans);
-  font-size: clamp(28px, 3.6vw, 42px);
+  font-size: clamp(26px, 2.8vw, 36px);
   font-weight: 300;
   letter-spacing: -0.025em;
   line-height: 1.15;
@@ -6637,9 +6638,10 @@ body {
 }
 
 .magazine-hero-sub {
-  margin: 0;
-  font-size: 15.5px;
-  line-height: 1.65;
+  margin: 0 auto;
+  max-width: 720px;
+  font-size: 14.5px;
+  line-height: 1.58;
   color: var(--ink-2);
 }
 
@@ -6647,7 +6649,7 @@ body {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 28px;
-  margin-top: 8px;
+  margin-top: 32px;
 }
 
 .chapter-card {
@@ -7367,7 +7369,11 @@ body {
   .site-header .nav-tabs::-webkit-scrollbar { display: none; }
   .site-header .nav-tab { font-size: 11px; letter-spacing: -0.015em; padding: 4px 0 8px; }
   .hero-plate-frame, .dossier-plate-frame { aspect-ratio: 16 / 9; max-height: 220px; }
-  .magazine-hero-head { margin: 22px auto 26px; text-align: left; }
+  .magazine-hero { margin-top: -8px; }
+  .magazine-hero-head { margin: 0 auto 18px; text-align: left; }
+  .magazine-hero-title { font-size: 26px; margin-bottom: 8px; }
+  .magazine-hero-sub { font-size: 14px; margin: 0; }
+  .chapter-cards-3 { margin-top: 24px; }
   .ed-metrics-row, .focus-facts-3 { grid-template-columns: 1fr; gap: 12px; }
   .focus-fact { border-right: none; padding-right: 0; border-bottom: 1px solid var(--line-soft); padding-bottom: 10px; }
   .focus-fact:last-child { border-bottom: none; padding-bottom: 0; }

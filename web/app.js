@@ -2646,8 +2646,12 @@
     const cexNetHeroCls = cex14Net < 0 ? 'c-emerald' : cex14Net > 0 ? 'c-ochre' : 'c-ink';
 
     panel.innerHTML =
-      /* ABOVE THE FOLD: WAVE-7B UNIFIED INTERACTIVE MONOLITH & 90D LIVE DATA HERO (R01-A + R02-A + R03-C) */
+      /* ABOVE THE FOLD: EDITORIAL HEADLINE + WAVE-7B UNIFIED INTERACTIVE MONOLITH & 90D LIVE DATA HERO (R01-A + R02-A + R03-C) */
       '<div class="magazine-hero" id="overview-magazine-hero">' +
+        '<div class="magazine-hero-head">' +
+          '<h1 class="magazine-hero-title">' + escHtml(t('w7.heroTitle')) + '</h1>' +
+          '<p class="magazine-hero-sub">' + escHtml(t('w7.heroSub')) + '</p>' +
+        '</div>' +
         '<div class="hero-instrument-frame" id="hero-instrument-frame">' +
           /* TOP CONTROL BAR: LIVE STATUS + 5-LENS INTERACTIVE SWITCHER (R02-A) */
           '<div class="hero-lens-bar" id="hero-lens-bar">' +
@@ -2748,10 +2752,6 @@
           '</div>' +
         '</div>' +
 
-        '<div class="magazine-hero-head">' +
-          '<h1 class="magazine-hero-title">' + escHtml(t('w7.heroTitle')) + '</h1>' +
-          '<p class="magazine-hero-sub">' + escHtml(t('w7.heroSub')) + '</p>' +
-        '</div>' +
         '<div class="chapter-cards-3" id="overview-chapter-cards">' +
           '<button type="button" class="chapter-card is-rw" data-jump-tab="realworld">' +
             '<div>' +
