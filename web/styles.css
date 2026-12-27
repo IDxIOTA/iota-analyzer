@@ -6554,6 +6554,19 @@ body {
   margin-bottom: 10px;
 }
 
+.hero-dock-actions {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+
+.hero-dock-win-toggle .seg-btn {
+  padding: 4px 8px;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+
 .hero-dock-kicker {
   font-family: var(--mono);
   font-size: 10.5px;
@@ -7350,6 +7363,7 @@ body {
   .hero-live-chart-dock { padding: 12px; }
   .hero-dock-kicker { font-size: 9.5px; }
   .hero-dock-stat { font-size: 12.5px; }
+  .hero-dock-actions { width: 100%; justify-content: space-between; gap: 8px; }
   .hero-dock-foot { font-size: 9.5px; }
   .stage { padding: 28px 0 56px; }
   .section-block + .section-block { margin-top: 52px; }
@@ -7384,6 +7398,10 @@ body {
   .sec-right { flex-wrap: wrap; text-align: left; flex-shrink: 1; width: 100%; justify-content: flex-start; gap: 8px; }
   .controls-row { justify-content: flex-start; flex-wrap: wrap; width: 100%; max-width: 100%; }
   .burn-filter-bar, .burn-filter-left, .tvl-mode-bar, .stage-chip-row { flex-wrap: wrap; max-width: 100%; }
+  .tvl-mode-bar .seg-toggle { display: flex; flex-wrap: wrap; max-width: 100%; overflow: visible; border: none; gap: 4px; }
+  .tvl-mode-bar .seg-toggle .seg-btn { border: 1px solid var(--line); padding: 5px 9px; font-size: 10.5px; white-space: normal; text-align: left; }
+  .tvl-mode-bar .seg-toggle .seg-btn:last-child { border-right: 1px solid var(--line); }
+  .tvl-mode-bar .seg-toggle .seg-btn.active { border-color: var(--ink); }
   .swiss-input, .swiss-select { max-width: 100%; width: 100% !important; }
   .proj-controls-group { flex-wrap: wrap; max-width: 100%; }
   .seg-toggle { max-width: 100%; overflow-x: auto; }

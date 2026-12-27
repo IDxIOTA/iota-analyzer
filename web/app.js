@@ -28,6 +28,8 @@
     realMarketsOpen: false,
     rmOriginTab: 'defi',
     rmChartMode: 'trades_cranks',
+    rmForensicsWin: 'all',
+    rmAllTimeWin: 'all',
     cexWindow: '30d',
     cexSelected: 'all_tracked',
     whaleFlowWindow: '30d',
@@ -93,6 +95,7 @@
     gasUnit: 'iota',
     gasWinWeeks: 27,
     gaslessWin: '30d',
+    gaslessChartWin: '90d',
     gaslessSortCol: 'sponsored_tx',
     gaslessSortDir: 'desc',
     namesChartView: 'quarterly',
@@ -101,6 +104,8 @@
     dauScope: 'organic',
     dauCadence: 'daily',
     dauWinDays: 30,
+    dauWinWeeks: 26,
+    txEconWin: '90d',
     lstFlowWin: 'all',
     burnStacked: true,
     burnFwMode: 'residual',
@@ -120,7 +125,13 @@
     usdt0ShowAll: false,
     poolsShowAll: false,
     gaslessShowAll: false,
-    heroLens: 'activity90d'
+    heroLens: 'activity90d',
+    heroWindows: {
+      activity90d: '90d',
+      realworld: '30d',
+      monetary: '30d',
+      exchanges: '14d'
+    }
   };
 
   const DONUT_PALETTE = [
@@ -645,10 +656,59 @@
     return rows;
   }
 
+  function getCexSummary(winKey) {
+    const cexFlows = STATE.data && STATE.data.sentio_historical && STATE.data.sentio_historical.cex_flows;
+    if (!cexFlows) return { date_range_utc: ['', ''], all_tracked_total: {}, named_total: {}, clusters_total: {}, by_exchange: {} };
+    if (winKey !== 'all' && cexFlows['summary_' + winKey]) {
+      return cexFlows['summary_' + winKey];
+    }
+    if (winKey !== 'all') {
+      return cexFlows.summary_30d || { date_range_utc: ['', ''], all_tracked_total: {}, named_total: {}, clusters_total: {}, by_exchange: {} };
+    }
+    const partial = getPartialTodayUtc();
+    function blankBucket() {
+      return { inflow_iota: 0, sweep_inflow_iota: 0, outflow_iota: 0, netflow_iota: 0, inflow_tx_count: 0, outflow_tx_count: 0, excluded_internal_rebalance_tx_count: 0 };
+    }
+    function addRow(b, r) {
+      b.inflow_iota += Number(r.in || 0);
+      b.sweep_inflow_iota += Number(r.swp || 0);
+      b.outflow_iota += Number(r.out || 0);
+      b.netflow_iota += Number(r.net || 0);
+      b.inflow_tx_count += Number(r.in_n || 0);
+      b.outflow_tx_count += Number(r.out_n || 0);
+      b.excluded_internal_rebalance_tx_count += Number(r.excl_n || 0);
+    }
+    const allTot = blankBucket();
+    const namedTot = blankBucket();
+    const clustTot = blankBucket();
+    const byEx = {};
+    let minD = '';
+    let maxD = '';
+    (cexFlows.daily_cex_flows_all || []).forEach(function (r) {
+      if (!r || !r.d || (partial && r.d === partial)) return;
+      if (!minD || r.d < minD) minD = r.d;
+      if (!maxD || r.d > maxD) maxD = r.d;
+      addRow(allTot, r);
+      if (r.grp === 'named') addRow(namedTot, r);
+      else if (r.grp === 'cluster') addRow(clustTot, r);
+      if (r.ex) {
+        if (!byEx[r.ex]) byEx[r.ex] = blankBucket();
+        addRow(byEx[r.ex], r);
+      }
+    });
+    return {
+      date_range_utc: [minD || '—', maxD || '—'],
+      all_tracked_total: allTot,
+      named_total: namedTot,
+      clusters_total: clustTot,
+      by_exchange: byEx
+    };
+  }
+
   function getCexDailySeries(entityId, winKey) {
     const partial = getPartialTodayUtc();
     const cexFlows = STATE.data.sentio_historical.cex_flows;
-    const summary = cexFlows['summary_' + winKey] || cexFlows.summary_30d;
+    const summary = getCexSummary(winKey);
     const dateMin = summary.date_range_utc[0];
     const dateMax = summary.date_range_utc[1];
 
@@ -1653,7 +1713,30 @@
     }
   }
 
-  function renderHeroChartSafe(lens) {
+  function getHeroLensWindow(lens) {
+    const defaults = { activity90d: '90d', realworld: '30d', monetary: '30d', exchanges: '14d' };
+    const allowed = {
+      activity90d: ['30d', '90d', '180d', 'all'],
+      realworld: ['30d', '90d', '180d', 'all'],
+      monetary: ['30d', '90d', '180d', 'all'],
+      exchanges: ['14d', '30d', '90d', 'all']
+    };
+    if (!allowed[lens]) return null;
+    const cur = STATE.heroWindows && STATE.heroWindows[lens];
+    return allowed[lens].indexOf(cur) !== -1 ? cur : defaults[lens];
+  }
+
+  function fmtWinBadgeLocalized(winKey) {
+    const isDe = STATE.lang === 'de';
+    if (winKey === 'all') return isDe ? 'GESAMT' : 'ALL';
+    if (winKey === '14d') return isDe ? '14T' : '14D';
+    if (winKey === '30d') return isDe ? '30T' : '30D';
+    if (winKey === '90d') return isDe ? '90T' : '90D';
+    if (winKey === '180d') return isDe ? '180T' : '180D';
+    return String(winKey || '').toUpperCase();
+  }
+
+  function renderHeroChartSafe(lens, winKey) {
     const fn = (window.IOTA_CHARTS && typeof window.IOTA_CHARTS.renderHeroInteractiveChart === 'function')
       ? window.IOTA_CHARTS.renderHeroInteractiveChart
       : (window.IotaCharts && typeof window.IotaCharts.renderHeroInteractiveChart === 'function')
@@ -1661,7 +1744,9 @@
         : null;
     if (fn && STATE.data) {
       try {
-        const svg = fn(lens, STATE.data, { lang: STATE.lang });
+        const opts = { lang: STATE.lang };
+        if (winKey) opts.window = winKey;
+        const svg = fn(lens, STATE.data, opts);
         if (svg) return svg;
       } catch (e) {}
     }
@@ -1700,30 +1785,51 @@
 
   function buildHeroDockInnerHtml(lens) {
     const activeLens = ['activity90d', 'realworld', 'monetary', 'defi', 'exchanges'].indexOf(lens) !== -1 ? lens : 'activity90d';
+    const activeWin = getHeroLensWindow(activeLens);
+    const winTag = activeWin ? fmtWinBadgeLocalized(activeWin) : '';
     const nm = STATE.data.network_and_monetary;
     const def = nm.deflation_reality_check;
-    const act90 = (STATE.data.sentio_historical && STATE.data.sentio_historical.activity_windows && STATE.data.sentio_historical.activity_windows['90d']) || {};
-    const act30 = (STATE.data.sentio_historical && STATE.data.sentio_historical.activity_windows && STATE.data.sentio_historical.activity_windows['30d']) || {};
-    const dw90 = (nm.deflation_windows && nm.deflation_windows['90d']) || {};
-    const gs30 = (STATE.data.gas_sponsorship && STATE.data.gas_sponsorship.summary_30d) || {};
+    const actWins = (STATE.data.sentio_historical && STATE.data.sentio_historical.activity_windows) || {};
+    const act30 = actWins['30d'] || {};
+    const gs = STATE.data.gas_sponsorship || {};
+    const gs30 = gs.summary_30d || {};
     const defi = STATE.data.defi_and_bridges || {};
     const cexCust = STATE.data.exchange_custody || {};
-    const cexFlows14 = (STATE.data.sentio_historical && STATE.data.sentio_historical.cex_flows && STATE.data.sentio_historical.cex_flows.summary_14d && STATE.data.sentio_historical.cex_flows.summary_14d.all_tracked_total) || {};
-    const cex14Net = Number(cexFlows14.netflow_iota || 0);
 
-    const daily90Rows = getCompleteDailyActivity().slice(-90);
-    const feeTx90 = daily90Rows.length
-      ? daily90Rows.reduce(function (s, r) {
+    const allDaily = getCompleteDailyActivity();
+    const actSliceN = activeWin === '30d' ? 30 : activeWin === '90d' ? 90 : activeWin === '180d' ? 180 : allDaily.length;
+    const dailyActRows = activeWin === 'all' ? allDaily : allDaily.slice(-actSliceN);
+    const feeTxWin = dailyActRows.length
+      ? dailyActRows.reduce(function (s, r) {
           const hft = Math.max(0, Number(r.hft || 0));
           const defiTx = Math.max(0, Number(r.defi || 0));
           const rw = Math.max(0, Number(r.rwp || 0)) + Math.max(0, Number(r.fw || 0));
           return s + Math.max(hft + defiTx + rw, Number(r.ptb || 0));
         }, 0)
-      : Number(act90.fee_paying_ptb_tx || 0);
-    const burn90Iota = daily90Rows.length
-      ? daily90Rows.reduce(function (s, r) { return s + Math.max(0, Number(r.gas || 0)); }, 0)
-      : (dw90.total_burn_iota != null ? Number(dw90.total_burn_iota) : 0);
+      : Number((actWins[activeWin || '90d'] || {}).fee_paying_ptb_tx || 0);
+    const burnWinIota = dailyActRows.length
+      ? dailyActRows.reduce(function (s, r) { return s + Math.max(0, Number(r.gas || 0)); }, 0)
+      : Number(((nm.deflation_windows && nm.deflation_windows[activeWin || '90d']) || {}).total_burn_iota || 0);
+
     const rwGaslessPct = gs30.real_world_gasless_pct != null ? Number(gs30.real_world_gasless_pct) : 99.1;
+    const rwWinStats = actWins[activeWin || '30d'] || act30;
+    const rwWinTx = activeWin === '30d'
+      ? Number(act30.real_world_projects_tx || 0)
+      : (rwWinStats.real_world_projects_tx != null
+          ? Number(rwWinStats.real_world_projects_tx)
+          : dailyActRows.reduce(function (s, r) { return s + Math.max(0, Number(r.rwp || 0)); }, 0));
+
+    const allEpochs = getCompleteEpochHistory();
+    const monSliceN = activeWin === '30d' ? 30 : activeWin === '90d' ? 90 : activeWin === '180d' ? 180 : allEpochs.length;
+    const epSlice = activeWin === 'all' ? allEpochs : allEpochs.slice(-monSliceN);
+    const avgEpochBurnWin = activeWin === '30d'
+      ? Number(def.avg_epoch_burn_iota || 0)
+      : (epSlice.length
+          ? epSlice.reduce(function (s, e) { return s + Math.max(0, Number(e.gas_burned_iota || 0)); }, 0) / epSlice.length
+          : Number(def.avg_epoch_burn_iota || 0));
+
+    const cexSumWin = getCexSummary(activeWin || '14d');
+    const cexNetWin = Number((cexSumWin.all_tracked_total && cexSumWin.all_tracked_total.netflow_iota) || 0);
     const lstTvlUsd = defi.direct_rpc_lst_total_usd != null
       ? Number(defi.direct_rpc_lst_total_usd)
       : Math.max(0, Number(defi.adjusted_total_defi_incl_lst_usd || 0) - Number(defi.adjusted_chain_tvl_usd || 0));
@@ -1732,15 +1838,22 @@
     let statLine = '';
     let ctaLabel = '';
     let destTab = 'monetary';
+    let winOptions = null;
 
     if (activeLens === 'realworld') {
-      kicker = t('w7.w7b.dockRwKicker');
-      statLine = t('w7.w7b.dockRwStat', { tx: fmtInt(act30.real_world_projects_tx || 0), gasless: fmtDec(rwGaslessPct, 1) });
+      winOptions = ['30d', '90d', '180d', 'all'];
+      kicker = activeWin === '30d' ? t('w7.w7b.dockRwKicker') : t('w7.w7b.dockRwDynKicker', { win: winTag });
+      statLine = activeWin === '30d'
+        ? t('w7.w7b.dockRwStat', { tx: fmtInt(rwWinTx), gasless: fmtDec(rwGaslessPct, 1) })
+        : t('w7.w7b.dockRwDynStat', { tx: fmtInt(rwWinTx), win: winTag, gasless: fmtDec(rwGaslessPct, 1) });
       ctaLabel = t('w7.w7b.dockRwCta');
       destTab = 'realworld';
     } else if (activeLens === 'monetary') {
-      kicker = t('w7.w7b.dockMonKicker');
-      statLine = t('w7.w7b.dockMonStat', { yield: fmtDec(def.real_staking_yield_pct, 2), burn: fmtIota(Math.round(def.avg_epoch_burn_iota || 0), 0) });
+      winOptions = ['30d', '90d', '180d', 'all'];
+      kicker = activeWin === '30d' ? t('w7.w7b.dockMonKicker') : t('w7.w7b.dockMonDynKicker', { win: winTag });
+      statLine = activeWin === '30d'
+        ? t('w7.w7b.dockMonStat', { yield: fmtDec(def.real_staking_yield_pct, 2), burn: fmtIota(Math.round(avgEpochBurnWin), 0) })
+        : t('w7.w7b.dockMonDynStat', { yield: fmtDec(def.real_staking_yield_pct, 2), burn: fmtIota(Math.round(avgEpochBurnWin), 0), win: winTag });
       ctaLabel = t('w7.w7b.dockMonCta');
       destTab = 'monetary';
     } else if (activeLens === 'defi') {
@@ -1749,16 +1862,30 @@
       ctaLabel = t('w7.w7b.dockDefiCta');
       destTab = 'defi';
     } else if (activeLens === 'exchanges') {
-      kicker = t('w7.w7b.dockExKicker');
-      statLine = t('w7.w7b.dockExStat', { net: fmtCompactIota(cex14Net, true), w: cexCust.combined_wallet_count || 27 });
+      winOptions = ['14d', '30d', '90d', 'all'];
+      kicker = activeWin === '14d' ? t('w7.w7b.dockExKicker') : t('w7.w7b.dockExDynKicker', { win: winTag });
+      statLine = activeWin === '14d'
+        ? t('w7.w7b.dockExStat', { net: fmtCompactIota(cexNetWin, true), w: cexCust.combined_wallet_count || 27 })
+        : t('w7.w7b.dockExDynStat', { net: fmtCompactIota(cexNetWin, true), win: winTag, w: cexCust.combined_wallet_count || 27 });
       ctaLabel = t('w7.w7b.dockExCta');
       destTab = 'exchanges';
     } else {
-      kicker = t('w7.w7b.dockAct90Kicker');
-      statLine = t('w7.w7b.dockAct90Stat', { tx: fmtCompactCount(feeTx90), burn: fmtCompactIota(burn90Iota, false) });
+      winOptions = ['30d', '90d', '180d', 'all'];
+      kicker = activeWin === '90d' ? t('w7.w7b.dockAct90Kicker') : t('w7.w7b.dockActDynKicker', { win: winTag });
+      statLine = activeWin === '90d'
+        ? t('w7.w7b.dockAct90Stat', { tx: fmtCompactCount(feeTxWin), burn: fmtCompactIota(burnWinIota, false) })
+        : t('w7.w7b.dockActDynStat', { tx: fmtCompactCount(feeTxWin), burn: fmtCompactIota(burnWinIota, false), win: winTag });
       ctaLabel = t('w7.w7b.dockAct90Cta');
       destTab = 'monetary';
     }
+
+    const winToggleHtml = winOptions
+      ? '<div class="seg-toggle seg-toggle-sm hero-dock-win-toggle" role="group" aria-label="Hero chart horizon" id="hero-window-toggle">' +
+          winOptions.map(function (wOpt) {
+            return '<button type="button" class="seg-btn ' + (activeWin === wOpt ? 'active' : '') + '" data-hero-window="' + wOpt + '">' + wOpt.toUpperCase() + '</button>';
+          }).join('') +
+        '</div>'
+      : '';
 
     return (
       '<div class="hero-dock-head">' +
@@ -1766,9 +1893,12 @@
           '<div class="hero-dock-kicker">' + escHtml(kicker) + '</div>' +
           '<div class="hero-dock-stat">' + escHtml(statLine) + '</div>' +
         '</div>' +
-        '<button type="button" class="ed-link-btn" id="btn-hero-open-chapter" data-hero-jump-tab="' + escHtml(destTab) + '">' + escHtml(ctaLabel) + '</button>' +
+        '<div class="hero-dock-actions">' +
+          winToggleHtml +
+          '<button type="button" class="ed-link-btn" id="btn-hero-open-chapter" data-hero-jump-tab="' + escHtml(destTab) + '">' + escHtml(ctaLabel) + '</button>' +
+        '</div>' +
       '</div>' +
-      '<div class="hero-dock-svg" id="hero-live-chart-svg">' + renderHeroChartSafe(activeLens) + '</div>' +
+      '<div class="hero-dock-svg" id="hero-live-chart-svg">' + renderHeroChartSafe(activeLens, activeWin) + '</div>' +
       '<div class="hero-dock-foot">' + escHtml(t('w7.w7b.dockHint')) + '</div>'
     );
   }
@@ -2226,6 +2356,7 @@
     const retPct = so.returning_share_30d_pct != null ? Number(so.returning_share_30d_pct) : 0;
     const mau30 = so.mau_organic_30d != null ? Number(so.mau_organic_30d) : Number((as && as.active_30d_excl_turingcerts) || 0);
     const mau90 = so.mau_organic_90d != null ? Number(so.mau_organic_90d) : 0;
+    const mau180 = so.mau_organic_180d != null ? Number(so.mau_organic_180d) : 0;
     const tc30 = so.turingcerts_30d_recipients != null ? Number(so.turingcerts_30d_recipients) : Number((as && as.new_30d_turingcerts_only) || 0);
 
     return (
@@ -2241,9 +2372,9 @@
           '<div class="score-sub">' + escHtml(t('wave4Addons.dauCard2Sub', { d30: fmtInt(dau30) })) + '</div>' +
         '</div>' +
         '<div class="score-card accent-teal">' +
-          '<div class="score-kicker">' + escHtml(t('wave4Addons.dauCard3Lbl')) + '</div>' +
-          '<div class="score-val">' + fmtInt(mau30) + '<span class="score-unit">/ ' + fmtInt(mau90) + '</span></div>' +
-          '<div class="score-sub">' + escHtml(t('wave4Addons.dauCard3Sub', { m90: fmtInt(mau90) })) + '</div>' +
+          '<div class="score-kicker">' + escHtml(mau180 > 0 ? t('wave4Addons.dauCard3LblDyn') : t('wave4Addons.dauCard3Lbl')) + '</div>' +
+          '<div class="score-val">' + fmtInt(mau30) + '<span class="score-unit">/ ' + fmtInt(mau180 > 0 ? mau180 : mau90) + '</span></div>' +
+          '<div class="score-sub">' + escHtml(mau180 > 0 ? t('wave4Addons.dauCard3Sub180', { m90: fmtInt(mau90), m180: fmtInt(mau180) }) : t('wave4Addons.dauCard3Sub', { m90: fmtInt(mau90) })) + '</div>' +
         '</div>' +
         '<div class="score-card accent-ochre">' +
           '<div class="score-kicker">' + escHtml(t('wave4Addons.dauCard4Lbl')) + infoBtnHtml('turingcerts_wallets') + '</div>' +
@@ -2276,6 +2407,7 @@
     const scope = STATE.dauScope || 'organic';
     const cad = STATE.dauCadence || 'daily';
     const winD = Number(STATE.dauWinDays || 30);
+    const winW = Number(STATE.dauWinWeeks || 26);
     return (
       '<div class="dau-controls-bar" id="dau-controls-bar">' +
         '<div class="dau-controls-group">' +
@@ -2293,9 +2425,15 @@
               '<div class="seg-toggle seg-toggle-sm" role="group" aria-label="DAU window" id="dau-win-toggle">' +
                 '<button type="button" class="seg-btn ' + (winD === 30 ? 'active' : '') + '" data-dau-win="30">30D</button>' +
                 '<button type="button" class="seg-btn ' + (winD === 90 ? 'active' : '') + '" data-dau-win="90">90D</button>' +
+                '<button type="button" class="seg-btn ' + (winD === 180 ? 'active' : '') + '" data-dau-win="180">180D</button>' +
               '</div>' +
             '</div>'
-          : '') +
+          : '<div class="dau-controls-group">' +
+              '<div class="seg-toggle seg-toggle-sm" role="group" aria-label="WAU window" id="dau-weeks-toggle">' +
+                '<button type="button" class="seg-btn ' + (winW === 13 ? 'active' : '') + '" data-dau-weeks="13">13W</button>' +
+                '<button type="button" class="seg-btn ' + (winW === 26 ? 'active' : '') + '" data-dau-weeks="26">26W</button>' +
+              '</div>' +
+            '</div>') +
       '</div>'
     );
   }
@@ -2304,8 +2442,9 @@
     const scope = STATE.dauScope || 'organic';
     const cad = STATE.dauCadence || 'daily';
     const winD = Number(STATE.dauWinDays || 30);
+    const winW = Number(STATE.dauWinWeeks || 26);
     if (cad === 'weekly') {
-      return t(scope === 'all_non_hft' ? 'wave4Addons.dauChartTitleWeeklyAll' : 'wave4Addons.dauChartTitleWeeklyOrganic');
+      return t(scope === 'all_non_hft' ? 'wave4Addons.dauChartTitleWeeklyAllDyn' : 'wave4Addons.dauChartTitleWeeklyOrganicDyn', { weeks: winW });
     }
     return t(scope === 'all_non_hft' ? 'wave4Addons.dauChartTitleDailyAll' : 'wave4Addons.dauChartTitleDailyOrganic', { days: winD });
   }
@@ -5082,27 +5221,49 @@
       return;
     }
     const partial = getPartialTodayUtc();
-    const dailyRows = (rmf.daily_30d || []).filter(function (r) { return !partial || r.d !== partial; });
-    const vaultRows = getCompleteRealMarketsHistory();
-    const vaultLatest = vaultRows.length ? vaultRows[vaultRows.length - 1].balance_usd : 1472452;
+    const rmWin = ['30d', '90d', 'all'].indexOf(STATE.rmForensicsWin) !== -1 ? STATE.rmForensicsWin : 'all';
+    const rmWinLbl = fmtWinBadgeLocalized(rmWin);
+    const rmWinLong = t(rmWin === '30d' ? 'realMarkets.winLong30d' : rmWin === '90d' ? 'realMarkets.winLong90d' : 'realMarkets.winLongAll');
+    const rmAllDaily = (Array.isArray(rmf.daily_all) && rmf.daily_all.length ? rmf.daily_all : (rmf.daily_30d || []))
+      .filter(function (r) { return !partial || r.d !== partial; });
+    const dailyRows = rmWin === '30d' ? rmAllDaily.slice(-30) : rmWin === '90d' ? rmAllDaily.slice(-90) : rmAllDaily;
 
-    const totalPtbs = Number(rmf.total_ptbs || 1);
-    const crankPct = (Number(rmf.pure_crank_oracle_tx || 0) / totalPtbs) * 100;
-    const tradePct = (Number(rmf.matched_trades_tx || 0) / totalPtbs) * 100;
-    const tradesPerDay = Number(rmf.matched_trades_tx || 0) / Math.max(1, dailyRows.length || 30);
-    const userActionTxs = Number(rmf.deposit_tx || 0) + Number(rmf.withdraw_req_tx || 0) + Number(rmf.account_create_tx || 0);
+    const allVaultRows = getCompleteRealMarketsHistory();
+    const vaultRows = rmWin === '30d' ? allVaultRows.slice(-30) : rmWin === '90d' ? allVaultRows.slice(-90) : allVaultRows;
+    const vaultLatest = allVaultRows.length ? allVaultRows[allVaultRows.length - 1].balance_usd : 1472452;
+
+    const winSum = (rmf.window_summaries && rmf.window_summaries[rmWin]) || null;
+    const winDays = winSum ? Number(winSum.window_days || dailyRows.length || 30) : Number(rmf.window_days || dailyRows.length || 30);
+    const winRange = (winSum && Array.isArray(winSum.date_range_utc) && winSum.date_range_utc.length >= 2)
+      ? winSum.date_range_utc
+      : (dailyRows.length ? [dailyRows[0].d, dailyRows[dailyRows.length - 1].d] : (rmf.date_range_utc || ['—', '—']));
+    const winTotalPtbs = winSum ? Number(winSum.total_ptbs || 0) : Number(rmf.total_ptbs || 0);
+    const winCrankTx = winSum ? Number(winSum.pure_crank_oracle_tx || 0) : Number(rmf.pure_crank_oracle_tx || 0);
+    const winTradeTx = winSum ? Number(winSum.matched_trades_tx || 0) : Number(rmf.matched_trades_tx || 0);
+    const winLiqTx = winSum ? Number(winSum.liquidations_tx || 0) : Number(rmf.liquidations_tx || 0);
+    const winGasIota = winSum ? Number(winSum.gas_burned_iota || 0) : Number(rmf.gas_burned_iota || 0);
+    const winHumans = winSum ? Number(winSum.human_trader_wallets || 0) : Number(rmf.human_trader_wallets_30d || 0);
+    const winUserActions = winSum
+      ? Number(winSum.user_deposit_withdraw_tx || 0)
+      : (Number(rmf.deposit_tx || 0) + Number(rmf.withdraw_req_tx || 0) + Number(rmf.account_create_tx || 0));
+
+    const totalPtbsDen = Math.max(1, winTotalPtbs);
+    const crankPct = (winCrankTx / totalPtbsDen) * 100;
+    const tradePct = (winTradeTx / totalPtbsDen) * 100;
+    const tradesPerDay = winTradeTx / Math.max(1, dailyRows.length || winDays || 30);
+    const crankPct30 = (Number(rmf.pure_crank_oracle_tx || 0) / Math.max(1, Number(rmf.total_ptbs || 1))) * 100;
 
     const mode = STATE.rmChartMode;
     let chartSvg = '';
     let chartLegend = '';
     if (mode === 'vault') {
-      chartSvg = window.IOTA_CHARTS.renderRealMarketsVaultChart(vaultRows, { lang: STATE.lang });
+      chartSvg = window.IOTA_CHARTS.renderRealMarketsVaultChart(vaultRows, { lang: STATE.lang, windowLabel: rmWinLbl });
       chartLegend = '<span class="leg-item"><span class="leg-line" style="color:#1E40AF;"></span>' + escHtml(t('realMarkets.legendVault')) + '</span>';
     } else if (mode === 'humans') {
-      chartSvg = window.IOTA_CHARTS.renderRealMarketsForensicsChart(dailyRows, { mode: 'humans', lang: STATE.lang });
+      chartSvg = window.IOTA_CHARTS.renderRealMarketsForensicsChart(dailyRows, { mode: 'humans', lang: STATE.lang, windowLabel: rmWinLbl });
       chartLegend = '<span class="leg-item"><span class="ml-swatch" style="background:#15803D;"></span>' + escHtml(t('realMarkets.legendHumans')) + '</span>';
     } else {
-      chartSvg = window.IOTA_CHARTS.renderRealMarketsForensicsChart(dailyRows, { mode: 'trades_cranks', lang: STATE.lang });
+      chartSvg = window.IOTA_CHARTS.renderRealMarketsForensicsChart(dailyRows, { mode: 'trades_cranks', lang: STATE.lang, windowLabel: rmWinLbl });
       chartLegend =
         '<span class="leg-item"><span class="ml-swatch" style="background:#1E40AF;"></span>' + escHtml(t('realMarkets.legendTrades')) + '</span>' +
         '<span class="leg-item"><span class="leg-line dashed" style="color:#B45309;"></span>' + escHtml(t('realMarkets.legendCranks')) + '</span>';
@@ -5149,8 +5310,10 @@
     });
     const stagingMkt = rmf.secondary_staging || null;
     const topAccts = rmf.top_trading_accounts || [];
+    const rmAtWin = ['30d', '90d', 'all'].indexOf(STATE.rmAllTimeWin) !== -1 ? STATE.rmAllTimeWin : 'all';
+    const rmAtWinLbl = fmtWinBadgeLocalized(rmAtWin);
     const rmAllTimeVolSvg = (window.IOTA_CHARTS && typeof window.IOTA_CHARTS.renderAllTimeDexVolumeChart === 'function')
-      ? window.IOTA_CHARTS.renderAllTimeDexVolumeChart(STATE.data, { lang: STATE.lang, source: 'real_markets' })
+      ? window.IOTA_CHARTS.renderAllTimeDexVolumeChart(STATE.data, { lang: STATE.lang, source: 'real_markets', window: rmAtWin, windowDays: rmAtWin === '30d' ? 30 : rmAtWin === '90d' ? 90 : null })
       : '';
     const rmCoinSvg = (window.IOTA_CHARTS && typeof window.IOTA_CHARTS.renderRealMarketsCoinChart === 'function')
       ? window.IOTA_CHARTS.renderRealMarketsCoinChart(rmf.markets_breakdown || [], { lang: STATE.lang, metric: STATE.rmCoinMetric || 'volume' })
@@ -5201,7 +5364,14 @@
             : '') +
           (rmAllTimeVolSvg
             ? '<div class="chart-card" style="margin-bottom:20px;">' +
-                '<div class="tier2-top"><div class="mono" style="font-size:10px;letter-spacing:0.05em;color:#737373;">' + escHtml(t('wave4Addons.rmVolChartTitle')) + '</div></div>' +
+                '<div class="tier2-top">' +
+                  '<div class="mono" style="font-size:10px;letter-spacing:0.05em;color:#737373;">' + escHtml(rmAtWin === 'all' ? t('wave4Addons.rmVolChartTitle') : t('realMarkets.allTimeWinTitle', { win: rmAtWinLbl })) + '</div>' +
+                  '<div class="seg-toggle seg-toggle-sm" role="group" aria-label="REAL Markets volume timeframe" id="rm-alltime-window-toggle">' +
+                    '<button type="button" class="seg-btn ' + (rmAtWin === '30d' ? 'active' : '') + '" data-rm-alltime-win="30d">30D</button>' +
+                    '<button type="button" class="seg-btn ' + (rmAtWin === '90d' ? 'active' : '') + '" data-rm-alltime-win="90d">90D</button>' +
+                    '<button type="button" class="seg-btn ' + (rmAtWin === 'all' ? 'active' : '') + '" data-rm-alltime-win="all">ALL</button>' +
+                  '</div>' +
+                '</div>' +
                 rmAllTimeVolSvg +
               '</div>'
             : '') +
@@ -5304,7 +5474,7 @@
       facts: [
         { label: t('wave4Addons.rmKpiVol'), val: fmtCompactUsd(rmf.total_notional_usd_all_time || 0), sub: fmtInt(rmf.primary_markets_count || primaryMkts.length) + ' markets · all-time', cls: 'c-cobalt' },
         { label: 'USDT0 VAULT TVL', val: fmtCompactUsd(vaultLatest), sub: fmtInt(rmf.human_trader_wallets_30d) + ' human wallets (30D)', cls: 'c-emerald' },
-        { label: 'CRANK SHARE (30D)', val: fmtDec(crankPct, 1) + '%', sub: fmtCompactCount(rmf.matched_trades_tx) + ' matched trades', cls: 'c-ochre' }
+        { label: 'CRANK SHARE (30D)', val: fmtDec(crankPct30, 1) + '%', sub: fmtCompactCount(rmf.matched_trades_tx) + ' matched trades', cls: 'c-ochre' }
       ],
       chartKind: 'realmarkets',
       htrId: 'rm-main',
@@ -5370,20 +5540,27 @@
         rmOpenerHtml +
         wave4RmSectionHtml +
 
-        /* [ 02 ] 30D BOT VS HUMAN FORENSICS CHART */
+        /* [ 02 ] MULTI-HORIZON BOT VS HUMAN FORENSICS CHART */
         '<div class="section-block compact-gap" id="rm-chart-section">' +
           '<div class="sec-head">' +
             '<div>' +
-              '<div class="sec-kicker">' + escHtml(t('realMarkets.chartKicker')) + '</div>' +
+              '<div class="sec-kicker">' + escHtml(t('realMarkets.chartKickerDyn', { winLong: rmWinLong })) + '</div>' +
               '<h2 class="sec-title">' + escHtml(t('realMarkets.chartTitle')) + '</h2>' +
             '</div>' +
-            '<div class="sec-right"><span>' + escHtml(t('realMarkets.subtitle', { start: rmf.date_range_utc[0], end: rmf.date_range_utc[1], days: rmf.window_days, pkgs: rmf.packages_tracked })) + '</span></div>' +
+            '<div class="sec-right controls-row">' +
+              '<span>' + escHtml(t('realMarkets.subtitle', { start: winRange[0], end: winRange[1], days: winDays, pkgs: rmf.packages_tracked })) + '</span>' +
+              '<div class="seg-toggle seg-toggle-sm" role="group" aria-label="REAL Markets forensics window" id="rm-forensics-window-toggle">' +
+                '<button type="button" class="seg-btn ' + (rmWin === '30d' ? 'active' : '') + '" data-rm-window="30d">30D</button>' +
+                '<button type="button" class="seg-btn ' + (rmWin === '90d' ? 'active' : '') + '" data-rm-window="90d">90D</button>' +
+                '<button type="button" class="seg-btn ' + (rmWin === 'all' ? 'active' : '') + '" data-rm-window="all">ALL</button>' +
+              '</div>' +
+            '</div>' +
           '</div>' +
           '<div class="scorecard-grid-4" id="rm-kpi-grid" style="margin-bottom:20px;">' +
-            '<div class="score-card accent-ochre"><div class="score-kicker">' + escHtml(t('realMarkets.kpi1Label')) + '</div><div class="score-val">' + fmtCompactCount(rmf.total_ptbs) + '</div><div class="score-sub">' + escHtml(t('realMarkets.kpi1Sub', { exact: fmtInt(rmf.total_ptbs), burn: fmtBurnIota(rmf.gas_burned_iota) })) + '</div></div>' +
-            '<div class="score-card"><div class="score-kicker">' + escHtml(t('realMarkets.kpi2Label')) + '</div><div class="score-val c-ochre">' + fmtCompactCount(rmf.pure_crank_oracle_tx) + '</div><div class="score-sub">' + escHtml(t('realMarkets.kpi2Sub', { pct: fmtDec(crankPct, 1) })) + '</div></div>' +
-            '<div class="score-card accent-cobalt"><div class="score-kicker">' + escHtml(t('realMarkets.kpi3Label')) + '</div><div class="score-val c-cobalt">' + fmtCompactCount(rmf.matched_trades_tx) + '</div><div class="score-sub">' + escHtml(t('realMarkets.kpi3Sub', { pct: fmtDec(tradePct, 1), daily: fmtCompactCount(tradesPerDay), liqs: fmtInt(rmf.liquidations_tx) })) + '</div></div>' +
-            '<div class="score-card accent-emerald"><div class="score-kicker">' + escHtml(t('realMarkets.kpi4Label')) + '</div><div class="score-val c-emerald">' + fmtInt(rmf.human_trader_wallets_30d) + '</div><div class="score-sub">' + escHtml(t('realMarkets.kpi4Sub', { actions: fmtInt(userActionTxs) })) + '</div></div>' +
+            '<div class="score-card accent-ochre"><div class="score-kicker">' + escHtml(t('realMarkets.kpi1LabelDyn', { win: rmWinLbl })) + '</div><div class="score-val">' + fmtCompactCount(winTotalPtbs) + '</div><div class="score-sub">' + escHtml(t('realMarkets.kpi1Sub', { exact: fmtInt(winTotalPtbs), burn: fmtBurnIota(winGasIota) })) + '</div></div>' +
+            '<div class="score-card"><div class="score-kicker">' + escHtml(t('realMarkets.kpi2Label')) + '</div><div class="score-val c-ochre">' + fmtCompactCount(winCrankTx) + '</div><div class="score-sub">' + escHtml(t('realMarkets.kpi2Sub', { pct: fmtDec(crankPct, 1) })) + '</div></div>' +
+            '<div class="score-card accent-cobalt"><div class="score-kicker">' + escHtml(t('realMarkets.kpi3Label')) + '</div><div class="score-val c-cobalt">' + fmtCompactCount(winTradeTx) + '</div><div class="score-sub">' + escHtml(t('realMarkets.kpi3Sub', { pct: fmtDec(tradePct, 1), daily: fmtCompactCount(tradesPerDay), liqs: fmtInt(winLiqTx) })) + '</div></div>' +
+            '<div class="score-card accent-emerald"><div class="score-kicker">' + escHtml(t('realMarkets.kpi4Label')) + '</div><div class="score-val c-emerald">' + fmtInt(winHumans) + '</div><div class="score-sub">' + escHtml(t('realMarkets.kpi4Sub', { actions: fmtInt(winUserActions) })) + '</div></div>' +
           '</div>' +
           '<div class="tvl-mode-bar">' +
             '<div class="seg-toggle" role="group" aria-label="REAL Markets forensics chart mode" id="rm-chart-mode-toggle">' +
@@ -5420,7 +5597,7 @@
     const flows = STATE.data.sentio_historical.cex_flows;
     const winKey = STATE.cexWindow;
     const winLabel = winDisplayLabel(winKey);
-    const summary = flows['summary_' + winKey] || flows.summary_30d;
+    const summary = getCexSummary(winKey);
 
     const exById = {};
     (cust.exchanges || []).forEach(function (e) { exById[e.id] = e; });
@@ -5770,6 +5947,7 @@
           '<button type="button" class="seg-btn ' + (winKey === '30d' ? 'active' : '') + '" data-cex-win="30d">30D</button>' +
           '<button type="button" class="seg-btn ' + (winKey === '90d' ? 'active' : '') + '" data-cex-win="90d">90D</button>' +
           '<button type="button" class="seg-btn ' + (winKey === '180d' ? 'active' : '') + '" data-cex-win="180d">180D</button>' +
+          '<button type="button" class="seg-btn ' + (winKey === 'all' ? 'active' : '') + '" data-cex-win="all">ALL</button>' +
         '</div>'
     });
 
@@ -6128,11 +6306,13 @@
 
     const ww = STATE.data.sentio_historical.whale_watcher || {};
     const partial = getPartialTodayUtc();
-    const wWin = STATE.whaleFlowWindow;
+    const wWin = ['30d', '90d', '180d'].indexOf(STATE.whaleFlowWindow) !== -1 ? STATE.whaleFlowWindow : '30d';
     const wWinLbl = wWin.toUpperCase();
-    const sum = wWin === '90d' ? (ww.summary_90d || {}) : (ww.summary_30d || {});
-    const allDaily = (ww.daily_90d || []).filter(function (r) { return !partial || r.d !== partial; });
-    const flowDaily = wWin === '90d' ? allDaily : allDaily.slice(-30);
+    const sum = wWin === '180d' ? (ww.summary_180d || ww.summary_90d || {}) : wWin === '90d' ? (ww.summary_90d || {}) : (ww.summary_30d || {});
+    const sumAll = ww.summary_all || null;
+    const srcDaily = (Array.isArray(ww.daily_180d) && ww.daily_180d.length) ? ww.daily_180d : (ww.daily_90d || []);
+    const allDaily = srcDaily.filter(function (r) { return !partial || r.d !== partial; });
+    const flowDaily = wWin === '180d' ? allDaily.slice(-180) : wWin === '90d' ? allDaily.slice(-90) : allDaily.slice(-30);
 
     const verdict = sum.verdict || (wWin === '90d' ? ww.verdict_90d : ww.verdict_30d) || 'MIXED_BALANCED';
     let verdictCls = 'is-mixed';
@@ -6236,6 +6416,7 @@
         '<div class="seg-toggle" role="group" aria-label="Whale flow window" id="whale-flow-win-toggle">' +
           '<button type="button" class="seg-btn ' + (wWin === '30d' ? 'active' : '') + '" data-whale-flow-win="30d">30D</button>' +
           '<button type="button" class="seg-btn ' + (wWin === '90d' ? 'active' : '') + '" data-whale-flow-win="90d">90D</button>' +
+          '<button type="button" class="seg-btn ' + (wWin === '180d' ? 'active' : '') + '" data-whale-flow-win="180d">180D</button>' +
         '</div>'
     });
 
@@ -6313,8 +6494,18 @@
               end: flowDaily.length ? flowDaily[flowDaily.length - 1].d : '—'
             })) + '</div>' +
           '</div>' +
-          window.IOTA_CHARTS.renderWhaleFlowChart(flowDaily, { lang: STATE.lang }) +
-          '<div class="chart-footnote"><span>' + escHtml(t('whales.chartNote')) + '</span></div>' +
+          window.IOTA_CHARTS.renderWhaleFlowChart(flowDaily, { lang: STATE.lang, windowLabel: wWinLbl }) +
+          '<div class="chart-footnote"><span>' + escHtml(t('whales.chartNote')) + '</span>' +
+            (sumAll && sumAll.date_range_utc
+              ? ' <span><strong>' + escHtml(t('whales.allTimeContext', {
+                  start: sumAll.date_range_utc[0],
+                  end: sumAll.date_range_utc[1],
+                  net: fmtCompactIota(sumAll.whale_to_cex_net_iota, true),
+                  w2c: fmtCompactIota(sumAll.whale_to_cex_iota, false),
+                  c2w: fmtCompactIota(sumAll.cex_to_whale_iota, false)
+                })) + '</strong></span>'
+              : '') +
+          '</div>' +
         '</div>' +
       '</div>' +
 
@@ -9080,7 +9271,7 @@
           '<div class="chart-card" style="margin-bottom:26px;">' +
             '<div class="tier2-top">' +
               '<div class="mono" style="font-size:11px;letter-spacing:0.05em;color:#525252;">' + escHtml(t('defi.brChartTitle', { win: bWinLbl })) + '</div>' +
-              '<div class="seg-toggle seg-toggle-sm" role="group" aria-label="USDT0 bridge window">' +
+              '<div class="seg-toggle seg-toggle-sm" role="group" aria-label="USDT0 bridge window" id="usdt0-window-toggle">' +
                 '<button type="button" class="seg-btn ' + (bWin === '30d' ? 'active' : '') + '" data-bridge-win="30d">30D</button>' +
                 '<button type="button" class="seg-btn ' + (bWin === '90d' ? 'active' : '') + '" data-bridge-win="90d">90D</button>' +
                 '<button type="button" class="seg-btn ' + (bWin === 'all' ? 'active' : '') + '" data-bridge-win="all">ALL</button>' +
@@ -9553,6 +9744,12 @@
       const as = na.active_senders || {};
       const md = na.move_deployments || {};
       const gp = na.gas_percentiles || {};
+      const txe = na.tx_economics || {};
+      const txWin = ['30d', '90d', '180d'].indexOf(STATE.txEconWin) !== -1 ? STATE.txEconWin : '90d';
+      const txWinLbl = fmtWinBadgeLocalized(txWin);
+      const txWinDays = txWin === '30d' ? 30 : txWin === '180d' ? 180 : 90;
+      const txWinSum = txe['window_' + txWin] || txe.window_90d || txe.window_30d || {};
+      const txWinRange = Array.isArray(txWinSum.date_range_utc) ? txWinSum.date_range_utc : ['—', '—'];
       const aMode = STATE.adoptionChartMode === 'deploys' ? 'deploys' : 'wallets';
       const adoptSvg = (window.IOTA_CHARTS && typeof window.IOTA_CHARTS.renderAdoptionMomentumChart === 'function')
         ? window.IOTA_CHARTS.renderAdoptionMomentumChart(STATE.data, {
@@ -9560,7 +9757,17 @@
             mode: aMode,
             scope: STATE.dauScope || 'organic',
             cadence: STATE.dauCadence || 'daily',
-            windowDays: Number(STATE.dauWinDays || 30)
+            windowDays: (STATE.dauCadence === 'weekly') ? (Number(STATE.dauWinWeeks || 26) === 26 ? 180 : 90) : Number(STATE.dauWinDays || 30),
+            windowWeeks: Number(STATE.dauWinWeeks || 26),
+            window: (STATE.dauCadence === 'weekly') ? (Number(STATE.dauWinWeeks || 26) + 'w') : (Number(STATE.dauWinDays || 30) + 'd')
+          })
+        : '';
+      const txEconSvg = (window.IOTA_CHARTS && typeof window.IOTA_CHARTS.renderAdoptionMomentumChart === 'function')
+        ? window.IOTA_CHARTS.renderAdoptionMomentumChart(STATE.data, {
+            lang: STATE.lang,
+            mode: 'tx_economics',
+            window: txWin,
+            windowDays: txWinDays
           })
         : '';
       const gasSvg = (window.IOTA_CHARTS && typeof window.IOTA_CHARTS.renderGasPercentilesChart === 'function')
@@ -9620,6 +9827,28 @@
               adoptSvg +
             '</div>' +
           '</div>' +
+          '<div class="section-block compact-gap" id="wallets-txecon-section">' +
+            '<div class="sec-head">' +
+              '<div><div class="sec-kicker">' + escHtml(t('deepdives.wallets.txEconKicker')) + '</div><h2 class="sec-title">' + escHtml(t('deepdives.wallets.txEconTitle', { win: txWinLbl })) + '</h2></div>' +
+              '<div class="sec-right controls-row">' +
+                '<div class="seg-toggle seg-toggle-sm" role="group" aria-label="TX economics timeframe" id="txecon-window-toggle">' +
+                  '<button type="button" class="seg-btn ' + (txWin === '30d' ? 'active' : '') + '" data-txecon-win="30d">30D</button>' +
+                  '<button type="button" class="seg-btn ' + (txWin === '90d' ? 'active' : '') + '" data-txecon-win="90d">90D</button>' +
+                  '<button type="button" class="seg-btn ' + (txWin === '180d' ? 'active' : '') + '" data-txecon-win="180d">180D</button>' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="scorecard-grid-4" id="txecon-kpi-grid" style="margin-bottom:16px;">' +
+              '<div class="score-card accent-emerald"><div class="score-kicker">' + escHtml(t('deepdives.wallets.txEconKpi1', { win: txWinLbl })) + '</div><div class="score-val c-emerald">' + fmtDec(txWinSum.ptb_success_rate_pct || 0, 2) + '%</div><div class="score-sub">' + fmtCompactCount(txWinSum.ptb_success_tx || 0) + ' / ' + fmtCompactCount(txWinSum.fee_paying_ptb_tx || 0) + ' PTBs</div></div>' +
+              '<div class="score-card accent-cobalt"><div class="score-kicker">' + escHtml(t('deepdives.wallets.txEconKpi2', { win: txWinLbl })) + '</div><div class="score-val c-cobalt">' + fmtDec(txWinSum.gasless_ptb_pct || 0, 2) + '%</div><div class="score-sub">' + fmtCompactCount(txWinSum.gasless_ptb_tx || 0) + ' gas-sponsored PTBs</div></div>' +
+              '<div class="score-card accent-teal"><div class="score-kicker">' + escHtml(t('deepdives.wallets.txEconKpi3')) + '</div><div class="score-val">' + fmtDec(txWinSum.avg_daily_ptb_tps || 0, 2) + '<span class="score-unit">/ ' + fmtDec(txWinSum.peak_daily_ptb_tps || 0, 2) + '</span></div><div class="score-sub">Peak ' + escHtml(txWinSum.peak_ptb_day_utc || '—') + ' · Total ' + fmtDec(txWinSum.avg_daily_total_tps || 0, 1) + ' TPS</div></div>' +
+              '<div class="score-card accent-ochre"><div class="score-kicker">' + escHtml(t('deepdives.wallets.txEconKpi4')) + '</div><div class="score-val">' + fmtDec(txWinSum.median_comp_gas_iota || 0, 4) + '<span class="score-unit">IOTA</span></div><div class="score-sub">P95: ' + fmtDec(txWinSum.p95_comp_gas_iota || 0, 4) + ' IOTA ($' + fmtDec(txWinSum.median_comp_gas_usd || 0, 5) + ')</div></div>' +
+            '</div>' +
+            '<div class="chart-card">' +
+              txEconSvg +
+              '<div class="chart-footnote"><span>' + escHtml(t('deepdives.wallets.txEconChartNote', { start: txWinRange[0], end: txWinRange[1], days: txWinSum.days_covered || txWinDays })) + '</span></div>' +
+            '</div>' +
+          '</div>' +
           '<div class="section-block compact-gap" id="wallets-gas-percentiles-section">' +
             '<div class="sec-head">' +
               '<div><div class="sec-kicker">' + escHtml(t('deepdives.wallets.gasKicker')) + '</div><h2 class="sec-title">' + escHtml(t('deepdives.wallets.gasTitle')) + '</h2></div>' +
@@ -9658,6 +9887,16 @@
     /* 6. #network/gasless-ux */
     if (route === '#network/gasless-ux') {
       const gs30 = gs.summary_30d || {};
+      const gChartWin = ['30d', '90d', '180d', 'all'].indexOf(STATE.gaslessChartWin) !== -1 ? STATE.gaslessChartWin : '90d';
+      const gChartWinLbl = fmtWinBadgeLocalized(gChartWin);
+      const gChartDays = gChartWin === '30d' ? 30 : gChartWin === '90d' ? 90 : gChartWin === '180d' ? 180 : null;
+      const gsChartSum = gChartWin === '30d'
+        ? gs30
+        : gChartWin === '90d'
+          ? (gs.summary_90d || gs30)
+          : gChartWin === '180d'
+            ? (gs.summary_180d || gs30)
+            : (gs.summary_all_time || gs30);
       const gWin = STATE.gaslessWin || '30d';
       const gWinLbl = winDisplayLabel(gWin);
       const rawRows = ((gs.by_project_windows && gs.by_project_windows[gWin]) || gs.by_project || []).map(function (r) {
@@ -9679,7 +9918,7 @@
         return (Number(a[col] || 0) - Number(b[col] || 0)) * dir;
       });
       const gaslessSvg = (window.IOTA_CHARTS && typeof window.IOTA_CHARTS.renderAdoptionMomentumChart === 'function')
-        ? window.IOTA_CHARTS.renderAdoptionMomentumChart(STATE.data, { lang: STATE.lang, mode: 'gasless' })
+        ? window.IOTA_CHARTS.renderAdoptionMomentumChart(STATE.data, { lang: STATE.lang, mode: 'gasless', window: gChartWin, windowDays: gChartDays })
         : '';
 
       const allSponsors = gs.top_sponsors || [];
@@ -9695,14 +9934,31 @@
             facts: [
               { label: t('deepdives.gasless.kpiRw'), val: fmtDec(gs30.real_world_gasless_pct, 2) + '%', sub: fmtInt(gs30.real_world_gasless_tx) + ' sponsored RW TXs', cls: 'c-emerald' },
               { label: t('deepdives.gasless.kpiSub'), val: fmtUsd(gs.real_world_30d_subsidy_usd || 40.26, 2), sub: fmtIota(gs.real_world_30d_subsidy_iota || 1664, 0) + ' / 30D', cls: 'c-ochre' },
-              { label: t('deepdives.gasless.kpiMainnet'), val: fmtDec(gs30.gasless_ptb_pct, 2) + '%', sub: 'Organic ' + fmtDec(gs30.organic_gasless_pct, 1) + '%', cls: 'c-cobalt' }
+              { label: t('deepdives.gasless.kpiMainnetDyn', { win: gChartWinLbl }), val: fmtDec(gsChartSum.gasless_ptb_pct, 2) + '%', sub: 'Organic ' + fmtDec(gsChartSum.organic_gasless_pct, 1) + '%', cls: 'c-cobalt' }
             ],
             chartKind: 'gasless',
             htrId: 'dd-gasless',
             htrTake: t('w7.htr.gaslessTake'),
             htrBody: t('w7.htr.gaslessBody')
           }) +
-          '<div class="chart-card" style="margin-bottom:26px;">' + gaslessSvg + '</div>' +
+          '<div class="section-block compact-gap" id="gasless-chart-section">' +
+            '<div class="sec-head">' +
+              '<div><div class="sec-kicker">' + escHtml(t('deepdives.gasless.chartKicker', { win: gChartWinLbl })) + '</div><h2 class="sec-title">' + escHtml(t('deepdives.gasless.chartTitle', { win: gChartWinLbl })) + '</h2></div>' +
+              '<div class="sec-right controls-row">' +
+                '<div class="seg-toggle seg-toggle-sm" role="group" aria-label="Gasless chart timeframe" id="gasless-window-toggle">' +
+                  '<button type="button" class="seg-btn ' + (gChartWin === '30d' ? 'active' : '') + '" data-gasless-chart-win="30d">30D</button>' +
+                  '<button type="button" class="seg-btn ' + (gChartWin === '90d' ? 'active' : '') + '" data-gasless-chart-win="90d">90D</button>' +
+                  '<button type="button" class="seg-btn ' + (gChartWin === '180d' ? 'active' : '') + '" data-gasless-chart-win="180d">180D</button>' +
+                  '<button type="button" class="seg-btn ' + (gChartWin === 'all' ? 'active' : '') + '" data-gasless-chart-win="all">ALL</button>' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="chart-card" style="margin-bottom:26px;">' +
+              '<div class="tier2-top"><div class="mono" style="font-size:10.5px;letter-spacing:0.04em;color:#525252;">' + escHtml(t('deepdives.gasless.chartMeta', { allPct: fmtDec(gsChartSum.gasless_ptb_pct, 2), orgPct: fmtDec(gsChartSum.organic_gasless_pct, 2), spon: fmtCompactCount(gsChartSum.gasless_ptb_tx || 0), tot: fmtCompactCount(gsChartSum.fee_paying_ptb_tx || 0) })) + '</div></div>' +
+              gaslessSvg +
+              (gChartWin === 'all' ? '<div class="chart-footnote"><span>' + escHtml(t('deepdives.gasless.chartAllNote')) + '</span></div>' : '') +
+            '</div>' +
+          '</div>' +
           '<div class="section-block compact-gap">' +
             '<div class="sec-head">' +
               '<div><div class="sec-kicker">' + escHtml(t('deepdives.gasless.whoUsesKicker')) + '</div><h2 class="sec-title">' + escHtml(t('deepdives.gasless.whoUsesTitle', { win: gWinLbl })) + '</h2></div>' +
@@ -10541,6 +10797,15 @@
         }
         return;
       }
+      const heroWinBtn = e.target.closest('[data-hero-window]');
+      if (heroWinBtn) {
+        const nextW = heroWinBtn.getAttribute('data-hero-window');
+        if (nextW && STATE.heroLens && STATE.heroWindows) {
+          STATE.heroWindows[STATE.heroLens] = nextW;
+          setHeroLensInPlace(STATE.heroLens);
+        }
+        return;
+      }
       const heroLensEl = e.target.closest('[data-hero-lens]');
       if (heroLensEl && !heroLensEl.classList.contains('hero-leader-line')) {
         const nextLens = heroLensEl.getAttribute('data-hero-lens');
@@ -10760,6 +11025,22 @@
         }
         return;
       }
+      const dauWeeksBtn = e.target.closest('[data-dau-weeks]');
+      if (dauWeeksBtn) {
+        STATE.dauWinWeeks = parseInt(dauWeeksBtn.getAttribute('data-dau-weeks'), 10) || 26;
+        if (STATE.activeDeepDive === '#network/wallets-builders') {
+          renderDeepDivePage();
+        } else {
+          renderOverview();
+        }
+        return;
+      }
+      const txEconWinBtn = e.target.closest('[data-txecon-win]');
+      if (txEconWinBtn) {
+        STATE.txEconWin = txEconWinBtn.getAttribute('data-txecon-win') || '90d';
+        renderDeepDivePage();
+        return;
+      }
 
       // Wave-4 Deep-Dive & REAL Markets Subpage Controls
       const rmCoinBtn = e.target.closest('[data-rm-coin-metric]');
@@ -10869,6 +11150,12 @@
         renderDeepDivePage();
         return;
       }
+      const gaslessChartWinBtn = e.target.closest('[data-gasless-chart-win]');
+      if (gaslessChartWinBtn) {
+        STATE.gaslessChartWin = gaslessChartWinBtn.getAttribute('data-gasless-chart-win') || '90d';
+        renderDeepDivePage();
+        return;
+      }
       const gaslessWinBtn = e.target.closest('[data-gasless-win]');
       if (gaslessWinBtn) {
         STATE.gaslessWin = gaslessWinBtn.getAttribute('data-gasless-win');
@@ -10944,6 +11231,18 @@
       const rmModeBtn = e.target.closest('[data-rm-mode]');
       if (rmModeBtn) {
         STATE.rmChartMode = rmModeBtn.getAttribute('data-rm-mode');
+        renderRealMarketsForensics();
+        return;
+      }
+      const rmWinBtn = e.target.closest('[data-rm-window]');
+      if (rmWinBtn) {
+        STATE.rmForensicsWin = rmWinBtn.getAttribute('data-rm-window') || 'all';
+        renderRealMarketsForensics();
+        return;
+      }
+      const rmAtWinBtn = e.target.closest('[data-rm-alltime-win]');
+      if (rmAtWinBtn) {
+        STATE.rmAllTimeWin = rmAtWinBtn.getAttribute('data-rm-alltime-win') || 'all';
         renderRealMarketsForensics();
         return;
       }

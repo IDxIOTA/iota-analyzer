@@ -799,7 +799,7 @@
       const vc = yBoundCum * f;
       const y = yDaily(vd);
       const isZero = f === 0;
-      gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (isZero ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
+      gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (isZero ? '#000000' : '#ECECEC') + '" stroke-width="1"/>';
       gridSvg += '<text x="' + (padL - 7) + '" y="' + (y + 3.2).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="' + (isZero ? '#000000' : '#737373') + '">' + fmtSignedAxis(vd) + '</text>';
       if (f === 1 || f === 0 || f === -1) {
         gridSvg += '<text x="' + (w - padR + 7) + '" y="' + (y + 3.2).toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="' + (isZero ? '#000000' : '#1E40AF') + '">' + fmtSignedAxis(vc) + '</text>';
@@ -834,8 +834,11 @@
 
     const xIdx = pickLabelIndices(n, 5);
     let xSvg = '';
+    let lastTickX = -999;
     xIdx.forEach(function (i) {
       const x = xPos(i);
+      if (x - lastTickX < 62) return;
+      lastTickX = x;
       xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#737373">' + fmtDateAxis(dailyRows[i].day_utc, false) + '</text>';
     });
 
@@ -967,7 +970,7 @@
       const vc = yBoundCum * f;
       const y = yDaily(vd);
       const isZ = f === 0;
-      gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (isZ ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
+      gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (isZ ? '#000000' : '#ECECEC') + '" stroke-width="1"/>';
       gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" fill="' + (isZ ? '#000000' : '#737373') + '">' + fmtSignedAxis(vd) + '</text>';
       if (f === 1 || f === 0 || f === -1) {
         gridSvg += '<text x="' + (w - padR + 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="11" fill="' + (isZ ? '#000000' : '#1E40AF') + '">' + fmtSignedAxis(vc) + '</text>';
@@ -977,7 +980,7 @@
     gridSvg += '<text x="' + padL + '" y="14" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#DC2626">↑ WHALE → CEX (+ SELL-SIDE DEPOSIT)</text>';
     gridSvg += '<text x="' + (w - padR) + '" y="14" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#15803D">↓ CEX → WHALE (− OFF-EXCHANGE ACCUMULATION)</text>';
 
-    const stemW = n <= 35 ? 4.2 : 2.1;
+    const stemW = n <= 35 ? 4.2 : n <= 105 ? 2.1 : 1.5;
     let stemsSvg = '';
     const cumPts = [];
     rows.forEach(function (r, i) {
@@ -999,8 +1002,11 @@
 
     const xIdx = pickLabelIndices(n, 7);
     let xSvg = '';
+    let lastWhaleTickX = -999;
     xIdx.forEach(function (i) {
       const x = xPos(i);
+      if (x - lastWhaleTickX < 74) return;
+      lastWhaleTickX = x;
       xSvg += '<line x1="' + x.toFixed(1) + '" y1="' + (padT + plotH) + '" x2="' + x.toFixed(1) + '" y2="' + (padT + plotH + 4) + '" stroke="#000000" stroke-width="1"/>';
       xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" fill="#737373">' + fmtDateAxis(rows[i].d, false) + '</text>';
     });
@@ -1128,12 +1134,14 @@
   }
 
   /* ------------------------------------------------------------------------
-     4D. REAL Markets Forensics 30D Chart (#real-markets)
+     4D. REAL Markets Multi-Horizon Forensics Chart (#real-markets: 30D|90D|ALL)
          Modes: 'trades_cranks' (dual-axis trades + cranks) | 'humans'
      ------------------------------------------------------------------------ */
   function renderRealMarketsForensicsChart(dailyRows, opts) {
     const mode = (opts && opts.mode) || 'trades_cranks';
     const lang = (opts && opts.lang) || 'en';
+    const isDe = lang === 'de';
+    const winLabel = (opts && opts.windowLabel) ? String(opts.windowLabel).trim() : '';
     const isHumans = mode === 'humans';
     const w = 1080;
     const h = 252;
@@ -1172,7 +1180,7 @@
     for (let t = 0; t <= steps; t++) {
       const vl = (yMaxLeft / steps) * t;
       const y = yLeft(vl);
-      gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
+      gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#000000' : '#ECECEC') + '" stroke-width="1"/>';
       gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="' + (isHumans ? '#15803D' : '#1E40AF') + '">' + (isHumans ? fmtInt(vl) : fmtCompactAxis(vl)) + '</text>';
       if (!isHumans) {
         const vr = (yMaxRight / steps) * t;
@@ -1180,15 +1188,17 @@
       }
     }
 
+    const winSuffix = winLabel ? (' · ' + winLabel.toUpperCase()) : '';
     if (isHumans) {
-      gridSvg += '<text x="' + padL + '" y="14" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#15803D">ACTIVE HUMAN TRADER WALLETS / DAY</text>';
+      gridSvg += '<text x="' + padL + '" y="14" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#15803D">' + escText((isDe ? 'AKTIVE MENSCHLICHE TRADER-WALLETS / TAG' : 'ACTIVE HUMAN TRADER WALLETS / DAY') + winSuffix) + '</text>';
     } else {
-      gridSvg += '<text x="' + padL + '" y="14" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#1E40AF">MATCHED ON-CHAIN TRADES / DAY</text>';
-      gridSvg += '<text x="' + (w - padR) + '" y="14" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#B45309">PURE CRANKS &amp; ORACLES / DAY</text>';
+      gridSvg += '<text x="' + padL + '" y="14" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#1E40AF">' + escText((isDe ? 'GEMATCHTE ON-CHAIN TRADES / TAG' : 'MATCHED ON-CHAIN TRADES / DAY') + winSuffix) + '</text>';
+      gridSvg += '<text x="' + (w - padR) + '" y="14" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#B45309">' + escText(isDe ? 'REINE CRANKS & ORACLES / TAG' : 'PURE CRANKS & ORACLES / DAY') + '</text>';
     }
 
     const slotW = plotW / n;
-    const barW = Math.max(8, slotW * 0.54);
+    const barW = n <= 35 ? Math.max(8, slotW * 0.54) : n <= 105 ? Math.max(3.2, slotW * 0.62) : Math.max(2, slotW * 0.66);
+    const useBarStroke = n <= 45;
     const leftColor = isHumans ? '#15803D' : '#1E40AF';
     const leftPts = [];
     const rightPts = [];
@@ -1201,7 +1211,7 @@
       rightPts.push([cx, yRight(rightVals[i])]);
       if (leftVals[i] > 0) {
         const bh = Math.max(1.5, (padT + plotH) - yl);
-        barsSvg += '<rect x="' + (cx - barW / 2).toFixed(1) + '" y="' + yl.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + bh.toFixed(1) + '" fill="' + leftColor + '" fill-opacity="0.22" stroke="' + leftColor + '" stroke-width="1"/>';
+        barsSvg += '<rect x="' + (cx - barW / 2).toFixed(1) + '" y="' + yl.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + bh.toFixed(1) + '" fill="' + leftColor + '" fill-opacity="' + (useBarStroke ? '0.22' : '0.32') + '"' + (useBarStroke ? (' stroke="' + leftColor + '" stroke-width="1"') : '') + '/>';
       }
     });
 
@@ -1214,8 +1224,11 @@
 
     const xIdx = pickLabelIndices(n, 7);
     let xSvg = '';
+    let lastRmTickX = -999;
     xIdx.forEach(function (i) {
       const x = xPos(i);
+      if (x - lastRmTickX < 74) return;
+      lastRmTickX = x;
       xSvg += '<line x1="' + x.toFixed(1) + '" y1="' + (padT + plotH) + '" x2="' + x.toFixed(1) + '" y2="' + (padT + plotH + 4) + '" stroke="#000000" stroke-width="1"/>';
       xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" fill="#737373">' + fmtDateAxis(dailyRows[i].d, false) + '</text>';
     });
@@ -1226,13 +1239,16 @@
       const rx = Math.max(padL, cx - slotW / 2);
       const rw = Math.min(w - padR, cx + slotW / 2) - rx;
       const tipRows = [
-        [lang === 'de' ? 'Gematchte Trades' : 'Matched Trades', fmtInt(r.matched_trades_tx) + ' TX', '#1E40AF'],
-        [lang === 'de' ? 'Reine Cranks & Oracles' : 'Pure Cranks & Oracles', fmtInt(r.pure_crank_tx) + ' TX', '#B45309'],
-        [lang === 'de' ? 'Gesamte PTBs' : 'Total PTBs', fmtInt(r.total_tx) + ' TX', '#000000'],
-        [lang === 'de' ? 'Aktive menschl. Wallets' : 'Active Human Wallets', fmtInt(r.active_human_wallets), '#15803D'],
-        [lang === 'de' ? 'Ein-/Auszahlungs-TX' : 'Deposit / Withdraw TX', fmtInt(r.user_deposit_withdraw_tx) + ' TX', '#0F766E'],
-        [lang === 'de' ? 'Gas Verbrannt' : 'Gas Burned', '🔥 ' + fmtIotaExact(r.gas_burned_iota, 1), '#4A4A4A']
+        [isDe ? 'Gematchte Trades' : 'Matched Trades', fmtInt(r.matched_trades_tx) + ' TX', '#1E40AF'],
+        [isDe ? 'Reine Cranks & Oracles' : 'Pure Cranks & Oracles', fmtInt(r.pure_crank_tx) + ' TX', '#B45309'],
+        [isDe ? 'Gesamte PTBs' : 'Total PTBs', fmtInt(r.total_tx) + ' TX', '#000000'],
+        [isDe ? 'Aktive menschl. Wallets' : 'Active Human Wallets', fmtInt(r.active_human_wallets), '#15803D'],
+        [isDe ? 'Ein-/Auszahlungs-TX' : 'Deposit / Withdraw TX', fmtInt(r.user_deposit_withdraw_tx) + ' TX', '#0F766E']
       ];
+      if (r.liquidations_tx != null) {
+        tipRows.push([isDe ? 'Liquidationen' : 'Liquidations', fmtInt(r.liquidations_tx) + ' TX', Number(r.liquidations_tx) > 0 ? '#DC2626' : '#737373']);
+      }
+      tipRows.push([isDe ? 'Gas Verbrannt' : 'Gas Burned', '🔥 ' + fmtIotaExact(r.gas_burned_iota, 1), '#4A4A4A']);
       hitsSvg +=
         '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(formatDateWithWeekday(r.d, lang)) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
           '<rect x="' + rx.toFixed(2) + '" y="' + padT + '" width="' + Math.max(1.5, rw).toFixed(2) + '" height="' + plotH + '" fill="transparent"/>' +
@@ -1241,8 +1257,9 @@
         '</g>';
     });
 
+    const ariaLbl = 'REAL Markets ' + (winLabel || (n + 'D')) + ' Forensics Chart';
     return (
-      '<svg class="chart-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="REAL Markets 30D Forensics Chart">' +
+      '<svg class="chart-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="' + escAttr(ariaLbl) + '">' +
         gridSvg +
         barsSvg +
         linesSvg +
@@ -1998,8 +2015,11 @@
 
     const xIdx = pickLabelIndices(n, 7);
     let xSvg = '';
+    let lastVaultTickX = -999;
     xIdx.forEach(function (i) {
       const x = xPos(i);
+      if (x - lastVaultTickX < 74) return;
+      lastVaultTickX = x;
       xSvg += '<line x1="' + x.toFixed(1) + '" y1="' + (padT + plotH) + '" x2="' + x.toFixed(1) + '" y2="' + (padT + plotH + 4) + '" stroke="#000000" stroke-width="1"/>';
       xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#737373">' + fmtDateAxis(rows[i].d, false) + '</text>';
     });
@@ -3193,23 +3213,32 @@
       return svgHtml;
     }
 
-    /* ----- MODE 1: WALLETS (Wave-5 Sustainable DAU / WAU Stacked + 7D MA) -----
+    /* ----- MODE 1: WALLETS (Wave-5/8 Sustainable DAU / WAU Stacked + 7D MA) -----
          opts.scope:      'organic' (default) | 'all_non_hft'
          opts.cadence:    'daily'   (default) | 'weekly'
-         opts.windowDays: 30 | 90   (daily mode; reads daily_90d w/ daily_30d fallback)
+         opts.windowDays: 30 | 90 | 180 (or opts.window: '30d'|'90d'|'180d'|'26w')
        ------------------------------------------------------------------------ */
     if (mode === 'wallets') {
       const as = na.active_senders || {};
       const scope = (opts && opts.scope === 'all_non_hft') ? 'all_non_hft' : 'organic';
       const cadence = (opts && opts.cadence === 'weekly') ? 'weekly' : 'daily';
-      const winDays = Number((opts && opts.windowDays) || 30);
+      const rawWin = (opts && opts.window != null) ? String(opts.window).toLowerCase() : '';
+      const winDays = opts && opts.windowDays != null
+        ? Number(opts.windowDays)
+        : rawWin === '180d' || rawWin === '26w' ? 180
+        : rawWin === '90d' || rawWin === '13w' ? 90
+        : rawWin === 'all' ? 9999
+        : 30;
       const peakEv = as.organic_peak_event || null;
 
-      /* -- WEEKLY CADENCE (13W WAU STACKED BARS) -- */
+      /* -- WEEKLY CADENCE (13W | 26W WAU STACKED BARS) -- */
       if (cadence === 'weekly') {
-        const wRows = (Array.isArray(as.weekly_13w) && as.weekly_13w.length)
-          ? as.weekly_13w
-          : (Array.isArray(as.weekly_30d) ? as.weekly_30d : []);
+        const want26w = winDays >= 150 || rawWin === '26w' || rawWin === '180d' || rawWin === 'all' || Number((opts && opts.weeks) || 0) >= 20;
+        const wRows = (want26w && Array.isArray(as.weekly_26w) && as.weekly_26w.length)
+          ? as.weekly_26w
+          : (Array.isArray(as.weekly_13w) && as.weekly_13w.length)
+            ? as.weekly_13w
+            : (Array.isArray(as.weekly_30d) ? as.weekly_30d : []);
         if (!wRows.length) return wrapAndReturn('', 'Weekly Active Wallets Chart');
 
         const n = wRows.length;
@@ -3228,7 +3257,7 @@
         for (let t = 0; t <= 4; t++) {
           const v = (yMax / 4) * t;
           const y = yPosW(v);
-          gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
+          gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#000000' : '#ECECEC') + '" stroke-width="1"/>';
           gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" fill="' + (t === 0 ? '#000000' : '#737373') + '">' + fmtCompactAxis(v) + '</text>';
         }
         const wauLegSpans =
@@ -3238,12 +3267,12 @@
           (scope === 'all_non_hft'
             ? '<tspan fill="#A3A3A3"> · </tspan><tspan fill="#0F766E">■ TURINGCERTS</tspan>'
             : '') +
-          '<tspan fill="#737373" font-weight="400"> · WAU</tspan>';
+          '<tspan fill="#737373" font-weight="400"> · WAU (' + n + 'W)</tspan>';
         gridSvg += '<text x="' + padL + '" y="16" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600">' + wauLegSpans + '</text>';
         gridSvg += '<text x="' + (w - padR) + '" y="16" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#737373">' + escText(isDe ? 'GESTRICHELT = TEILWOCHE (<7T)' : 'DASHED OUTLINE = PARTIAL EDGE WEEK (<7D)') + '</text>';
 
         const slotW = plotW / n;
-        const barW = Math.max(14, Math.min(44, slotW * 0.64));
+        const barW = Math.max(8, Math.min(44, slotW * 0.64));
         let barsSvg = '';
         wRows.forEach(function (r, i) {
           const cx = xPosW(i);
@@ -3316,10 +3345,12 @@
         return wrapAndReturn(gridSvg + barsSvg + xSvg + hitsSvg, isDe ? 'Wöchentliche aktive Wallets (WAU)' : 'Weekly Active Wallets (WAU)');
       }
 
-      /* -- DAILY CADENCE (30D | 90D STACKED BARS + 7D MOVING AVG) -- */
-      const sourceDaily = (Array.isArray(as.daily_90d) && as.daily_90d.length)
-        ? as.daily_90d
-        : (Array.isArray(as.daily_30d) ? as.daily_30d : []);
+      /* -- DAILY CADENCE (30D | 90D | 180D STACKED BARS + 7D MOVING AVG) -- */
+      const sourceDaily = (Array.isArray(as.daily_180d) && as.daily_180d.length)
+        ? as.daily_180d
+        : (Array.isArray(as.daily_90d) && as.daily_90d.length)
+          ? as.daily_90d
+          : (Array.isArray(as.daily_30d) ? as.daily_30d : []);
       let rawRows = sourceDaily.filter(function (r) {
         return r && r.d && (!partialDay || r.d !== partialDay);
       });
@@ -3375,7 +3406,7 @@
       gridSvg += '<text x="' + (w - padR) + '" y="16" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#000000">' + escText(isDe ? '━ 7T GLEITENDER Ø' : '━ 7D MOVING AVG') + '</text>';
 
       const slotW = plotW / n;
-      const barW = n <= 35 ? Math.max(8, slotW * 0.62) : Math.max(3.5, slotW * 0.68);
+      const barW = n <= 35 ? Math.max(8, slotW * 0.62) : n <= 95 ? Math.max(3.5, slotW * 0.68) : Math.max(2.2, slotW * 0.72);
       let barsSvg = '';
       const maPts = [];
       let peakIdx = -1;
@@ -3543,10 +3574,121 @@
       return wrapAndReturn(gridSvg + barsSvg + xSvg + hitsSvg, isDe ? 'Monatliche Move-Paket-Deployments' : 'Monthly Move Package Deployments');
     }
 
-    /* ----- MODE 3: GASLESS (30D Complete-UTC-Day Gas-Sponsored TX %) ----- */
-    const gRows = ((na.tx_economics && na.tx_economics.daily_30d) || []).filter(function (r) {
-      return r && r.d && (!partialDay || r.d !== partialDay);
-    });
+    /* ----- MODE 3B: TX ECONOMICS (30D | 90D | 180D PTB TPS + Success Rate %) ----- */
+    if (mode === 'tx_economics') {
+      const te = na.tx_economics || {};
+      const rawWinTe = (opts && opts.window != null) ? String(opts.window).toLowerCase() : '';
+      const winDaysTe = opts && opts.windowDays != null
+        ? Number(opts.windowDays)
+        : rawWinTe === '180d' ? 180 : rawWinTe === '90d' ? 90 : rawWinTe === 'all' ? 9999 : 30;
+      const srcTe = (Array.isArray(te.daily_180d) && te.daily_180d.length)
+        ? te.daily_180d
+        : (Array.isArray(te.daily_30d) ? te.daily_30d : []);
+      let teRows = srcTe.filter(function (r) { return r && r.d && (!partialDay || r.d !== partialDay); });
+      if (winDaysTe > 0 && teRows.length > winDaysTe) teRows = teRows.slice(-winDaysTe);
+      if (!teRows.length) return wrapAndReturn('', 'TX Economics Trajectory');
+
+      const nTe = teRows.length;
+      const maxTps = Math.max.apply(null, teRows.map(function (r) { return Number(r.ptb_tps || 0); }).concat([1]));
+      const yMaxTps = niceCeilingDiv4(Math.max(maxTps * 1.16, 4));
+      const padRTe = 54;
+      const plotWTe = w - padL - padRTe;
+      const slotWTe = plotWTe / nTe;
+      const barWTe = nTe <= 35 ? Math.max(8, slotWTe * 0.6) : nTe <= 95 ? Math.max(3.5, slotWTe * 0.66) : Math.max(2.2, slotWTe * 0.7);
+      function xPosTe(i) { return nTe === 1 ? padL + plotWTe / 2 : padL + ((i + 0.5) / nTe) * plotWTe; }
+      function yPosTps(v) { return padT + (1 - Math.max(0, Number(v || 0)) / yMaxTps) * plotH; }
+      function yPosSucc(pct) { return padT + (1 - Math.max(0, Math.min(100, Number(pct || 0))) / 100) * plotH; }
+
+      const winKey = nTe >= 150 ? '180d' : nTe >= 60 ? '90d' : '30d';
+      const winMeta = te['window_' + winKey] || te.window_30d || {};
+      const winTag = isDe ? (winKey === '180d' ? '180T' : winKey === '90d' ? '90T' : '30T') : winKey.toUpperCase();
+
+      let gTe = '';
+      for (let t = 0; t <= 4; t++) {
+        const vt = (yMaxTps / 4) * t;
+        const vs = 25 * t;
+        const y = yPosTps(vt);
+        gTe += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padRTe) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#000000' : '#ECECEC') + '" stroke-width="1"/>';
+        gTe += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" fill="' + (t === 0 ? '#000000' : '#1E40AF') + '">' + vt.toFixed(1) + '</text>';
+        gTe += '<text x="' + (w - padRTe + 8) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="11" fill="' + (t === 0 ? '#000000' : '#15803D') + '">' + vs + '%</text>';
+      }
+      gTe += '<text x="' + padL + '" y="16" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600">' +
+        '<tspan fill="#1E40AF">' + escText('■ PTB TPS (' + winTag + (winMeta.avg_ptb_tps != null ? (' Ø ' + Number(winMeta.avg_ptb_tps).toFixed(2)) : '') + ')') + '</tspan>' +
+        '<tspan fill="#A3A3A3"> · </tspan>' +
+        '<tspan fill="#15803D">' + escText((isDe ? '━ PTB ERFOLGSRATE' : '━ PTB SUCCESS RATE') + (winMeta.ptb_success_rate_pct != null ? (' (' + Number(winMeta.ptb_success_rate_pct).toFixed(2) + '%)') : '')) + '</tspan>' +
+      '</text>';
+
+      let bTe = '';
+      const sPts = [];
+      teRows.forEach(function (r, i) {
+        const cx = xPosTe(i);
+        const yT = yPosTps(r.ptb_tps || 0);
+        const bh = Math.max(1.2, baseY - yT);
+        bTe += '<rect x="' + (cx - barWTe / 2).toFixed(2) + '" y="' + yT.toFixed(1) + '" width="' + barWTe.toFixed(2) + '" height="' + bh.toFixed(1) + '" fill="#1E40AF" fill-opacity="0.72"/>';
+        sPts.push([cx, yPosSucc(r.ptb_success_rate_pct || 0)]);
+      });
+      const sPoly = sPts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+      const lTe =
+        '<polyline points="' + sPoly + '" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-opacity="0.85"/>' +
+        '<polyline points="' + sPoly + '" fill="none" stroke="#15803D" stroke-width="1.9"/>' +
+        '<rect x="' + (sPts[nTe - 1][0] - 2.8).toFixed(1) + '" y="' + (sPts[nTe - 1][1] - 2.8).toFixed(1) + '" width="5.6" height="5.6" fill="#15803D"/>';
+
+      const xIdxTe = pickLabelIndices(nTe, 7);
+      let xTe = '';
+      let lastTeX = -999;
+      xIdxTe.forEach(function (i) {
+        const cx = xPosTe(i);
+        if (cx - lastTeX < 74) return;
+        lastTeX = cx;
+        xTe += '<line x1="' + cx.toFixed(1) + '" y1="' + baseY + '" x2="' + cx.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="#000000" stroke-width="1"/>';
+        xTe += '<text x="' + cx.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" fill="#737373">' + fmtDateAxis(teRows[i].d, false) + '</text>';
+      });
+
+      let hTe = '';
+      teRows.forEach(function (r, i) {
+        const cx = xPosTe(i);
+        const rx = Math.max(padL, cx - slotWTe / 2);
+        const rw = Math.min(w - padRTe, cx + slotWTe / 2) - rx;
+        const tipRows = [
+          ['PTB TPS', Number(r.ptb_tps || 0).toFixed(2) + ' TPS (' + fmtInt(r.ptb_tx) + ' TX)', '#1E40AF'],
+          [isDe ? 'PTB Erfolgsrate' : 'PTB Success Rate', Number(r.ptb_success_rate_pct || 0).toFixed(2) + '%', '#15803D'],
+          [isDe ? 'Gaslos gesponsert' : 'Gasless Share', Number(r.gasless_ptb_pct || 0).toFixed(2) + '%', '#0F766E'],
+          [isDe ? 'Median / P95 Comp-Gas' : 'Median / P95 Comp Gas', Number(r.median_comp_gas_iota || 0).toFixed(4) + ' / ' + Number(r.p95_comp_gas_iota || 0).toFixed(4) + ' IOTA', '#4A4A4A']
+        ];
+        hTe +=
+          '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(formatDateWithWeekday(r.d, lang)) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
+            '<rect x="' + rx.toFixed(2) + '" y="' + padT + '" width="' + Math.max(1.8, rw).toFixed(2) + '" height="' + plotH + '" fill="transparent"/>' +
+            '<line class="chart-cursor-line" x1="' + cx.toFixed(1) + '" y1="' + padT + '" x2="' + cx.toFixed(1) + '" y2="' + baseY + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
+            '<rect class="chart-cursor-line" x="' + (sPts[i][0] - 3.2).toFixed(1) + '" y="' + (sPts[i][1] - 3.2).toFixed(1) + '" width="6.4" height="6.4" fill="#15803D" stroke="#FFFFFF" stroke-width="1"/>' +
+          '</g>';
+      });
+      return wrapAndReturn(gTe + bTe + lTe + xTe + hTe, isDe ? 'TX-Ökonomie & Erfolgsrate' : 'TX Economics & Success Rate');
+    }
+
+    /* ----- MODE 3: GASLESS (30D | 90D | 180D | ALL Complete-UTC-Day / Monthly Gas-Sponsored TX %) ----- */
+    const gsObj = snap.gas_sponsorship || {};
+    const rawWinG = (opts && opts.window != null) ? String(opts.window).toLowerCase() : '';
+    const isAllMonthly = rawWinG === 'all' && Array.isArray(gsObj.monthly_trend) && gsObj.monthly_trend.length > 0;
+    const winDaysG = opts && opts.windowDays != null
+      ? Number(opts.windowDays)
+      : rawWinG === '180d' ? 180 : rawWinG === '90d' ? 90 : rawWinG === 'all' ? 9999 : 30;
+
+    let gRows;
+    if (isAllMonthly) {
+      gRows = gsObj.monthly_trend.slice();
+    } else {
+      const dailySrc = (Array.isArray(gsObj.daily_180d) && gsObj.daily_180d.length)
+        ? gsObj.daily_180d
+        : (na.tx_economics && Array.isArray(na.tx_economics.daily_180d) && na.tx_economics.daily_180d.length)
+          ? na.tx_economics.daily_180d
+          : ((na.tx_economics && na.tx_economics.daily_30d) || gsObj.daily_30d || []);
+      gRows = dailySrc.filter(function (r) {
+        return r && r.d && (!partialDay || r.d !== partialDay);
+      });
+      if (winDaysG > 0 && gRows.length > winDaysG) {
+        gRows = gRows.slice(-winDaysG);
+      }
+    }
     if (!gRows.length) return wrapAndReturn('', 'Gas-Sponsored TX Percentage');
 
     const n = gRows.length;
@@ -3556,18 +3698,26 @@
     let gridSvg = '';
     [0, 25, 50, 75, 100].forEach(function (pct) {
       const y = yPosG(pct);
-      gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (pct === 0 ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
+      gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (pct === 0 ? '#000000' : '#ECECEC') + '" stroke-width="1"/>';
       gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" fill="#737373">' + pct + '%</text>';
     });
-    const avgGasless = (na.tx_economics && na.tx_economics.window_30d && na.tx_economics.window_30d.gasless_ptb_pct != null)
-      ? Number(na.tx_economics.window_30d.gasless_ptb_pct)
-      : Number(gs30.gasless_ptb_pct || 99.62);
-    const organicGasless = gs30.organic_gasless_pct != null ? Number(gs30.organic_gasless_pct) : null;
-    const rwGasless = gs30.real_world_gasless_pct != null ? Number(gs30.real_world_gasless_pct) : null;
 
-    gridSvg += '<text x="' + padL + '" y="16" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#1E40AF">' + escText((isDe ? 'MAINNET GASLOS-ANTEIL (30T Ø ' : 'MAINNET GAS-SPONSORED SHARE (30D AVG ') + avgGasless.toFixed(2) + '%)') + '</text>';
+    const gsSum = isAllMonthly
+      ? (gsObj.summary_all_time || gs30)
+      : (winDaysG >= 150 ? (gsObj.summary_180d || gs30) : winDaysG >= 60 ? (gsObj.summary_90d || gs30) : gs30);
+    const teWin = winDaysG >= 150 ? (na.tx_economics && na.tx_economics.window_180d) : winDaysG >= 60 ? (na.tx_economics && na.tx_economics.window_90d) : (na.tx_economics && na.tx_economics.window_30d);
+    const avgGasless = gsSum.gasless_ptb_pct != null
+      ? Number(gsSum.gasless_ptb_pct)
+      : (teWin && teWin.gasless_ptb_pct != null ? Number(teWin.gasless_ptb_pct) : 99.62);
+    const organicGasless = gsSum.organic_gasless_pct != null ? Number(gsSum.organic_gasless_pct) : (gs30.organic_gasless_pct != null ? Number(gs30.organic_gasless_pct) : null);
+    const rwGasless = gs30.real_world_gasless_pct != null ? Number(gs30.real_world_gasless_pct) : null;
+    const winTagG = isAllMonthly
+      ? (isDe ? 'GESAMT' : 'ALL-TIME')
+      : (isDe ? (winDaysG >= 150 ? '180T' : winDaysG >= 60 ? '90T' : '30T') : (winDaysG >= 150 ? '180D' : winDaysG >= 60 ? '90D' : '30D'));
+
+    gridSvg += '<text x="' + padL + '" y="16" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#1E40AF">' + escText((isDe ? 'MAINNET GASLOS-ANTEIL (' + winTagG + ' Ø ' : 'MAINNET GAS-SPONSORED SHARE (' + winTagG + ' AVG ') + avgGasless.toFixed(2) + '%)') + '</text>';
     if (rwGasless != null) {
-      gridSvg += '<text x="' + (w - padR) + '" y="16" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#15803D">' + escText((isDe ? 'REALWELT GASLOS: ' : 'REAL-WORLD GASLESS: ') + rwGasless.toFixed(2) + '%') + '</text>';
+      gridSvg += '<text x="' + (w - padR) + '" y="16" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#15803D">' + escText((isDe ? 'ORGANISCH (' + winTagG + '): ' : 'ORGANIC (' + winTagG + '): ') + (organicGasless != null ? organicGasless.toFixed(2) : rwGasless.toFixed(2)) + '%') + '</text>';
     }
 
     const gPts = gRows.map(function (r, i) { return [xPosG(i), yPosG(r.gasless_ptb_pct)]; });
@@ -3579,18 +3729,29 @@
       '<polyline points="' + gPoly + '" fill="none" stroke="#1E40AF" stroke-width="2.1"/>' +
       '<rect x="' + (gPts[n - 1][0] - 2.8).toFixed(1) + '" y="' + (gPts[n - 1][1] - 2.8).toFixed(1) + '" width="5.6" height="5.6" fill="#1E40AF"/>';
 
-    if (organicGasless != null && organicGasless > 0) {
+    const hasOrgSeries = gRows.some(function (r) { return r.organic_gasless_pct != null; });
+    if (hasOrgSeries) {
+      const oPts = gRows.map(function (r, i) { return [xPosG(i), yPosG(r.organic_gasless_pct || 0)]; });
+      const oPoly = oPts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+      seriesSvg += '<polyline points="' + oPoly + '" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-opacity="0.8"/>';
+      seriesSvg += '<polyline points="' + oPoly + '" fill="none" stroke="#15803D" stroke-width="1.8" stroke-dasharray="4 2"/>';
+      seriesSvg += '<rect x="' + (oPts[n - 1][0] - 2.6).toFixed(1) + '" y="' + (oPts[n - 1][1] - 2.6).toFixed(1) + '" width="5.2" height="5.2" fill="#15803D"/>';
+    } else if (organicGasless != null && organicGasless > 0) {
       const yOrg = yPosG(organicGasless);
       seriesSvg += '<line x1="' + padL + '" y1="' + yOrg.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + yOrg.toFixed(1) + '" stroke="#15803D" stroke-width="1.3" stroke-dasharray="5 3"/>';
-      seriesSvg += '<text x="' + (w - padR - 4) + '" y="' + (yOrg - 5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="500" fill="#15803D">' + escText((isDe ? 'NON-HFT ORGANISCH GASLOS (30T): ' : 'NON-HFT ORGANIC GASLESS (30D): ') + organicGasless.toFixed(2) + '%') + '</text>';
+      seriesSvg += '<text x="' + (w - padR - 4) + '" y="' + (yOrg - 5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="500" fill="#15803D">' + escText((isDe ? 'NON-HFT ORGANISCH GASLOS (' + winTagG + '): ' : 'NON-HFT ORGANIC GASLESS (' + winTagG + '): ') + organicGasless.toFixed(2) + '%') + '</text>';
     }
 
     const xIdx = pickLabelIndices(n, 7);
     let xSvg = '';
+    let lastGasTickX = -999;
     xIdx.forEach(function (i) {
       const x = xPosG(i);
+      if (x - lastGasTickX < 74) return;
+      lastGasTickX = x;
+      const lbl = isAllMonthly ? fmtYmLabel(gRows[i].month_utc, lang) : fmtDateAxis(gRows[i].d, false);
       xSvg += '<line x1="' + x.toFixed(1) + '" y1="' + baseY + '" x2="' + x.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="#000000" stroke-width="1"/>';
-      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" fill="#737373">' + fmtDateAxis(gRows[i].d, false) + '</text>';
+      xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" fill="#737373">' + escText(lbl) + '</text>';
     });
 
     const bandW = n > 1 ? plotW / (n - 1) : plotW;
@@ -3599,22 +3760,31 @@
       const x = xPosG(i);
       const rx = Math.max(padL, x - bandW / 2);
       const rw = Math.min(w - padR, x + bandW / 2) - rx;
+      const totPtb = r.fee_paying_ptb_tx != null ? r.fee_paying_ptb_tx : r.ptb_tx;
       const tipRows = [
         [isDe ? 'Gaslos gesponserte PTBs' : 'Gas-Sponsored PTB Share', Number(r.gasless_ptb_pct || 0).toFixed(2) + '%', '#1E40AF'],
-        [isDe ? 'Gaslose TX (Tag)' : 'Sponsored TX (Day)', fmtInt(r.gasless_ptb_tx) + ' / ' + fmtInt(r.ptb_tx) + ' TX', '#000000'],
-        [isDe ? 'PTB Erfolgsrate' : 'PTB Success Rate', Number(r.ptb_success_rate_pct || 0).toFixed(2) + '%', '#15803D'],
-        [isDe ? 'Median Rechengebühr' : 'Median Comp Gas', Number(r.median_comp_gas_iota || 0).toFixed(4) + ' IOTA', '#4A4A4A']
+        [isDe ? 'Gaslose TX' : 'Sponsored TX', fmtInt(r.gasless_ptb_tx) + ' / ' + fmtInt(totPtb) + ' TX', '#000000']
       ];
+      if (r.organic_gasless_pct != null) {
+        tipRows.push([isDe ? 'Organisch Gaslos (Non-HFT)' : 'Organic Gasless (Non-HFT)', Number(r.organic_gasless_pct || 0).toFixed(2) + '% (' + fmtInt(r.organic_gasless_tx) + ' / ' + fmtInt(r.organic_ptb_tx) + ')', '#15803D']);
+      }
+      if (r.ptb_success_rate_pct != null) {
+        tipRows.push([isDe ? 'PTB Erfolgsrate' : 'PTB Success Rate', Number(r.ptb_success_rate_pct || 0).toFixed(2) + '%', '#15803D']);
+      }
+      if (r.median_comp_gas_iota != null) {
+        tipRows.push([isDe ? 'Median Rechengebühr' : 'Median Comp Gas', Number(r.median_comp_gas_iota || 0).toFixed(4) + ' IOTA', '#4A4A4A']);
+      }
+      const tipTitle = isAllMonthly ? (r.month_utc + ' · GASLESS UX') : formatDateWithWeekday(r.d, lang);
       hitsSvg +=
-        '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(formatDateWithWeekday(r.d, lang)) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
-          '<rect x="' + rx.toFixed(2) + '" y="' + padT + '" width="' + Math.max(2, rw).toFixed(2) + '" height="' + plotH + '" fill="transparent"/>' +
+        '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(tipTitle) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
+          '<rect x="' + rx.toFixed(2) + '" y="' + padT + '" width="' + Math.max(1.8, rw).toFixed(2) + '" height="' + plotH + '" fill="transparent"/>' +
           '<line class="chart-cursor-line" x1="' + padL + '" y1="' + gPts[i][1].toFixed(1) + '" x2="' + x.toFixed(1) + '" y2="' + gPts[i][1].toFixed(1) + '" stroke="#D4D4D4" stroke-width="1" stroke-dasharray="2 2"/>' +
           '<line class="chart-cursor-line" x1="' + x.toFixed(1) + '" y1="' + padT + '" x2="' + x.toFixed(1) + '" y2="' + baseY + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
           '<rect class="chart-cursor-line" x="' + (gPts[i][0] - 3.2).toFixed(1) + '" y="' + (gPts[i][1] - 3.2).toFixed(1) + '" width="6.4" height="6.4" fill="#1E40AF" stroke="#FFFFFF" stroke-width="1"/>' +
         '</g>';
     });
 
-    return wrapAndReturn(gridSvg + seriesSvg + xSvg + hitsSvg, isDe ? 'Täglicher Gaslos-Anteil (30T)' : 'Daily Gas-Sponsored TX Share (30D)');
+    return wrapAndReturn(gridSvg + seriesSvg + xSvg + hitsSvg, isDe ? ('Gaslos-Anteil (' + winTagG + ')') : ('Gas-Sponsored TX Share (' + winTagG + ')'));
   }
 
   /* ------------------------------------------------------------------------
@@ -3641,7 +3811,10 @@
 
     const lang = (opts && opts.lang) || 'en';
     const isDe = lang === 'de';
-    const winDays = (opts && opts.windowDays != null && opts.windowDays !== 'all') ? Number(opts.windowDays) : null;
+    const rawWinBr = (opts && opts.window != null) ? String(opts.window).toLowerCase() : '';
+    const winDays = (opts && opts.windowDays != null && opts.windowDays !== 'all')
+      ? Number(opts.windowDays)
+      : (rawWinBr === '30d' ? 30 : rawWinBr === '90d' ? 90 : rawWinBr === '180d' ? 180 : null);
     const w = 1080;
     const h = 268;
     const padL = 68;
@@ -3697,7 +3870,7 @@
       const vc = yMaxCum * f;
       const y = yFlow(vd);
       const isZ = f === 0;
-      gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (isZ ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
+      gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (isZ ? '#000000' : '#ECECEC') + '" stroke-width="1"/>';
       gridSvg += '<text x="' + (padL - 9) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" fill="' + (isZ ? '#000000' : '#15803D') + '">' + (isZ ? '$0' : '+' + fmtUsdAxis(vd)) + '</text>';
       gridSvg += '<text x="' + (w - padR + 9) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="11" fill="' + (isZ ? '#000000' : '#1E40AF') + '">' + fmtUsdAxis(vc) + '</text>';
     });
@@ -3708,7 +3881,7 @@
     gridSvg += '<text x="' + padL + '" y="15" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#15803D">' + escText(isDe ? '↑ ZUFLUSS MINT (+) / ↓ ABFLUSS BURN (−)' : '↑ INBOUND MINT (+) / ↓ OUTBOUND BURN (−)') + '</text>';
     gridSvg += '<text x="' + (w - padR) + '" y="15" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#1E40AF">' + escText(isDe ? 'KUMULIERTER NETTO-ZUFLUSS (USD)' : 'CUMULATIVE NET FLOW (USD)') + '</text>';
 
-    const stemW = n <= 35 ? 4.2 : 2.3;
+    const stemW = n <= 35 ? 4.2 : n <= 105 ? 2.3 : 1.5;
     let stemsSvg = '';
     const cumPts = [];
     rows.forEach(function (r, i) {
@@ -3740,8 +3913,11 @@
 
     const xIdx = pickLabelIndices(n, 7);
     let xSvg = '';
+    let lastBrTickX = -999;
     xIdx.forEach(function (i) {
       const x = xPos(i);
+      if (x - lastBrTickX < 74) return;
+      lastBrTickX = x;
       xSvg += '<line x1="' + x.toFixed(1) + '" y1="' + (padT + plotH) + '" x2="' + x.toFixed(1) + '" y2="' + (padT + plotH + 4) + '" stroke="#000000" stroke-width="1"/>';
       xSvg += '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" fill="#737373">' + fmtDateAxis(rows[i].d, false) + '</text>';
     });
@@ -3867,7 +4043,7 @@
       const vp = (yMaxTop5 / steps) * t;
       const y = yNak(vn);
       const isZ = t === 0;
-      gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (isZ ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
+      gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (isZ ? '#000000' : '#ECECEC') + '" stroke-width="1"/>';
       gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" fill="' + (isZ ? '#000000' : '#1E40AF') + '">' + (Number.isInteger(vn) ? vn : vn.toFixed(1)) + '</text>';
       gridSvg += '<text x="' + (w - padR + 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="11" fill="' + (isZ ? '#000000' : '#64748B') + '">' + Math.round(vp) + '%</text>';
     }
@@ -4242,10 +4418,18 @@
     let isDaily = false;
     if (srcMode === 'real_markets') {
       isDaily = true;
-      let runCum = 0;
-      (rmObj.all_time_daily_series || []).filter(function (r) {
+      const rawWinRm = (opts && opts.window != null) ? String(opts.window).toLowerCase() : '';
+      const winDaysRm = (opts && opts.windowDays != null && opts.windowDays !== 'all')
+        ? Number(opts.windowDays)
+        : (rawWinRm === '30d' ? 30 : rawWinRm === '90d' ? 90 : rawWinRm === '180d' ? 180 : null);
+      let rmFiltered = (rmObj.all_time_daily_series || []).filter(function (r) {
         return r && r.d && (!partialDay || r.d !== partialDay);
-      }).forEach(function (r) {
+      });
+      if (winDaysRm && Number.isFinite(winDaysRm) && winDaysRm > 0 && rmFiltered.length > winDaysRm) {
+        rmFiltered = rmFiltered.slice(-winDaysRm);
+      }
+      let runCum = 0;
+      rmFiltered.forEach(function (r) {
         const vol = Number(r.notional_usd || 0);
         runCum += vol;
         plotRows.push({
@@ -4336,7 +4520,7 @@
       const vc = (yMaxCum / 4) * t;
       const y = yVol(vv);
       const isZ = t === 0;
-      gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (isZ ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
+      gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (isZ ? '#000000' : '#ECECEC') + '" stroke-width="1"/>';
       gridSvg += '<text x="' + (padL - 9) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" fill="' + (isZ ? '#000000' : srcMode === 'real_markets' ? '#0F766E' : '#1E40AF') + '">' + fmtUsdAxis(vv) + '</text>';
       gridSvg += '<text x="' + (w - padR + 9) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="11" fill="' + (isZ ? '#000000' : '#15803D') + '">' + fmtUsdAxis(vc) + '</text>';
     }
@@ -4824,7 +5008,7 @@
     yTickVals.forEach(function (v) {
       const y = yFlow(v);
       const isZ = v === 0;
-      gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (isZ ? '#000000' : '#EFEFEF') + '" stroke-width="1"/>';
+      gridSvg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (isZ ? '#000000' : '#ECECEC') + '" stroke-width="1"/>';
       gridSvg += '<text x="' + (padL - 10) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" fill="' + (isZ ? '#000000' : '#737373') + '">' + fmtSignedAxis(v) + '</text>';
     });
     const tvlHead = winMode === 'recent'
@@ -6139,13 +6323,56 @@
     const MON_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const MON_DE = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
 
-    function fmtDayShort(iso) {
+    function fmtDayShort(iso, showYear) {
       if (!iso || String(iso).length < 10) return String(iso || '');
       const s = String(iso).slice(0, 10);
       const m = parseInt(s.slice(5, 7), 10) - 1;
       const d = parseInt(s.slice(8, 10), 10);
       const mon = (isDe ? MON_DE : MON_EN)[m] || s.slice(5, 7);
+      if (showYear) return mon + " '" + s.slice(2, 4);
       return isDe ? (d + '. ' + mon) : (mon + ' ' + String(d).padStart(2, '0'));
+    }
+
+    function resolveHeroWindow(defaultKey) {
+      const rawW = (opts && opts.window != null) ? String(opts.window).trim().toLowerCase() : '';
+      const rawD = (opts && opts.windowDays != null) ? opts.windowDays : null;
+      let key = defaultKey;
+      if (rawW === '14d' || rawW === '14') key = '14d';
+      else if (rawW === '30d' || rawW === '30') key = '30d';
+      else if (rawW === '90d' || rawW === '90') key = '90d';
+      else if (rawW === '180d' || rawW === '180') key = '180d';
+      else if (rawW === 'all' || rawW === 'max' || rawW === 'all-time') key = 'all';
+      else if (rawD === 'all') key = 'all';
+      else if (Number.isFinite(Number(rawD)) && Number(rawD) > 0) {
+        const dn = Number(rawD);
+        key = dn <= 16 ? '14d' : dn <= 45 ? '30d' : dn <= 120 ? '90d' : dn <= 240 ? '180d' : 'all';
+      }
+      const daysMap = { '14d': 14, '30d': 30, '90d': 90, '180d': 180, 'all': null };
+      const enMap = { '14d': '14D', '30d': '30D', '90d': '90D', '180d': '180D', 'all': 'ALL-TIME' };
+      const deMap = { '14d': '14T', '30d': '30T', '90d': '90T', '180d': '180T', 'all': 'GESAMT' };
+      const shortEn = { '14d': '14D', '30d': '30D', '90d': '90D', '180d': '180D', 'all': 'ALL' };
+      const shortDe = { '14d': '14T', '30d': '30T', '90d': '90T', '180d': '180T', 'all': 'GESAMT' };
+      return {
+        key: key,
+        days: daysMap[key],
+        tag: isDe ? deMap[key] : enMap[key],
+        shortTag: isDe ? shortDe[key] : shortEn[key]
+      };
+    }
+
+    function buildHitIndices(n, maxHits, peakIdx) {
+      if (n <= maxHits) {
+        const all = [];
+        for (let i = 0; i < n; i++) all.push(i);
+        return all;
+      }
+      const set = {};
+      set[0] = true;
+      set[n - 1] = true;
+      if (peakIdx != null && peakIdx >= 0 && peakIdx < n) set[peakIdx] = true;
+      const step = (n - 1) / (maxHits - 1);
+      for (let k = 0; k < maxHits; k++) set[Math.round(k * step)] = true;
+      return Object.keys(set).map(function (k) { return parseInt(k, 10); }).sort(function (a, b) { return a - b; });
     }
 
     function fmtYmCompact(ym) {
@@ -7680,13 +7907,56 @@
     const MON_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const MON_DE = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
 
-    function fmtDayShort(iso) {
+    function fmtDayShort(iso, showYear) {
       if (!iso || String(iso).length < 10) return String(iso || '');
       const s = String(iso).slice(0, 10);
       const m = parseInt(s.slice(5, 7), 10) - 1;
       const d = parseInt(s.slice(8, 10), 10);
       const mon = (isDe ? MON_DE : MON_EN)[m] || s.slice(5, 7);
+      if (showYear) return mon + " '" + s.slice(2, 4);
       return isDe ? (d + '. ' + mon) : (mon + ' ' + String(d).padStart(2, '0'));
+    }
+
+    function resolveHeroWindow(defaultKey) {
+      const rawW = (opts && opts.window != null) ? String(opts.window).trim().toLowerCase() : '';
+      const rawD = (opts && opts.windowDays != null) ? opts.windowDays : null;
+      let key = defaultKey;
+      if (rawW === '14d' || rawW === '14') key = '14d';
+      else if (rawW === '30d' || rawW === '30') key = '30d';
+      else if (rawW === '90d' || rawW === '90') key = '90d';
+      else if (rawW === '180d' || rawW === '180') key = '180d';
+      else if (rawW === 'all' || rawW === 'max' || rawW === 'all-time') key = 'all';
+      else if (rawD === 'all') key = 'all';
+      else if (Number.isFinite(Number(rawD)) && Number(rawD) > 0) {
+        const dn = Number(rawD);
+        key = dn <= 16 ? '14d' : dn <= 45 ? '30d' : dn <= 120 ? '90d' : dn <= 240 ? '180d' : 'all';
+      }
+      const daysMap = { '14d': 14, '30d': 30, '90d': 90, '180d': 180, 'all': null };
+      const enMap = { '14d': '14D', '30d': '30D', '90d': '90D', '180d': '180D', 'all': 'ALL-TIME' };
+      const deMap = { '14d': '14T', '30d': '30T', '90d': '90T', '180d': '180T', 'all': 'GESAMT' };
+      const shortEn = { '14d': '14D', '30d': '30D', '90d': '90D', '180d': '180D', 'all': 'ALL' };
+      const shortDe = { '14d': '14T', '30d': '30T', '90d': '90T', '180d': '180T', 'all': 'GESAMT' };
+      return {
+        key: key,
+        days: daysMap[key],
+        tag: isDe ? deMap[key] : enMap[key],
+        shortTag: isDe ? shortDe[key] : shortEn[key]
+      };
+    }
+
+    function buildHitIndices(n, maxHits, peakIdx) {
+      if (n <= maxHits) {
+        const all = [];
+        for (let i = 0; i < n; i++) all.push(i);
+        return all;
+      }
+      const set = {};
+      set[0] = true;
+      set[n - 1] = true;
+      if (peakIdx != null && peakIdx >= 0 && peakIdx < n) set[peakIdx] = true;
+      const step = (n - 1) / (maxHits - 1);
+      for (let k = 0; k < maxHits; k++) set[Math.round(k * step)] = true;
+      return Object.keys(set).map(function (k) { return parseInt(k, 10); }).sort(function (a, b) { return a - b; });
     }
 
     function fmtUsdShort(v) {
@@ -7765,24 +8035,31 @@
     }
 
     /* ======================================================================
-       LENS 1: 'activity90d' (DEFAULT — Phase-4 R03-C Winner!)
-       90-Day Stacked Fee-Paying Activity (excl. consensus noise) + Cumulative Burn
+       LENS 1: 'activity90d' (DEFAULT — Phase-4 R03-C Winner; Wave-8 Multi-Horizon)
+       Stacked Fee-Paying Activity (excl. consensus noise) + Cumulative Gas Burn
+       Supports opts.window: '30d' | '90d' (default) | '180d' | 'all'
        ====================================================================== */
     if (lens === 'activity90d') {
-      const title = isDe
-        ? '90T GEBÜHRENPFLICHTIGE AKTIVITÄT (OHNE KONSENS-RAUSCHEN) & KUMULIERTER GAS-BURN'
-        : '90D FEE-PAYING ACTIVITY (EXCL. CONSENSUS NOISE) & CUMULATIVE GAS BURN';
+      const hw = resolveHeroWindow('90d');
       const allDays = (Array.isArray(sh.daily_activity_all) ? sh.daily_activity_all : []).filter(function (r) {
         return r && r.d && (!partialDay || r.d !== partialDay);
       });
-      const rows = allDays.slice(-90);
+      const rows = (hw.days && allDays.length > hw.days) ? allDays.slice(-hw.days) : allDays;
+      const titlePrefix = hw.key === 'all'
+        ? (isDe ? ('GESAMT (' + rows.length + 'T)') : ('ALL-TIME (' + rows.length + 'D)'))
+        : hw.tag;
+      const title = isDe
+        ? (titlePrefix + ' GEBÜHRENPFLICHTIGE AKTIVITÄT (OHNE KONSENS-RAUSCHEN) & GAS-BURN')
+        : (titlePrefix + ' FEE-PAYING ACTIVITY (EXCL. CONSENSUS NOISE) & GAS BURN');
       if (!rows.length) return renderHeroEmpty(title);
 
       let cumGas = 0;
       let sumHft = 0;
       let sumDefi = 0;
       let sumRw = 0;
-      const pts = rows.map(function (r) {
+      let peakIdx = 0;
+      let peakPtb = -1;
+      const pts = rows.map(function (r, idx) {
         const hft = Math.max(0, Number(r.hft || 0));
         const defi = Math.max(0, Number(r.defi || 0));
         const rwp = Math.max(0, Number(r.rwp || 0));
@@ -7794,6 +8071,7 @@
         sumHft += hft;
         sumDefi += defi;
         sumRw += rw;
+        if (ptb > peakPtb) { peakPtb = ptb; peakIdx = idx; }
         return { d: r.d, hft: hft, defi: defi, rwp: rwp, fw: fw, rw: rw, ptb: ptb, gas: gas, cumGas: cumGas };
       });
 
@@ -7810,7 +8088,10 @@
       const yMaxTx = niceCeilingDiv4(maxPtb * 1.12);
       const yMaxGas = niceCeilingDiv4(Math.max(cumGas * 1.14, 100));
       const slotW = plotW / n;
-      const barW = Math.max(4.5, Math.min(10, slotW * 0.72));
+      const barW = n <= 35 ? Math.max(8, Math.min(20, slotW * 0.66))
+        : n <= 100 ? Math.max(4.5, Math.min(10, slotW * 0.72))
+        : n <= 200 ? Math.max(2.5, slotW * 0.76)
+        : Math.max(1.2, slotW * 0.85);
       function xPos(i) { return n === 1 ? padL + plotW / 2 : padL + (i + 0.5) * slotW; }
       function yTx(v) { return padT + (1 - Math.max(0, v) / yMaxTx) * plotH; }
       function yGas(v) { return padT + (1 - Math.max(0, v) / yMaxGas) * plotH; }
@@ -7825,11 +8106,11 @@
         svg += '<text x="' + (W - padR + 8) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="' + (t === 0 ? '#111827' : '#1E40AF') + '">' + fmtCompactAxis(vg) + '</text>';
       }
 
-      const burnBadge = fmtIotaShort(cumGas) + (isDe ? ' VERBRANNT (90T)' : ' BURNED (90D)');
+      const burnBadge = fmtIotaShort(cumGas) + (isDe ? (' VERBRANNT (' + hw.shortTag + ')') : (' BURNED (' + hw.shortTag + ')'));
       svg += '<text x="' + padL + '" y="15" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="#111827">' + escText(title) + '</text>';
       svg += '<text x="' + (W - padR) + '" y="15" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="#1E40AF">' + escText(burnBadge) + '</text>';
       svg += '<text x="' + padL + '" y="32" font-family="IBM Plex Mono, monospace" font-size="10.5">' +
-        '<tspan fill="#B45309" font-weight="600">' + escText((isDe ? '■ HFT & Oracles (' : '■ HFT & Oracles (') + fmtCompactAxis(sumHft) + ')') + '</tspan>   ' +
+        '<tspan fill="#B45309" font-weight="600">' + escText('■ HFT & Oracles (' + fmtCompactAxis(sumHft) + ')') + '</tspan>   ' +
         '<tspan fill="#0F766E" font-weight="600">' + escText('■ DeFi & Bridge (' + fmtCompactAxis(sumDefi) + ')') + '</tspan>   ' +
         '<tspan fill="#15803D" font-weight="600">' + escText((isDe ? '■ Realwirtschaft & Frameworks (' : '■ Real World & Frameworks (') + fmtCompactAxis(sumRw) + ')') + '</tspan>   ' +
         '<tspan fill="#1E40AF" font-weight="600">' + escText(isDe ? '━ Kumulierter Gas-Burn (IOTA)' : '━ Cumulative Gas Burn (IOTA)') + '</tspan>' +
@@ -7842,9 +8123,8 @@
         const totH = Math.max(0, baseY - yTx(p.ptb));
         if (totH <= 0) return;
 
-        // Guarantee subtle visual floor for organic RW + DeFi slices while exact total height matches p.ptb
-        let hRw = p.rw > 0 ? Math.max(2, (p.rw / yMaxTx) * plotH) : 0;
-        let hDefi = p.defi > 0 ? Math.max(1.5, (p.defi / yMaxTx) * plotH) : 0;
+        let hRw = p.rw > 0 ? Math.max(n > 200 ? 1.5 : 2, (p.rw / yMaxTx) * plotH) : 0;
+        let hDefi = p.defi > 0 ? Math.max(1.2, (p.defi / yMaxTx) * plotH) : 0;
         if (hRw + hDefi > totH) {
           const scale = totH / (hRw + hDefi);
           hRw *= scale;
@@ -7876,16 +8156,21 @@
       const lastPt = pts[n - 1];
       svg += '<rect x="' + (xPos(n - 1) - 3.5).toFixed(1) + '" y="' + (yGas(lastPt.cumGas) - 3.5).toFixed(1) + '" width="7" height="7" fill="#1E40AF" stroke="#FFFFFF" stroke-width="1.2"/>';
 
+      const showYr = n > 190;
       pickSpacedTicks(n, xPos, 108).forEach(function (i) {
         const cx = xPos(i);
         svg += '<line x1="' + cx.toFixed(1) + '" y1="' + baseY + '" x2="' + cx.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="#18181B" stroke-width="1"/>';
-        svg += '<text x="' + cx.toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#525252">' + escText(fmtDayShort(pts[i].d)) + '</text>';
+        svg += '<text x="' + cx.toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#525252">' + escText(fmtDayShort(pts[i].d, showYr)) + '</text>';
       });
 
-      pts.forEach(function (p, i) {
+      const hitIdxs = buildHitIndices(n, 96, peakIdx);
+      const cumBurnRowLbl = isDe ? (hw.shortTag + ' Kumulierter Burn') : (hw.shortTag + ' Cumulative Burn');
+      hitIdxs.forEach(function (i, pos) {
+        const p = pts[i];
         const cx = xPos(i);
-        const rx = Math.max(padL, cx - slotW / 2);
-        const rw = Math.min(W - padR, cx + slotW / 2) - rx;
+        const rx = pos === 0 ? padL : (xPos(hitIdxs[pos - 1]) + cx) / 2;
+        const rxEnd = pos === hitIdxs.length - 1 ? (W - padR) : (cx + xPos(hitIdxs[pos + 1])) / 2;
+        const rw = Math.max(2, rxEnd - rx);
         const gy = yGas(p.cumGas);
         const tipRows = [
           [isDe ? 'Gebührenpflichtige TX (Tag)' : 'Fee-Paying TXs (Day)', fmtInt(p.ptb) + ' TX', '#000000'],
@@ -7894,11 +8179,11 @@
           [isDe ? 'Realwirtschaft + Frameworks' : 'Real World + Frameworks', fmtInt(p.rw) + ' TX', '#15803D'],
           ['---', '', ''],
           [isDe ? 'Tages-Gas-Burn' : 'Daily Gas Burned', fmtIotaExact(p.gas, 2), '#B45309'],
-          [isDe ? '90T Kumulierter Burn' : '90D Cumulative Burn', fmtIotaExact(p.cumGas, 1), '#1E40AF']
+          [cumBurnRowLbl, fmtIotaExact(p.cumGas, 1), '#1E40AF']
         ];
         svg +=
           '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(formatDateWithWeekday(p.d, lang)) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
-            '<rect x="' + rx.toFixed(1) + '" y="' + padT + '" width="' + Math.max(2, rw).toFixed(1) + '" height="' + plotH + '" fill="transparent"/>' +
+            '<rect x="' + rx.toFixed(1) + '" y="' + padT + '" width="' + rw.toFixed(1) + '" height="' + plotH + '" fill="transparent"/>' +
             '<line class="chart-cursor-line" x1="' + cx.toFixed(1) + '" y1="' + padT + '" x2="' + cx.toFixed(1) + '" y2="' + baseY + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
             '<rect class="chart-cursor-line" x="' + (cx - 3.2).toFixed(1) + '" y="' + (gy - 3.2).toFixed(1) + '" width="6.4" height="6.4" fill="#1E40AF" stroke="#FFFFFF" stroke-width="1"/>' +
           '</g>';
@@ -7907,19 +8192,24 @@
     }
 
     /* ======================================================================
-       LENS 2: 'realworld' — 30D Organic RW Projects + Shared Frameworks + 7D MA
+       LENS 2: 'realworld' — Organic RW Projects + Shared Frameworks + 7D MA
+       Supports opts.window: '30d' (default) | '90d' | '180d' | 'all'
        ====================================================================== */
     if (lens === 'realworld') {
-      const title = isDe
-        ? 'REALWIRTSCHAFT & SHARED FRAMEWORKS · 30T ORGANISCHE TX/TAG'
-        : 'REAL-WORLD PROJECTS & SHARED FRAMEWORKS · 30D ORGANIC TX/DAY';
+      const hw = resolveHeroWindow('30d');
       const allDays = (Array.isArray(sh.daily_activity_all) ? sh.daily_activity_all : []).filter(function (r) {
         return r && r.d && (!partialDay || r.d !== partialDay);
       });
-      const rows = allDays.slice(-30);
+      const rows = (hw.days && allDays.length > hw.days) ? allDays.slice(-hw.days) : allDays;
+      const rwWinTag = hw.key === 'all' ? (isDe ? ('GESAMT (' + rows.length + 'T)') : ('ALL-TIME (' + rows.length + 'D)')) : hw.tag;
+      const title = isDe
+        ? ('REALWIRTSCHAFT & FRAMEWORKS · ' + rwWinTag + ' ORGANISCHE TX/TAG')
+        : ('REAL WORLD & FRAMEWORKS · ' + rwWinTag + ' ORGANIC TX/DAY');
       if (!rows.length) return renderHeroEmpty(title);
 
       const startIdxAll = Math.max(0, allDays.length - rows.length);
+      let peakIdx = 0;
+      let peakTot = -1;
       const pts = rows.map(function (r, i) {
         const rwp = Math.max(0, Number(r.rwp || 0));
         const fw = Math.max(0, Number(r.fw || 0));
@@ -7932,6 +8222,7 @@
           s7 += Math.max(0, Number(allDays[k].rwp || 0)) + Math.max(0, Number(allDays[k].fw || 0));
           c7++;
         }
+        if (tot > peakTot) { peakTot = tot; peakIdx = i; }
         return { d: r.d, rwp: rwp, fw: fw, tot: tot, gas: gas, ma7: c7 ? s7 / c7 : tot };
       });
 
@@ -7946,7 +8237,10 @@
       const maxVal = Math.max.apply(null, pts.map(function (p) { return Math.max(p.tot, p.ma7); }).concat([10]));
       const yMax = niceCeilingDiv4(maxVal * 1.15);
       const slotW = plotW / n;
-      const barW = Math.max(8, Math.min(22, slotW * 0.62));
+      const barW = n <= 35 ? Math.max(8, Math.min(22, slotW * 0.62))
+        : n <= 100 ? Math.max(4, slotW * 0.70)
+        : n <= 200 ? Math.max(2.4, slotW * 0.76)
+        : Math.max(1.2, slotW * 0.85);
       function xPos(i) { return n === 1 ? padL + plotW / 2 : padL + (i + 0.5) * slotW; }
       function yPos(v) { return padT + (1 - Math.max(0, v) / yMax) * plotH; }
 
@@ -7962,7 +8256,7 @@
       svg += '<text x="' + (W - padR) + '" y="15" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="#15803D">' + escText(fmtDayShort(last.d).toUpperCase() + ': ' + fmtInt(last.tot) + ' TX · ' + (isDe ? '7T-Ø ' : '7D MA ') + fmtCompactAxis(last.ma7)) + '</text>';
       svg += '<text x="' + padL + '" y="32" font-family="IBM Plex Mono, monospace" font-size="10.5">' +
         '<tspan fill="#15803D" font-weight="600">' + escText(isDe ? '■ Realwirtschafts-Projekte' : '■ Real-World Projects') + '</tspan>   ' +
-        '<tspan fill="#1E40AF" font-weight="600">' + escText(isDe ? '■ Shared Frameworks' : '■ Shared Frameworks') + '</tspan>   ' +
+        '<tspan fill="#1E40AF" font-weight="600">■ Shared Frameworks</tspan>   ' +
         '<tspan fill="#000000" font-weight="600">' + escText(isDe ? '━ 7-Tage-Durchschnitt' : '━ 7D Moving Average') + '</tspan>' +
       '</text>';
 
@@ -7970,33 +8264,37 @@
         const cx = xPos(i);
         const bx = cx - barW / 2;
         if (p.rwp > 0) {
-          const h1 = Math.max(2, baseY - yPos(p.rwp));
+          const h1 = Math.max(n > 200 ? 1.2 : 2, baseY - yPos(p.rwp));
           svg += '<rect x="' + bx.toFixed(1) + '" y="' + (baseY - h1).toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + h1.toFixed(1) + '" fill="#15803D" fill-opacity="0.86"/>';
         }
         if (p.fw > 0) {
           const yBot = yPos(p.rwp);
-          const h2 = Math.max(1.5, yBot - yPos(p.tot));
+          const h2 = Math.max(1.2, yBot - yPos(p.tot));
           svg += '<rect x="' + bx.toFixed(1) + '" y="' + (yBot - h2).toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + h2.toFixed(1) + '" fill="#1E40AF" fill-opacity="0.84"/>';
         }
       });
 
       const maStr = pts.map(function (p, i) { return xPos(i).toFixed(1) + ',' + yPos(p.ma7).toFixed(1); }).join(' ');
       if (n >= 2) {
-        svg += '<polyline fill="none" stroke="#FFFFFF" stroke-width="3.8" points="' + maStr + '"/>';
-        svg += '<polyline fill="none" stroke="#000000" stroke-width="2" points="' + maStr + '"/>';
+        svg += '<polyline fill="none" stroke="#FFFFFF" stroke-width="3.6" points="' + maStr + '"/>';
+        svg += '<polyline fill="none" stroke="#000000" stroke-width="1.9" points="' + maStr + '"/>';
       }
       svg += '<rect x="' + (xPos(n - 1) - 3.2).toFixed(1) + '" y="' + (yPos(last.ma7) - 3.2).toFixed(1) + '" width="6.4" height="6.4" fill="#000000" stroke="#FFFFFF" stroke-width="1"/>';
 
+      const showYrRw = n > 190;
       pickSpacedTicks(n, xPos, 110).forEach(function (i) {
         const cx = xPos(i);
         svg += '<line x1="' + cx.toFixed(1) + '" y1="' + baseY + '" x2="' + cx.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="#18181B" stroke-width="1"/>';
-        svg += '<text x="' + cx.toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#525252">' + escText(fmtDayShort(pts[i].d)) + '</text>';
+        svg += '<text x="' + cx.toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#525252">' + escText(fmtDayShort(pts[i].d, showYrRw)) + '</text>';
       });
 
-      pts.forEach(function (p, i) {
+      const hitIdxsRw = buildHitIndices(n, 96, peakIdx);
+      hitIdxsRw.forEach(function (i, pos) {
+        const p = pts[i];
         const cx = xPos(i);
-        const rx = Math.max(padL, cx - slotW / 2);
-        const rw = Math.min(W - padR, cx + slotW / 2) - rx;
+        const rx = pos === 0 ? padL : (xPos(hitIdxsRw[pos - 1]) + cx) / 2;
+        const rxEnd = pos === hitIdxsRw.length - 1 ? (W - padR) : (cx + xPos(hitIdxsRw[pos + 1])) / 2;
+        const rw = Math.max(2, rxEnd - rx);
         const tipRows = [
           [isDe ? 'Realwirtschaft Gesamt' : 'Total Real-World TX', fmtInt(p.tot) + ' TX', '#000000'],
           [isDe ? 'Realwirtschafts-Projekte' : 'Real-World Projects', fmtInt(p.rwp) + ' TX', '#15803D'],
@@ -8006,7 +8304,7 @@
         ];
         svg +=
           '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(formatDateWithWeekday(p.d, lang)) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
-            '<rect x="' + rx.toFixed(1) + '" y="' + padT + '" width="' + Math.max(2, rw).toFixed(1) + '" height="' + plotH + '" fill="transparent"/>' +
+            '<rect x="' + rx.toFixed(1) + '" y="' + padT + '" width="' + rw.toFixed(1) + '" height="' + plotH + '" fill="transparent"/>' +
             '<line class="chart-cursor-line" x1="' + cx.toFixed(1) + '" y1="' + padT + '" x2="' + cx.toFixed(1) + '" y2="' + baseY + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
             '<rect class="chart-cursor-line" x="' + (cx - 3.2).toFixed(1) + '" y="' + (yPos(p.tot) - 3.2).toFixed(1) + '" width="6.4" height="6.4" fill="#15803D" stroke="#FFFFFF" stroke-width="1"/>' +
           '</g>';
@@ -8015,16 +8313,21 @@
     }
 
     /* ======================================================================
-       LENS 3: 'monetary' — Left 38% Fisher Real Yield | Right 62% 30-Epoch Burn
+       LENS 3: 'monetary' — Left 38% Fisher Real Yield | Right 62% Epoch Burn
+       Supports opts.window: '30d' (default) | '90d' | '180d' | 'all'
        ====================================================================== */
     if (lens === 'monetary') {
+      const hw = resolveHeroWindow('30d');
       const titleL = isDe ? 'FISHER-REALRENDITE (STAKING)' : 'FISHER REAL STAKING YIELD';
-      const titleR = isDe ? '30-EPOCHEN GAS-BURN & KUMULIERT (IOTA)' : '30-EPOCH DAILY GAS BURN & CUMULATIVE (IOTA)';
       const nm = snap.network_and_monetary || {};
       const defl = nm.deflation_reality_check || {};
-      const epRaw = (Array.isArray(nm.epoch_history_all) && nm.epoch_history_all.length)
-        ? nm.epoch_history_all.slice(-30)
-        : (Array.isArray(nm.recent_epochs) ? nm.recent_epochs.slice(-30) : []);
+      const epAll = (Array.isArray(nm.epoch_history_all) && nm.epoch_history_all.length)
+        ? nm.epoch_history_all
+        : (Array.isArray(nm.recent_epochs) ? nm.recent_epochs : []);
+      const epRaw = (hw.days && epAll.length > hw.days) ? epAll.slice(-hw.days) : epAll;
+      const epTag = hw.key === 'all' ? (isDe ? ('ALLE ' + epRaw.length + ' EPOCHEN') : ('ALL ' + epRaw.length + ' EPOCHS')) : (epRaw.length + (isDe ? '-EPOCHEN' : '-EPOCH'));
+      const epShort = hw.key === 'all' ? (isDe ? 'GESAMT' : 'ALL-EP') : (epRaw.length + '-EP');
+      const titleR = isDe ? (epTag + ' GAS-BURN & KUMULIERT (IOTA)') : (epTag + ' GAS BURN & CUMULATIVE (IOTA)');
       const nomApy = Number(defl.nominal_staking_apy_pct);
       const netInf = Number(defl.net_annualized_inflation_pct);
       const realYld = Number(defl.real_staking_yield_pct);
@@ -8094,7 +8397,7 @@
       // Subtle vertical divider
       svg += '<line x1="412" y1="8" x2="412" y2="' + (H - 8) + '" stroke="#ECECEC" stroke-width="1"/>';
 
-      // Right 62%: 30-Epoch Daily Burn bars + Cumulative Burn curve
+      // Right 62%: Multi-Horizon Epoch Daily Burn bars + Cumulative Burn curve
       const rxL = 472;
       const rxR = 1014;
       const rPlotW = rxR - rxL;
@@ -8104,31 +8407,37 @@
       svg += '<text x="430" y="15" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="#111827">' + escText(titleR) + '</text>';
 
       if (epRaw.length) {
-        let cum30 = 0;
-        const eps = epRaw.map(function (e) {
+        let cumWin = 0;
+        let peakEpIdx = 0;
+        let peakBurn = -1;
+        const eps = epRaw.map(function (e, idx) {
           const epId = e.epoch != null ? e.epoch : e.epoch_id;
           const burn = Math.max(0, Number(e.gas_burned_iota != null ? e.gas_burned_iota : (e.burn_iota || 0)));
           const rew = Number(e.rewards_iota || 767000);
           const ratio = Number(e.burn_to_issuance_pct != null ? e.burn_to_issuance_pct : (rew > 0 ? (burn / rew) * 100 : 0));
           const dt = String(e.date_utc || e.start_timestamp_utc || '').slice(0, 10);
-          cum30 += burn;
-          return { ep: epId, burn: burn, rew: rew, ratio: ratio, dt: dt, cum30: cum30 };
+          cumWin += burn;
+          if (burn > peakBurn) { peakBurn = burn; peakEpIdx = idx; }
+          return { ep: epId, burn: burn, rew: rew, ratio: ratio, dt: dt, cumWin: cumWin };
         });
 
         const en = eps.length;
         const maxB = Math.max.apply(null, eps.map(function (e) { return e.burn; }).concat([100]));
         const yMaxB = niceCeilingDiv4(maxB * 1.18);
-        const yMaxC = niceCeilingDiv4(Math.max(cum30 * 1.14, 100));
+        const yMaxC = niceCeilingDiv4(Math.max(cumWin * 1.14, 100));
         const slotW = rPlotW / en;
-        const barW = Math.max(6, Math.min(13, slotW * 0.65));
+        const barW = en <= 35 ? Math.max(6, Math.min(13, slotW * 0.65))
+          : en <= 100 ? Math.max(3, slotW * 0.72)
+          : en <= 200 ? Math.max(1.8, slotW * 0.78)
+          : Math.max(0.9, slotW * 0.9);
         function exPos(i) { return en === 1 ? rxL + rPlotW / 2 : rxL + (i + 0.5) * slotW; }
         function eyBurn(v) { return rPadT + (1 - Math.max(0, v) / yMaxB) * rPlotH; }
         function eyCum(v) { return rPadT + (1 - Math.max(0, v) / yMaxC) * rPlotH; }
 
-        svg += '<text x="' + rxR + '" y="15" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="#1E40AF">' + escText((isDe ? '30-EP: ' : '30-EP: ') + fmtIotaShort(cum30)) + '</text>';
+        svg += '<text x="' + rxR + '" y="15" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="#1E40AF">' + escText(epShort + ': ' + fmtIotaShort(cumWin)) + '</text>';
         svg += '<text x="' + rxL + '" y="32" font-family="IBM Plex Mono, monospace" font-size="10.5">' +
           '<tspan fill="#B45309" font-weight="600">' + escText(isDe ? '■ Epochen-Burn (IOTA)' : '■ Epoch Burn (IOTA)') + '</tspan>   ' +
-          '<tspan fill="#1E40AF" font-weight="600">' + escText(isDe ? '━ 30-Ep Kumuliert (IOTA)' : '━ 30-Ep Cumulative (IOTA)') + '</tspan>' +
+          '<tspan fill="#1E40AF" font-weight="600">' + escText('━ ' + epShort + (isDe ? ' Kumuliert (IOTA)' : ' Cumulative (IOTA)')) + '</tspan>' +
         '</text>';
 
         for (let t = 0; t <= 4; t++) {
@@ -8142,16 +8451,16 @@
 
         eps.forEach(function (e, i) {
           const cx = exPos(i);
-          const bh = Math.max(2, rBaseY - eyBurn(e.burn));
+          const bh = Math.max(1.2, rBaseY - eyBurn(e.burn));
           svg += '<rect x="' + (cx - barW / 2).toFixed(1) + '" y="' + (rBaseY - bh).toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + bh.toFixed(1) + '" fill="#B45309" fill-opacity="0.76"/>';
         });
 
-        const cStr = eps.map(function (e, i) { return exPos(i).toFixed(1) + ',' + eyCum(e.cum30).toFixed(1); }).join(' ');
+        const cStr = eps.map(function (e, i) { return exPos(i).toFixed(1) + ',' + eyCum(e.cumWin).toFixed(1); }).join(' ');
         if (en >= 2) {
           svg += '<polyline fill="none" stroke="#FFFFFF" stroke-width="3.8" points="' + cStr + '"/>';
           svg += '<polyline fill="none" stroke="#1E40AF" stroke-width="2" points="' + cStr + '"/>';
         }
-        svg += '<rect x="' + (exPos(en - 1) - 3.2).toFixed(1) + '" y="' + (eyCum(cum30) - 3.2).toFixed(1) + '" width="6.4" height="6.4" fill="#1E40AF" stroke="#FFFFFF" stroke-width="1"/>';
+        svg += '<rect x="' + (exPos(en - 1) - 3.2).toFixed(1) + '" y="' + (eyCum(cumWin) - 3.2).toFixed(1) + '" width="6.4" height="6.4" fill="#1E40AF" stroke="#FFFFFF" stroke-width="1"/>';
 
         pickSpacedTicks(en, exPos, 92).forEach(function (i) {
           const cx = exPos(i);
@@ -8159,22 +8468,25 @@
           svg += '<text x="' + cx.toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#525252">E' + eps[i].ep + '</text>';
         });
 
-        eps.forEach(function (e, i) {
+        const epHitIdxs = buildHitIndices(en, 88, peakEpIdx);
+        epHitIdxs.forEach(function (i, pos) {
+          const e = eps[i];
           const cx = exPos(i);
-          const rx = Math.max(rxL, cx - slotW / 2);
-          const rw = Math.min(rxR, cx + slotW / 2) - rx;
+          const rx = pos === 0 ? rxL : (exPos(epHitIdxs[pos - 1]) + cx) / 2;
+          const rxEnd = pos === epHitIdxs.length - 1 ? rxR : (cx + exPos(epHitIdxs[pos + 1])) / 2;
+          const rw = Math.max(2, rxEnd - rx);
           const tipRows = [
             [isDe ? 'Gas Verbrannt (Epoche)' : 'Epoch Gas Burned', fmtIotaExact(e.burn, 2), '#B45309'],
-            [isDe ? '30-Ep Kumulierter Burn' : '30-Ep Cumulative Burn', fmtIotaExact(e.cum30, 1), '#1E40AF'],
+            [epShort + (isDe ? ' Kumulierter Burn' : ' Cumulative Burn'), fmtIotaExact(e.cumWin, 1), '#1E40AF'],
             [isDe ? 'Epochen-Emission' : 'Epoch Issuance', fmtIotaExact(e.rew, 0), '#525252'],
             [isDe ? 'Burn / Emission' : 'Burn / Issuance', e.ratio.toFixed(3) + '%', '#15803D']
           ];
           const tipTitle = (isDe ? 'Epoche ' : 'Epoch ') + e.ep + (e.dt ? (' · ' + formatDateWithWeekday(e.dt, lang)) : '');
           svg +=
             '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(tipTitle) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
-              '<rect x="' + rx.toFixed(1) + '" y="' + rPadT + '" width="' + Math.max(2, rw).toFixed(1) + '" height="' + rPlotH + '" fill="transparent"/>' +
+              '<rect x="' + rx.toFixed(1) + '" y="' + rPadT + '" width="' + rw.toFixed(1) + '" height="' + rPlotH + '" fill="transparent"/>' +
               '<line class="chart-cursor-line" x1="' + cx.toFixed(1) + '" y1="' + rPadT + '" x2="' + cx.toFixed(1) + '" y2="' + rBaseY + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
-              '<rect class="chart-cursor-line" x="' + (cx - 3).toFixed(1) + '" y="' + (eyCum(e.cum30) - 3).toFixed(1) + '" width="6" height="6" fill="#1E40AF" stroke="#FFFFFF" stroke-width="1"/>' +
+              '<rect class="chart-cursor-line" x="' + (cx - 3).toFixed(1) + '" y="' + (eyCum(e.cumWin) - 3).toFixed(1) + '" width="6" height="6" fill="#1E40AF" stroke="#FFFFFF" stroke-width="1"/>' +
             '</g>';
         });
       }
@@ -8308,12 +8620,11 @@
     }
 
     /* ======================================================================
-       LENS 5: 'exchanges' — Wide 14D Tracked Exchange Netflow + 7D Cum Overlay
+       LENS 5: 'exchanges' — Multi-Horizon Tracked Exchange Netflow + 7D Cum Overlay
+       Supports opts.window: '14d' (default) | '30d' | '90d' | 'all'
        ====================================================================== */
     if (lens === 'exchanges') {
-      const title = isDe
-        ? 'GETRACKTE BÖRSEN-NETTOFLÜSSE (14T) & 7T KUMULIERTER FLUSS'
-        : 'TRACKED EXCHANGE NETFLOW (14D) & 7D CUMULATIVE OVERLAY';
+      const hw = resolveHeroWindow('14d');
       const cf = sh.cex_flows || {};
       const rawAll = Array.isArray(cf.daily_cex_flows_all) ? cf.daily_cex_flows_all : [];
       const byDay = {};
@@ -8325,20 +8636,31 @@
         byDay[r.d].net += Number(r.net || 0);
       });
       const allSorted = Object.keys(byDay).sort().map(function (k) { return byDay[k]; });
-      const days = allSorted.slice(-14);
+      const days = (hw.days && allSorted.length > hw.days) ? allSorted.slice(-hw.days) : allSorted;
+      const exTag = hw.key === 'all' ? (isDe ? ('GESAMT (' + days.length + 'T)') : ('ALL (' + days.length + 'D)')) : hw.shortTag;
+      const title = isDe
+        ? ('GETRACKTE BÖRSEN-NETTOFLÜSSE (' + exTag + ') & 7T KUMULIERTER FLUSS')
+        : ('TRACKED EXCHANGE NETFLOW (' + exTag + ') & 7D CUMULATIVE OVERLAY');
       if (!days.length) return renderHeroEmpty(title);
 
       const startIdx = Math.max(0, allSorted.length - days.length);
+      let peakAbsIdx = 0;
+      let peakAbsVal = -1;
       const rows = days.map(function (r, i) {
         const gi = startIdx + i;
         let cum7 = 0;
         for (let k = Math.max(0, gi - 6); k <= gi; k++) cum7 += allSorted[k].net;
+        if (Math.abs(r.net) > peakAbsVal) { peakAbsVal = Math.abs(r.net); peakAbsIdx = i; }
         return { d: r.d, inflow: r.inflow, outflow: r.outflow, net: r.net, cum7: cum7 };
       });
 
-      const sumNet14 = cf.summary_14d && cf.summary_14d.all_tracked_total && cf.summary_14d.all_tracked_total.netflow_iota != null
+      const sumNetWin = (hw.key === '14d' && cf.summary_14d && cf.summary_14d.all_tracked_total && cf.summary_14d.all_tracked_total.netflow_iota != null)
         ? Number(cf.summary_14d.all_tracked_total.netflow_iota)
-        : rows.reduce(function (a, b) { return a + b.net; }, 0);
+        : (hw.key === '30d' && cf.summary_30d && cf.summary_30d.all_tracked_total && cf.summary_30d.all_tracked_total.netflow_iota != null)
+          ? Number(cf.summary_30d.all_tracked_total.netflow_iota)
+          : (hw.key === '90d' && cf.summary_90d && cf.summary_90d.all_tracked_total && cf.summary_90d.all_tracked_total.netflow_iota != null)
+            ? Number(cf.summary_90d.all_tracked_total.netflow_iota)
+            : rows.reduce(function (a, b) { return a + b.net; }, 0);
 
       const padL = 62;
       const padR = 64;
@@ -8369,26 +8691,30 @@
         svg += '<text x="' + (W - padR + 8) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="' + (frac === 0 ? '#111827' : '#1E40AF') + '">' + fmtSignedAxis(vc) + '</text>';
       });
 
-      const netCol = sumNet14 > 0 ? '#DC2626' : '#15803D';
+      const netCol = sumNetWin > 0 ? '#DC2626' : '#15803D';
       svg += '<text x="' + padL + '" y="15" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="#111827">' + escText(title) + '</text>';
-      svg += '<text x="' + (W - padR) + '" y="15" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="' + netCol + '">' + escText((isDe ? '14T NETTO: ' : '14D NET: ') + fmtSignedIotaShort(sumNet14)) + '</text>';
+      svg += '<text x="' + (W - padR) + '" y="15" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="' + netCol + '">' + escText(hw.shortTag + (isDe ? ' NETTO: ' : ' NET: ') + fmtSignedIotaShort(sumNetWin)) + '</text>';
       svg += '<text x="' + padL + '" y="32" font-family="IBM Plex Mono, monospace" font-size="10.5">' +
         '<tspan fill="#DC2626" font-weight="600">' + escText(isDe ? '↑ Zufluss auf CEX (+)' : '↑ Inflow to CEX (+)') + '</tspan>   ' +
         '<tspan fill="#15803D" font-weight="600">' + escText(isDe ? '↓ Abfluss in Self-Custody (-)' : '↓ Outflow to Self-Custody (-)') + '</tspan>   ' +
         '<tspan fill="#1E40AF" font-weight="600">' + escText(isDe ? '━ 7T Kumulierter Fluss (IOTA)' : '━ 7D Cumulative Net (IOTA)') + '</tspan>' +
       '</text>';
 
+      const stemW = n <= 20 ? 2.8 : n <= 45 ? 2.1 : n <= 105 ? 1.5 : 1.1;
+      const showCaps = n <= 40;
       rows.forEach(function (r, i) {
         const cx = xPos(i);
         const yv = yDay(r.net);
         const col = r.net >= 0 ? '#DC2626' : '#15803D';
-        svg += '<line x1="' + cx.toFixed(1) + '" y1="' + zeroY.toFixed(1) + '" x2="' + cx.toFixed(1) + '" y2="' + yv.toFixed(1) + '" stroke="' + col + '" stroke-width="2.8"/>';
-        svg += '<rect x="' + (cx - 3.5).toFixed(1) + '" y="' + (yv - 3.5).toFixed(1) + '" width="7" height="7" fill="' + col + '"/>';
+        svg += '<line x1="' + cx.toFixed(1) + '" y1="' + zeroY.toFixed(1) + '" x2="' + cx.toFixed(1) + '" y2="' + yv.toFixed(1) + '" stroke="' + col + '" stroke-width="' + stemW + '"/>';
+        if (showCaps && Math.abs(r.net) > 0) {
+          svg += '<rect x="' + (cx - 3.2).toFixed(1) + '" y="' + (yv - 3.2).toFixed(1) + '" width="6.4" height="6.4" fill="' + col + '"/>';
+        }
       });
 
       const cumStr = rows.map(function (r, i) { return xPos(i).toFixed(1) + ',' + yCum(r.cum7).toFixed(1); }).join(' ');
       if (n >= 2) {
-        svg += '<polyline fill="none" stroke="#FFFFFF" stroke-width="3.8" points="' + cumStr + '"/>';
+        svg += '<polyline fill="none" stroke="#FFFFFF" stroke-width="3.6" points="' + cumStr + '"/>';
         svg += '<polyline fill="none" stroke="#1E40AF" stroke-width="2" points="' + cumStr + '"/>';
       }
       const lastC = yCum(rows[n - 1].cum7);
@@ -8397,13 +8723,16 @@
       pickSpacedTicks(n, xPos, 96).forEach(function (i) {
         const cx = xPos(i);
         svg += '<line x1="' + cx.toFixed(1) + '" y1="' + baseY + '" x2="' + cx.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="#18181B" stroke-width="1"/>';
-        svg += '<text x="' + cx.toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#525252">' + escText(fmtDayShort(rows[i].d)) + '</text>';
+        svg += '<text x="' + cx.toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#525252">' + escText(fmtDayShort(rows[i].d, n > 190)) + '</text>';
       });
 
-      rows.forEach(function (r, i) {
+      const exHitIdxs = buildHitIndices(n, 96, peakAbsIdx);
+      exHitIdxs.forEach(function (i, pos) {
+        const r = rows[i];
         const cx = xPos(i);
-        const rx = Math.max(padL, cx - slotW / 2);
-        const rw = Math.min(W - padR, cx + slotW / 2) - rx;
+        const rx = pos === 0 ? padL : (xPos(exHitIdxs[pos - 1]) + cx) / 2;
+        const rxEnd = pos === exHitIdxs.length - 1 ? (W - padR) : (cx + xPos(exHitIdxs[pos + 1])) / 2;
+        const rw = Math.max(2, rxEnd - rx);
         const col = r.net >= 0 ? '#DC2626' : '#15803D';
         const tipRows = [
           [isDe ? 'Tages-Nettofluss' : 'Daily Netflow', fmtSignedIota(r.net, 0), col],
@@ -8413,7 +8742,7 @@
         ];
         svg +=
           '<g class="chart-hit tip-trigger" data-tip-title="' + escAttr(formatDateWithWeekday(r.d, lang)) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
-            '<rect x="' + rx.toFixed(1) + '" y="' + padT + '" width="' + Math.max(2, rw).toFixed(1) + '" height="' + plotH + '" fill="transparent"/>' +
+            '<rect x="' + rx.toFixed(1) + '" y="' + padT + '" width="' + rw.toFixed(1) + '" height="' + plotH + '" fill="transparent"/>' +
             '<line class="chart-cursor-line" x1="' + cx.toFixed(1) + '" y1="' + padT + '" x2="' + cx.toFixed(1) + '" y2="' + baseY + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
             '<rect class="chart-cursor-line" x="' + (cx - 3).toFixed(1) + '" y="' + (yCum(r.cum7) - 3).toFixed(1) + '" width="6" height="6" fill="#1E40AF" stroke="#FFFFFF" stroke-width="1"/>' +
           '</g>';

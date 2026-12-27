@@ -51,6 +51,7 @@ import threading
 import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta
+from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -87,6 +88,13 @@ PARTIAL_DAY, PARTIAL_AXIS_LABEL = _partial_day_from_snapshot()
 
 def fmt_int(n) -> str:
     return f"{int(round(float(n or 0))):,}"
+
+
+def fmt_dec_js(n, dec: int = 2) -> str:
+    """Match JS Intl.NumberFormat / toFixed half-away-from-zero rounding on exact decimal strings."""
+    q = Decimal("1") if dec <= 0 else Decimal("1." + "0" * dec)
+    val = Decimal(str(n or 0)).quantize(q, rounding=ROUND_HALF_UP)
+    return f"{val:,.{dec}f}"
 
 
 def fmt_compact_count(n) -> str:
@@ -242,7 +250,12 @@ def check_layout_and_invariants(page, view_id: str, lang: str = "en", mobile: bo
                     brokenSvgs.push({ idx, cls: svg.getAttribute('class') || '', w: r.width, h: r.height });
                     return;
                 }
-                if (!isMobile && /(nakamoto-trend|vusd-peg|dex-volume|lst-rate|iota-names|gas-percentiles|adoption-momentum|bridge-netflow|frameworks-stacked|salus-trade-timeline|compact-hero|hero-interactive)-svg/.test(svg.getAttribute('class') || '')) {
+                const svgCls = svg.getAttribute('class') || '';
+                const checkAxis = !isMobile && (
+                    /(nakamoto-trend|vusd-peg|dex-volume|lst-rate|iota-names|gas-percentiles|adoption-momentum|bridge-netflow|frameworks-stacked|salus-trade-timeline|compact-hero|hero-interactive|tx-econ|rm-alltime)-svg/.test(svgCls)
+                    || (svg.classList.contains('chart-svg') && r.width > 360 && !svg.classList.contains('eco-stack-svg'))
+                );
+                if (checkAxis) {
                     const xLabels = Array.from(svg.querySelectorAll('text')).filter(t => {
                         const tr = t.getBoundingClientRect();
                         return tr.top > r.bottom - 34 && tr.width > 0 && tr.height > 0 && tr.height < 22;
@@ -251,7 +264,7 @@ def check_layout_and_invariants(page, view_id: str, lang: str = "en", mobile: bo
                     for (let i = 1; i < xLabels.length; i++) {
                         // Only flag labels on the same horizontal row (within 6px vertically)
                         if (Math.abs(xLabels[i - 1].rect.top - xLabels[i].rect.top) < 6 && xLabels[i - 1].rect.right > xLabels[i].rect.left - 2) {
-                            xAxisOverlaps.push((svg.getAttribute('class') || 'svg') + ': ' + xLabels[i - 1].text + ' <-> ' + xLabels[i].text);
+                            xAxisOverlaps.push((svgCls || 'svg') + ': ' + xLabels[i - 1].text + ' <-> ' + xLabels[i].text);
                         }
                     }
                 }
@@ -483,8 +496,8 @@ def verify_all_8_deepdive_subpages(page, snap: dict, lang: str = "en", capture_s
     assert_true(page.locator("#deepdive-vusd-peg").is_visible(), f"#defi/vusd-peg failed to render ({lang})")
     v_txt = page.inner_text("#deepdive-vusd-peg")
     vp = snap["defi_deep_dive"]["vusd_peg_history"]
-    v_usd = f"${vp['latest_usd']:.4f}"
-    v_iota = f"{vp['latest_iota']:.2f}"
+    v_usd = f"${fmt_dec_js(vp['latest_usd'], 4)}"
+    v_iota = fmt_dec_js(vp["latest_iota"], 2)
     assert_true(v_usd in v_txt and v_iota in v_txt and "0x381d5b" in v_txt and "81.0%" in v_txt, f"#defi/vusd-peg missing metrics ({v_usd}/{v_iota}): {v_txt[:400]}")
     assert_true(page.locator("#vusd-top-holders-table tbody tr").count() == 10, "Expected 10 rows in #vusd-top-holders-table")
     for q in ("iota", "usd"):
@@ -655,7 +668,8 @@ def verify_all_8_deepdive_subpages(page, snap: dict, lang: str = "en", capture_s
     g_txt = page.inner_text("#deepdive-gasless-ux")
     gs_obj = snap["gas_sponsorship"]
     sub_usd = f"${float(gs_obj['real_world_30d_subsidy_usd']):.2f}"
-    m_gl = f"{gs_obj['summary_30d']['gasless_ptb_pct']:.2f}%"
+    gs_def_sum = gs_obj.get("summary_90d") or gs_obj["summary_30d"]
+    m_gl = f"{gs_def_sum['gasless_ptb_pct']:.2f}%"
     rw_gl = f"{gs_obj['summary_30d']['real_world_gasless_pct']:.2f}%"
     assert_true(sub_usd in g_txt and m_gl in g_txt and rw_gl in g_txt, f"#network/gasless-ux missing subsidy ({sub_usd})/rates ({m_gl}/{rw_gl}): {g_txt[:350]}")
     assert_true(page.locator("#gasless-top-sponsors-table tbody tr").count() == 8, "Expected default Top 8 rows in #gasless-top-sponsors-table")
@@ -1676,6 +1690,282 @@ def verify_wave7b_interactive_hero(page, snap: dict, lang: str = "en", capture_s
     page.wait_for_timeout(140)
 
 
+def verify_wave8_multi_horizon(page, snap: dict, lang: str = "en", capture_shots: bool = False) -> None:
+    """Wave-8 Multi-Horizon (14D | 30D | 90D | 180D | ALL) interactive charts & SQL-dedup KPI verification."""
+    # -----------------------------------------------------------------
+    # 1. #real-markets [ 01 ] Multi-Horizon Forensics (30D | 90D | ALL) + 3 Chart Modes + [ 01A ] All-Time Volume Toggle
+    # -----------------------------------------------------------------
+    navigate_to_hash(page, "#real-markets")
+    assert_true(page.locator("#rm-forensics-window-toggle").is_visible(), f"Wave-8 #rm-forensics-window-toggle missing ({lang})")
+    assert_true(
+        page.locator('#rm-forensics-window-toggle [data-rm-window="all"].active').count() == 1,
+        f"Wave-8 #rm-forensics-window-toggle should default to 'all' ({lang})",
+    )
+
+    rmf = snap["sentio_historical"]["real_markets_forensics"]
+    rm_ws = rmf["window_summaries"]
+    seen_kickers: dict[str, str] = {}
+    for w in ("all", "90d", "30d"):
+        page.click(f'#rm-forensics-window-toggle [data-rm-window="{w}"]')
+        page.wait_for_timeout(110)
+        assert_true(
+            page.locator(f'#rm-forensics-window-toggle [data-rm-window="{w}"].active').count() == 1,
+            f"#rm-forensics-window-toggle did not activate '{w}' ({lang})",
+        )
+        ws = rm_ws[w]
+        kpi_txt = page.inner_text("#rm-kpi-grid")
+        kicker_txt = page.inner_text("#rm-chart-section .sec-kicker").strip()
+        seen_kickers[w] = kicker_txt
+        exp_humans = fmt_int(ws["human_trader_wallets"])
+        exp_ptb_exact = fmt_int(ws["total_ptbs"])
+        exp_ptb_compact = fmt_compact_count(ws["total_ptbs"])
+        assert_true(
+            exp_humans in kpi_txt and exp_ptb_exact in kpi_txt and exp_ptb_compact in kpi_txt,
+            f"#rm-kpi-grid mismatch for window={w} ({lang}): expected humans={exp_humans}, ptbs={exp_ptb_exact}/{exp_ptb_compact} in: {kpi_txt}",
+        )
+        svg_txt = page.evaluate("() => { const s = document.querySelector('#rm-chart-section svg'); return s ? (s.textContent || '') : ''; }")
+        assert_true(PARTIAL_DAY not in svg_txt and PARTIAL_AXIS_LABEL not in svg_txt, f"Partial-day leak in #rm-chart-section SVG for {w} ({lang})")
+        check_layout_and_invariants(page, f"w8-rm-win-{w}", lang, mobile=False)
+
+    assert_true(
+        len(set(seen_kickers.values())) == 3,
+        f"Expected distinct #rm-chart-section kickers across ALL/90D/30D ({lang}), got: {seen_kickers}",
+    )
+
+    # Switch back to ALL (95D) and verify ALL 3 chart modes: humans, vault, trades_cranks
+    page.click('#rm-forensics-window-toggle [data-rm-window="all"]')
+    page.wait_for_timeout(110)
+    for mode, min_hits, shot_name in (
+        ("humans", 90, "qa-w8-01-rm-forensics-humans-all-en.png"),
+        ("vault", 88, "qa-w8-02-rm-forensics-trades-vault-all-en.png"),
+        ("trades_cranks", 90, None),
+    ):
+        page.click(f'#rm-chart-mode-toggle [data-rm-mode="{mode}"]')
+        page.wait_for_timeout(120)
+        assert_true(
+            page.locator(f'#rm-chart-mode-toggle [data-rm-mode="{mode}"].active').count() == 1,
+            f"#rm-chart-mode-toggle did not activate '{mode}' ({lang})",
+        )
+        svg_info = page.evaluate(
+            """() => {
+                const s = document.querySelector('#rm-chart-section .chart-card svg');
+                if (!s) return null;
+                return {
+                    w: s.getBoundingClientRect().width,
+                    h: s.getBoundingClientRect().height,
+                    hits: s.querySelectorAll('.chart-hit.tip-trigger').length,
+                    txt: s.textContent || ''
+                };
+            }"""
+        )
+        assert_true(
+            svg_info and svg_info["w"] > 400 and svg_info["h"] > 120 and svg_info["hits"] >= min_hits,
+            f"REAL Markets mode='{mode}' on ALL invalid ({lang}): {svg_info}",
+        )
+        assert_true(
+            PARTIAL_DAY not in svg_info["txt"] and PARTIAL_AXIS_LABEL not in svg_info["txt"],
+            f"Partial-day leak in REAL Markets mode='{mode}' on ALL ({lang})",
+        )
+        check_layout_and_invariants(page, f"w8-rm-all-{mode}", lang, mobile=False)
+        if capture_shots and lang == "en" and shot_name:
+            page.mouse.move(0, 0)
+            y_sec = page.evaluate("document.getElementById('rm-chart-section').getBoundingClientRect().top + window.scrollY")
+            page.evaluate(f"window.scrollTo(0, {max(0, int(y_sec) - 66)})")
+            page.wait_for_timeout(130)
+            page.screenshot(path=str(BRAIN_SHOT_DIR / shot_name), full_page=False)
+
+    # [ 01A ] All-Time Volume Window Toggle (#rm-alltime-window-toggle: 30D | 90D | ALL)
+    assert_true(page.locator("#rm-alltime-window-toggle").is_visible(), f"Wave-8 #rm-alltime-window-toggle missing ({lang})")
+    for at_w in ("30d", "90d", "all"):
+        page.click(f'#rm-alltime-window-toggle [data-rm-alltime-win="{at_w}"]')
+        page.wait_for_timeout(100)
+        assert_true(
+            page.locator(f'#rm-alltime-window-toggle [data-rm-alltime-win="{at_w}"].active').count() == 1,
+            f"#rm-alltime-window-toggle did not activate '{at_w}' ({lang})",
+        )
+        check_layout_and_invariants(page, f"w8-rm-alltime-{at_w}", lang, mobile=False)
+
+    # -----------------------------------------------------------------
+    # 2. #network/gasless-ux (#gasless-window-toggle: 30D | 90D | 180D | ALL 20-month trend)
+    # -----------------------------------------------------------------
+    navigate_to_hash(page, "#network/gasless-ux")
+    assert_true(page.locator("#gasless-window-toggle").is_visible(), f"Wave-8 #gasless-window-toggle missing ({lang})")
+    gs_obj = snap["gas_sponsorship"]
+    gs_sum_map = {
+        "30d": gs_obj["summary_30d"],
+        "90d": gs_obj["summary_90d"],
+        "180d": gs_obj["summary_180d"],
+        "all": gs_obj["summary_all_time"],
+    }
+    for gw in ("30d", "90d", "180d", "all"):
+        page.click(f'#gasless-window-toggle [data-gasless-chart-win="{gw}"]')
+        page.wait_for_timeout(110)
+        assert_true(
+            page.locator(f'#gasless-window-toggle [data-gasless-chart-win="{gw}"].active').count() == 1,
+            f"#gasless-window-toggle did not activate '{gw}' ({lang})",
+        )
+        exp_pct = f"{gs_sum_map[gw]['gasless_ptb_pct']:.2f}%"
+        sec_txt = page.inner_text("#gasless-chart-section")
+        assert_true(exp_pct in sec_txt, f"#gasless-chart-section missing {exp_pct} for window={gw} ({lang}): {sec_txt[:260]}")
+        g_svg = page.evaluate(
+            """() => {
+                const s = document.querySelector('#gasless-chart-section svg.adoption-momentum-svg');
+                if (!s) return null;
+                return { w: s.getBoundingClientRect().width, hits: s.querySelectorAll('.chart-hit.tip-trigger').length };
+            }"""
+        )
+        assert_true(g_svg and g_svg["w"] > 400 and g_svg["hits"] >= 18, f"Gasless SVG invalid for {gw} ({lang}): {g_svg}")
+        if gw == "all":
+            assert_true(page.locator("#gasless-chart-section .chart-footnote").is_visible(), f"Gasless ALL monthly footnote missing ({lang})")
+        check_layout_and_invariants(page, f"w8-gasless-{gw}", lang, mobile=False)
+        if capture_shots and lang == "de" and gw == "180d":
+            page.mouse.move(0, 0)
+            y_gl = page.evaluate("document.getElementById('gasless-chart-section').getBoundingClientRect().top + window.scrollY")
+            page.evaluate(f"window.scrollTo(0, {max(0, int(y_gl) - 66)})")
+            page.wait_for_timeout(130)
+            page.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w8-04-gasless-txecon-180d-de.png"), full_page=False)
+    # Restore clean default (90d)
+    page.click('#gasless-window-toggle [data-gasless-chart-win="90d"]')
+    page.wait_for_timeout(80)
+
+    # -----------------------------------------------------------------
+    # 3. #network/wallets-builders (DAU 30D|90D|180D + 19,569 MAU + WAU 13W|26W + [02A] TX Economics 30D|90D|180D)
+    # -----------------------------------------------------------------
+    navigate_to_hash(page, "#network/wallets-builders")
+    mau_180 = fmt_int(snap["network_adoption"]["active_senders"]["summary_organic"]["mau_organic_180d"])
+    assert_true(mau_180 in page.inner_text("#deepdive-wallets-builders"), f"180D organic MAU ({mau_180}) missing on #network/wallets-builders ({lang})")
+    for dd in ("30", "90", "180"):
+        page.click(f'#deepdive-wallets-builders #dau-win-toggle [data-dau-win="{dd}"]')
+        page.wait_for_timeout(100)
+        assert_true(page.locator(f'#dau-win-toggle [data-dau-win="{dd}"].active').count() == 1, f"DAU {dd}D failed to activate ({lang})")
+        check_layout_and_invariants(page, f"w8-dau-{dd}d", lang, mobile=False)
+    page.click('#deepdive-wallets-builders #dau-cadence-toggle [data-dau-cadence="weekly"]')
+    page.wait_for_timeout(100)
+    assert_true(page.locator("#dau-weeks-toggle").is_visible(), f"Wave-8 #dau-weeks-toggle missing in WAU mode ({lang})")
+    for wk in ("13", "26"):
+        page.click(f'#dau-weeks-toggle [data-dau-weeks="{wk}"]')
+        page.wait_for_timeout(100)
+        assert_true(page.locator(f'#dau-weeks-toggle [data-dau-weeks="{wk}"].active').count() == 1, f"WAU {wk}W failed to activate ({lang})")
+        check_layout_and_invariants(page, f"w8-wau-{wk}w", lang, mobile=False)
+    page.click('#deepdive-wallets-builders #dau-cadence-toggle [data-dau-cadence="daily"]')
+    page.wait_for_timeout(80)
+    page.click('#deepdive-wallets-builders #dau-win-toggle [data-dau-win="30"]')
+    page.wait_for_timeout(80)
+
+    # [ 02A ] TX Economics (#txecon-window-toggle: 30D | 90D | 180D)
+    assert_true(page.locator("#wallets-txecon-section").is_visible() and page.locator("#txecon-window-toggle").is_visible(), f"Wave-8 #wallets-txecon-section / #txecon-window-toggle missing ({lang})")
+    txe = snap["network_adoption"]["tx_economics"]
+    for tw in ("30d", "90d", "180d"):
+        page.click(f'#txecon-window-toggle [data-txecon-win="{tw}"]')
+        page.wait_for_timeout(100)
+        assert_true(page.locator(f'#txecon-window-toggle [data-txecon-win="{tw}"].active').count() == 1, f"#txecon-window-toggle '{tw}' failed ({lang})")
+        tw_sum = txe[f"window_{tw}"]
+        exp_succ = f"{tw_sum['ptb_success_rate_pct']:.2f}%"
+        assert_true(exp_succ in page.inner_text("#txecon-kpi-grid"), f"TX Economics {tw} missing success rate {exp_succ} ({lang})")
+        svg_ok = page.evaluate("() => { const s = document.querySelector('#wallets-txecon-section svg'); return s && s.getBoundingClientRect().width > 400; }")
+        assert_true(svg_ok, f"TX Economics SVG invalid for {tw} ({lang})")
+        check_layout_and_invariants(page, f"w8-txecon-{tw}", lang, mobile=False)
+    page.click('#txecon-window-toggle [data-txecon-win="90d"]')
+    page.wait_for_timeout(80)
+
+    # -----------------------------------------------------------------
+    # 4. #whales (#whale-flow-win-toggle: 30D | 90D | 180D)
+    # -----------------------------------------------------------------
+    navigate_to_hash(page, "#whales")
+    assert_true(page.locator("#whale-flow-win-toggle").is_visible(), f"Wave-8 #whale-flow-win-toggle missing ({lang})")
+    for ww in ("30d", "90d", "180d"):
+        page.click(f'#whale-flow-win-toggle [data-whale-flow-win="{ww}"]')
+        page.wait_for_timeout(110)
+        assert_true(page.locator(f'#whale-flow-win-toggle [data-whale-flow-win="{ww}"].active').count() == 1, f"#whale-flow-win-toggle '{ww}' failed ({lang})")
+        check_layout_and_invariants(page, f"w8-whales-{ww}", lang, mobile=False)
+    page.click('#whale-flow-win-toggle [data-whale-flow-win="30d"]')
+    page.wait_for_timeout(80)
+
+    # -----------------------------------------------------------------
+    # 5. #exchanges (#cex-win-toggle: 14D | 30D | 90D | 180D | ALL)
+    # -----------------------------------------------------------------
+    page.click('#main-tabs .nav-tab[data-tab="exchanges"]')
+    page.wait_for_timeout(140)
+    assert_true(page.locator("#cex-win-toggle").is_visible(), f"Wave-8 #cex-win-toggle missing ({lang})")
+    for cw in ("14d", "30d", "90d", "180d", "all"):
+        page.click(f'#cex-win-toggle [data-cex-win="{cw}"]')
+        page.wait_for_timeout(110)
+        assert_true(page.locator(f'#cex-win-toggle [data-cex-win="{cw}"].active').count() == 1, f"#cex-win-toggle '{cw}' failed ({lang})")
+        check_layout_and_invariants(page, f"w8-cex-{cw}", lang, mobile=False)
+    page.click('#cex-win-toggle [data-cex-win="30d"]')
+    page.wait_for_timeout(80)
+
+    # -----------------------------------------------------------------
+    # 6. #bridge/usdt0 (#usdt0-window-toggle: 30D | 90D | ALL)
+    # -----------------------------------------------------------------
+    navigate_to_hash(page, "#bridge/usdt0")
+    assert_true(page.locator("#usdt0-window-toggle").is_visible(), f"Wave-8 #usdt0-window-toggle missing ({lang})")
+    for bw in ("30d", "90d", "all"):
+        page.click(f'#usdt0-window-toggle [data-bridge-win="{bw}"]')
+        page.wait_for_timeout(100)
+        assert_true(page.locator(f'#usdt0-window-toggle [data-bridge-win="{bw}"].active').count() == 1, f"#usdt0-window-toggle '{bw}' failed ({lang})")
+        check_layout_and_invariants(page, f"w8-usdt0-{bw}", lang, mobile=False)
+
+    # -----------------------------------------------------------------
+    # 7. #overview Hero (#hero-window-toggle: activity90d 90D->180D->ALL 601d, exchanges 14D->ALL, hidden on defi)
+    # -----------------------------------------------------------------
+    page.click('#main-tabs .nav-tab[data-tab="overview"]')
+    page.wait_for_timeout(150)
+    page.evaluate("window.scrollTo(0, 0)")
+    page.wait_for_timeout(100)
+    page.click('#hero-lens-tabs .hero-lens-tab[data-hero-lens="activity90d"]')
+    page.wait_for_timeout(100)
+    assert_true(page.locator("#hero-window-toggle").is_visible(), f"Wave-8 #hero-window-toggle missing on activity90d ({lang})")
+
+    complete_act_days = [r for r in snap["sentio_historical"]["daily_activity_all"] if r.get("d") and r.get("d") != PARTIAL_DAY]
+    exp_all_days = str(len(complete_act_days))
+    for hw in ("90d", "180d", "all"):
+        page.click(f'#hero-window-toggle [data-hero-window="{hw}"]')
+        page.wait_for_timeout(120)
+        assert_true(page.locator(f'#hero-window-toggle [data-hero-window="{hw}"].active').count() == 1, f"#hero-window-toggle '{hw}' failed ({lang})")
+        check_layout_and_invariants(page, f"w8-hero-act-{hw}", lang, mobile=False)
+        if hw == "all":
+            dock_stat = page.inner_text("#hero-live-chart-dock .hero-dock-stat")
+            svg_txt = page.evaluate("() => { const s = document.querySelector('#hero-live-chart-svg svg'); return s ? (s.textContent || '') : ''; }")
+            assert_true(exp_all_days in svg_txt, f"Hero ALL SVG missing day count '{exp_all_days}' ({lang}): {svg_txt[:260]}")
+            m_dock = re.search(r"([0-9][0-9.,]*[KMB]?)\s*IOTA", dock_stat)
+            m_svg = re.search(r"([0-9][0-9.,]*[KMB]?)\s*IOTA", svg_txt)
+            assert_true(
+                m_dock and m_svg and m_dock.group(1) == m_svg.group(1),
+                f"Hero ALL headline burn ({m_dock.group(0) if m_dock else dock_stat}) != SVG burn ({m_svg.group(0) if m_svg else svg_txt[:160]}) ({lang})",
+            )
+            if capture_shots and lang == "de":
+                page.mouse.move(0, 0)
+                page.evaluate("window.scrollTo(0, 0)")
+                page.wait_for_timeout(120)
+                page.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w8-03-overview-hero-all-de.png"), full_page=False)
+    # Reset activity90d back to 90d
+    page.click('#hero-window-toggle [data-hero-window="90d"]')
+    page.wait_for_timeout(90)
+
+    # Exchanges lens: 14D -> ALL
+    page.click('#hero-lens-tabs .hero-lens-tab[data-hero-lens="exchanges"]')
+    page.wait_for_timeout(110)
+    assert_true(page.locator("#hero-window-toggle").is_visible(), f"#hero-window-toggle missing on Hero exchanges lens ({lang})")
+    for ex_hw in ("14d", "30d", "90d", "all"):
+        page.click(f'#hero-window-toggle [data-hero-window="{ex_hw}"]')
+        page.wait_for_timeout(100)
+        assert_true(page.locator(f'#hero-window-toggle [data-hero-window="{ex_hw}"].active').count() == 1, f"Hero exchanges '{ex_hw}' failed ({lang})")
+        check_layout_and_invariants(page, f"w8-hero-ex-{ex_hw}", lang, mobile=False)
+    page.click('#hero-window-toggle [data-hero-window="14d"]')
+    page.wait_for_timeout(80)
+
+    # DeFi lens: #hero-window-toggle MUST be hidden/absent
+    page.click('#hero-lens-tabs .hero-lens-tab[data-hero-lens="defi"]')
+    page.wait_for_timeout(110)
+    assert_true(page.locator("#hero-window-toggle").count() == 0, f"#hero-window-toggle should be hidden on Hero defi lens ({lang})")
+    check_layout_and_invariants(page, "w8-hero-defi", lang, mobile=False)
+
+    # Restore default activity90d lens
+    page.click('#hero-lens-tabs .hero-lens-tab[data-hero-lens="activity90d"]')
+    page.wait_for_timeout(100)
+
+
 def run_verification() -> None:
     assert_true(INDEX_HTML.exists(), f"Missing {INDEX_HTML}")
     SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
@@ -1761,6 +2051,9 @@ def run_verification() -> None:
             verify_wave7b_interactive_hero(page, snap, "en", capture_shots=True)
             print("[PASS] Wave-7B Interactive Monolith, 4 Crosshairs/Leaders/Sparklines, 5 Lenses & 90D Burn Dock verified (EN)")
 
+            verify_wave8_multi_horizon(page, snap, "en", capture_shots=True)
+            print("[PASS] Wave-8 Multi-Horizon (14D|30D|90D|180D|ALL) Charts, SQL-dedup KPIs & Hero Window Toggles verified (EN)")
+
             verify_overview_and_signal_feed(page, snap, "en", capture_shots=True)
             print("[PASS] Overview Magazine Cover, 3 Chapter Cards, Signal Feed & Methodology/Ecosystem Stack drawer verified (EN)")
 
@@ -1785,6 +2078,8 @@ def run_verification() -> None:
             verify_wave7_18_routes_and_metrics(page, snap, "de", capture_shots=True)
             verify_wave7b_interactive_hero(page, snap, "de", capture_shots=True)
             print("[PASS] Wave-7B Interactive Monolith, 4 Crosshairs/Leaders/Sparklines, 5 Lenses & 90D Burn Dock verified (DE)")
+            verify_wave8_multi_horizon(page, snap, "de", capture_shots=True)
+            print("[PASS] Wave-8 Multi-Horizon (14D|30D|90D|180D|ALL) Charts, SQL-dedup KPIs & Hero Window Toggles verified (DE)")
             verify_overview_and_signal_feed(page, snap, "de", capture_shots=False)
             verify_all_8_deepdive_subpages(page, snap, "de", capture_shots=False)
             verify_existing_tabs_and_wave4_upgrades(page, snap, "de", capture_shots=False)
@@ -1870,6 +2165,12 @@ def run_verification() -> None:
             assert_true(mpage.locator("#hero-live-chart-svg svg.hero-lens-realworld").is_visible(), "Mobile tap on Real World hero card did not switch chart")
             mpage.click('#hero-lens-tabs .hero-lens-tab[data-hero-lens="activity90d"]')
             mpage.wait_for_timeout(80)
+            # Wave-8 Mobile 390px Hero window toggle (ALL -> 90D) + #real-markets [01] ALL 95D Humans wrap & screenshot
+            mpage.click('#hero-window-toggle [data-hero-window="all"]')
+            mpage.wait_for_timeout(110)
+            check_layout_and_invariants(mpage, "mobile-w8-hero-all-de", "de", mobile=True)
+            mpage.click('#hero-window-toggle [data-hero-window="90d"]')
+            mpage.wait_for_timeout(90)
 
             mpage.click("#btn-salus-alerts")
             mpage.wait_for_timeout(120)
@@ -1924,7 +2225,31 @@ def run_verification() -> None:
             mpage.evaluate(f"window.scrollTo(0, {max(0, int(y_mcard) - 12)})")
             mpage.wait_for_timeout(120)
             mpage.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w6-07-mobile-390-salus-card.png"), full_page=False)
-            print(f"[PASS] Mobile 390x844 verified across ALL 18 routes (header={mob_hdr_h}px EN / {mob_hdr_de}px DE) + Notification Center & Salus Ledger (0 overflow/clipping)")
+            # Wave-8 Mobile 390px #real-markets ALL 95D Forensics wrap & screenshot
+            navigate_to_hash(mpage, "#real-markets")
+            mpage.wait_for_timeout(180)
+            mpage.click('#rm-forensics-window-toggle [data-rm-window="all"]')
+            mpage.wait_for_timeout(100)
+            mpage.click('#rm-chart-mode-toggle [data-rm-mode="humans"]')
+            mpage.wait_for_timeout(120)
+            check_layout_and_invariants(mpage, "mobile-w8-rm-humans-all-en", "en", mobile=True)
+            mob_rm_overflow = mpage.evaluate(
+                """() => {
+                    const vw = document.documentElement.clientWidth;
+                    const out = [];
+                    document.querySelectorAll('#rm-forensics-window-toggle button, #rm-chart-mode-toggle button').forEach((btn) => {
+                        const r = btn.getBoundingClientRect();
+                        if (r.right > vw + 2) out.push(btn.innerText + ' right=' + Math.round(r.right) + '>' + vw);
+                    });
+                    return out;
+                }"""
+            )
+            assert_true(not mob_rm_overflow, f"Mobile 390px #real-markets toggle overflow: {mob_rm_overflow}")
+            y_mrm = mpage.evaluate("document.getElementById('rm-chart-section').getBoundingClientRect().top + window.scrollY")
+            mpage.evaluate(f"window.scrollTo(0, {max(0, int(y_mrm) - 10)})")
+            mpage.wait_for_timeout(130)
+            mpage.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w8-05-mobile-390-rm-all-en.png"), full_page=False)
+            print(f"[PASS] Mobile 390x844 verified across ALL 18 routes (header={mob_hdr_h}px EN / {mob_hdr_de}px DE) + Wave-8 Multi-Horizon + Notification Center & Salus Ledger (0 overflow/clipping)")
             m_ctx.close()
 
             # =====================================================================
@@ -1938,6 +2263,7 @@ def run_verification() -> None:
             fpage.wait_for_timeout(450)
             verify_wave7_18_routes_and_metrics(fpage, snap, "en", capture_shots=False)
             verify_wave7b_interactive_hero(fpage, snap, "en", capture_shots=False)
+            verify_wave8_multi_horizon(fpage, snap, "en", capture_shots=False)
             verify_overview_and_signal_feed(fpage, snap, "en", capture_shots=False)
             verify_all_8_deepdive_subpages(fpage, snap, "en", capture_shots=False)
             verify_salus_wave6(fpage, snap, "en", is_file=True, capture_shots=False, check_reload_persist=False)
@@ -1945,9 +2271,10 @@ def run_verification() -> None:
             fpage.wait_for_timeout(140)
             verify_wave7_18_routes_and_metrics(fpage, snap, "de", capture_shots=False)
             verify_wave7b_interactive_hero(fpage, snap, "de", capture_shots=False)
+            verify_wave8_multi_horizon(fpage, snap, "de", capture_shots=False)
             verify_overview_and_signal_feed(fpage, snap, "de", capture_shots=False)
             verify_salus_wave6(fpage, snap, "de", is_file=True, capture_shots=False, check_reload_persist=False)
-            print("[PASS] Direct file:///.../web/index.html verified cleanly across EN & DE (ALL 18 routes + Hero Plates + Signal Feed + Notification Center + Salus Ledger)")
+            print("[PASS] Direct file:///.../web/index.html verified cleanly across EN & DE (ALL 18 routes + Wave-8 Multi-Horizon + Hero Plates + Signal Feed + Notification Center + Salus Ledger)")
             f_ctx.close()
 
             assert_true(not console_errors, f"Console errors detected: {console_errors}")
@@ -1958,7 +2285,7 @@ def run_verification() -> None:
         server.shutdown()
         server.server_close()
 
-    print("\nALL WAVE-7 PLAYWRIGHT VERIFICATION CHECKS PASSED!")
+    print("\nALL WAVE-8 PLAYWRIGHT VERIFICATION CHECKS PASSED!")
 
 
 if __name__ == "__main__":

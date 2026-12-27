@@ -4946,7 +4946,7 @@ WITH rm AS (
         ) AS is_admin
     FROM iota.transactions
     WHERE is_system_tx = 0
-      AND toDate(timestamp) >= toDate('{cutoff_30d_start}')
+      AND toDate(timestamp) >= toDate('2026-09-01')
       AND toDate(timestamp) < toDate('{server_today_utc}')
       AND hasAny(move_calls.package, [{_sql_hex_list(rm_all_13_pkgs)}])
 )
@@ -4975,7 +4975,7 @@ FROM rm
 GROUP BY day_utc, instance, sender, gas_owner
 ORDER BY tx_count DESC
 """
-        rm_tx_rows = _exec("real_markets_forensics_txs_30d", rm_tx_sql, size=10000)
+        rm_tx_rows = _exec("real_markets_forensics_txs_all", rm_tx_sql, size=20000)
 
         known_rm_sequencers = {
             normalize_addr(a)
@@ -4990,16 +4990,19 @@ ORDER BY tx_count DESC
             if a
         }
 
+        # Aggregate ALL-time per-sender stats for consistent role classification + 30D per-sender for backwards compat
+        rm_senders_all: dict[str, dict[str, Any]] = {}
         rm_senders_agg: dict[str, dict[str, Any]] = {}
         rm_gas_sponsors: set[str] = set()
         rm_tot_ptbs = rm_tot_trade = rm_tot_crank = rm_tot_liq = 0
         rm_tot_dep = rm_tot_wdr = rm_tot_wdp = rm_tot_acct = rm_tot_mcfg = rm_tot_adm = 0
         rm_tot_gas = 0.0
         rm_daily_map: dict[str, dict[str, Any]] = {}
+        rm_clean_rows: list[dict[str, Any]] = []
 
         for rr in rm_tx_rows:
             d_str = str(rr.get("day_utc") or "")
-            if d_str >= server_today_utc:
+            if not d_str or d_str >= server_today_utc:
                 continue
             inst = str(rr.get("instance") or "primary")
             snd = normalize_addr(rr.get("sender"))
@@ -5018,56 +5021,43 @@ ORDER BY tx_count DESC
             ad_c = int(rr.get("admin_tx") or 0)
             ck_c = int(rr.get("pure_crank_oracle_tx") or 0)
 
-            if g_own:
-                rm_gas_sponsors.add(g_own)
-            rm_tot_ptbs += tx_c
-            rm_tot_gas += gas_v
-            rm_tot_trade += tr_c
-            rm_tot_crank += ck_c
-            rm_tot_liq += lq_c
-            rm_tot_dep += dp_c
-            rm_tot_wdr += wr_c
-            rm_tot_wdp += wp_c
-            rm_tot_acct += ac_c
-            rm_tot_mcfg += mc_c
-            rm_tot_adm += ad_c
+            rm_clean_rows.append(
+                {
+                    "d": d_str,
+                    "snd": snd,
+                    "tx": tx_c,
+                    "gas": gas_v,
+                    "trade": tr_c,
+                    "liq": lq_c,
+                    "dep": dp_c,
+                    "wdr": wr_c,
+                    "crank": ck_c,
+                }
+            )
 
-            s_rec = rm_senders_agg.setdefault(
+            sa_rec = rm_senders_all.setdefault(
                 snd,
                 {
-                    "address": snd,
-                    "instances": Counter(),
-                    "tx_30d": 0,
-                    "gas_burned_iota": 0.0,
+                    "tx_all": 0,
                     "trade_tx": 0,
-                    "liq_tx": 0,
                     "deposit_tx": 0,
                     "withdraw_req_tx": 0,
-                    "withdraw_proc_tx": 0,
                     "account_create_tx": 0,
-                    "margin_cfg_tx": 0,
                     "oracle_update_tx": 0,
                     "funding_crank_tx": 0,
                     "admin_tx": 0,
                     "pure_crank_oracle_tx": 0,
-                    "days": set(),
                 },
             )
-            s_rec["instances"][inst] += tx_c
-            s_rec["tx_30d"] += tx_c
-            s_rec["gas_burned_iota"] += gas_v
-            s_rec["trade_tx"] += tr_c
-            s_rec["liq_tx"] += lq_c
-            s_rec["deposit_tx"] += dp_c
-            s_rec["withdraw_req_tx"] += wr_c
-            s_rec["withdraw_proc_tx"] += wp_c
-            s_rec["account_create_tx"] += ac_c
-            s_rec["margin_cfg_tx"] += mc_c
-            s_rec["oracle_update_tx"] += ou_c
-            s_rec["funding_crank_tx"] += fc_c
-            s_rec["admin_tx"] += ad_c
-            s_rec["pure_crank_oracle_tx"] += ck_c
-            s_rec["days"].add(d_str)
+            sa_rec["tx_all"] += tx_c
+            sa_rec["trade_tx"] += tr_c
+            sa_rec["deposit_tx"] += dp_c
+            sa_rec["withdraw_req_tx"] += wr_c
+            sa_rec["account_create_tx"] += ac_c
+            sa_rec["oracle_update_tx"] += ou_c
+            sa_rec["funding_crank_tx"] += fc_c
+            sa_rec["admin_tx"] += ad_c
+            sa_rec["pure_crank_oracle_tx"] += ck_c
 
             d_rec = rm_daily_map.setdefault(
                 d_str,
@@ -5075,6 +5065,7 @@ ORDER BY tx_count DESC
                     "total_tx": 0,
                     "matched_trades_tx": 0,
                     "pure_crank_tx": 0,
+                    "liquidations_tx": 0,
                     "user_deposit_withdraw_tx": 0,
                     "senders": set(),
                     "gas_burned_iota": 0.0,
@@ -5083,50 +5074,107 @@ ORDER BY tx_count DESC
             d_rec["total_tx"] += tx_c
             d_rec["matched_trades_tx"] += tr_c
             d_rec["pure_crank_tx"] += ck_c
+            d_rec["liquidations_tx"] += lq_c
             d_rec["user_deposit_withdraw_tx"] += dp_c + wr_c
             d_rec["senders"].add(snd)
             d_rec["gas_burned_iota"] += gas_v
 
+            if d_str >= cutoff_30d_start:
+                if g_own:
+                    rm_gas_sponsors.add(g_own)
+                rm_tot_ptbs += tx_c
+                rm_tot_gas += gas_v
+                rm_tot_trade += tr_c
+                rm_tot_crank += ck_c
+                rm_tot_liq += lq_c
+                rm_tot_dep += dp_c
+                rm_tot_wdr += wr_c
+                rm_tot_wdp += wp_c
+                rm_tot_acct += ac_c
+                rm_tot_mcfg += mc_c
+                rm_tot_adm += ad_c
+
+                s_rec = rm_senders_agg.setdefault(
+                    snd,
+                    {
+                        "address": snd,
+                        "instances": Counter(),
+                        "tx_30d": 0,
+                        "gas_burned_iota": 0.0,
+                        "trade_tx": 0,
+                        "liq_tx": 0,
+                        "deposit_tx": 0,
+                        "withdraw_req_tx": 0,
+                        "withdraw_proc_tx": 0,
+                        "account_create_tx": 0,
+                        "margin_cfg_tx": 0,
+                        "oracle_update_tx": 0,
+                        "funding_crank_tx": 0,
+                        "admin_tx": 0,
+                        "pure_crank_oracle_tx": 0,
+                        "days": set(),
+                    },
+                )
+                s_rec["instances"][inst] += tx_c
+                s_rec["tx_30d"] += tx_c
+                s_rec["gas_burned_iota"] += gas_v
+                s_rec["trade_tx"] += tr_c
+                s_rec["liq_tx"] += lq_c
+                s_rec["deposit_tx"] += dp_c
+                s_rec["withdraw_req_tx"] += wr_c
+                s_rec["withdraw_proc_tx"] += wp_c
+                s_rec["account_create_tx"] += ac_c
+                s_rec["margin_cfg_tx"] += mc_c
+                s_rec["oracle_update_tx"] += ou_c
+                s_rec["funding_crank_tx"] += fc_c
+                s_rec["admin_tx"] += ad_c
+                s_rec["pure_crank_oracle_tx"] += ck_c
+                s_rec["days"].add(d_str)
+
         rm_sender_role: dict[str, str] = {}
-        rm_role_summary: dict[str, dict[str, int]] = defaultdict(lambda: {"wallets": 0, "tx_30d": 0})
-        for snd, s_rec in rm_senders_agg.items():
-            if snd in known_rm_sequencers or s_rec["trade_tx"] > 0:
+        for snd, sa_rec in rm_senders_all.items():
+            if snd in known_rm_sequencers or sa_rec["trade_tx"] > 0:
                 s_role = "sequencer"
             elif snd in known_rm_deployers or (
-                s_rec["admin_tx"] > 0 and s_rec["deposit_tx"] == 0 and s_rec["withdraw_req_tx"] == 0
+                sa_rec["admin_tx"] > 0 and sa_rec["deposit_tx"] == 0 and sa_rec["withdraw_req_tx"] == 0
             ):
                 s_role = "admin"
             elif (
-                s_rec["oracle_update_tx"] > 0
-                and s_rec["deposit_tx"] == 0
-                and s_rec["withdraw_req_tx"] == 0
-                and s_rec["account_create_tx"] == 0
-                and s_rec["oracle_update_tx"] >= s_rec["funding_crank_tx"]
-                and s_rec["tx_30d"] >= 10000
+                sa_rec["oracle_update_tx"] > 0
+                and sa_rec["deposit_tx"] == 0
+                and sa_rec["withdraw_req_tx"] == 0
+                and sa_rec["account_create_tx"] == 0
+                and sa_rec["oracle_update_tx"] >= sa_rec["funding_crank_tx"]
+                and sa_rec["tx_all"] >= 10000
             ):
                 s_role = "oracle_crank"
             elif (
-                s_rec["funding_crank_tx"] > 0
-                and s_rec["deposit_tx"] == 0
-                and s_rec["withdraw_req_tx"] == 0
-                and s_rec["account_create_tx"] == 0
-                and s_rec["tx_30d"] >= 10000
+                sa_rec["funding_crank_tx"] > 0
+                and sa_rec["deposit_tx"] == 0
+                and sa_rec["withdraw_req_tx"] == 0
+                and sa_rec["account_create_tx"] == 0
+                and sa_rec["tx_all"] >= 10000
             ):
                 s_role = "funding_crank"
             elif (
-                s_rec["pure_crank_oracle_tx"] > 0
-                and s_rec["deposit_tx"] == 0
-                and s_rec["withdraw_req_tx"] == 0
-                and s_rec["account_create_tx"] == 0
+                sa_rec["pure_crank_oracle_tx"] > 0
+                and sa_rec["deposit_tx"] == 0
+                and sa_rec["withdraw_req_tx"] == 0
+                and sa_rec["account_create_tx"] == 0
             ):
                 s_role = "keeper_bot"
             else:
                 s_role = "human_trader"
             rm_sender_role[snd] = s_role
+
+        rm_role_summary: dict[str, dict[str, int]] = defaultdict(lambda: {"wallets": 0, "tx_30d": 0})
+        for snd, s_rec in rm_senders_agg.items():
+            s_role = rm_sender_role.get(snd, "human_trader")
             rm_role_summary[s_role]["wallets"] += 1
             rm_role_summary[s_role]["tx_30d"] += s_rec["tx_30d"]
 
-        human_trader_set = {a for a, r in rm_sender_role.items() if r == "human_trader"}
+        human_trader_set_all = {a for a, r in rm_sender_role.items() if r == "human_trader"}
+        human_trader_set_30d = {a for a in rm_senders_agg if rm_sender_role.get(a) == "human_trader"}
         bot_roles = ("sequencer", "oracle_crank", "funding_crank", "keeper_bot")
         bot_tx_total = sum(rm_role_summary[r]["tx_30d"] for r in bot_roles)
         bot_tx_share_pct = round((bot_tx_total / rm_tot_ptbs) * 100.0, 4) if rm_tot_ptbs > 0 else 0.0
@@ -5153,34 +5201,79 @@ ORDER BY tx_count DESC
                 }
             )
 
-        rm_daily_30d: list[dict[str, Any]] = []
-        for d_str in _date_list_inclusive(cutoff_30d_start, last_complete_day_utc):
+        rm_first_day = min(rm_daily_map.keys()) if rm_daily_map else cutoff_30d_start
+        rm_daily_all: list[dict[str, Any]] = []
+        for d_str in _date_list_inclusive(rm_first_day, last_complete_day_utc):
             dr = rm_daily_map.get(d_str)
             if dr:
-                act_humans = len(dr["senders"] & human_trader_set)
-                rm_daily_30d.append(
+                act_humans = len(dr["senders"] & human_trader_set_all)
+                rm_daily_all.append(
                     {
                         "d": d_str,
                         "total_tx": int(dr["total_tx"]),
                         "matched_trades_tx": int(dr["matched_trades_tx"]),
                         "pure_crank_tx": int(dr["pure_crank_tx"]),
+                        "liquidations_tx": int(dr["liquidations_tx"]),
                         "user_deposit_withdraw_tx": int(dr["user_deposit_withdraw_tx"]),
                         "active_human_wallets": act_humans,
                         "gas_burned_iota": compact_num(dr["gas_burned_iota"], 2),
                     }
                 )
             else:
-                rm_daily_30d.append(
+                rm_daily_all.append(
                     {
                         "d": d_str,
                         "total_tx": 0,
                         "matched_trades_tx": 0,
                         "pure_crank_tx": 0,
+                        "liquidations_tx": 0,
                         "user_deposit_withdraw_tx": 0,
                         "active_human_wallets": 0,
                         "gas_burned_iota": 0,
                     }
                 )
+
+        rm_daily_30d = [r for r in rm_daily_all if r["d"] >= cutoff_30d_start]
+
+        def _build_rm_window_summary(start_ymd: str) -> dict[str, Any]:
+            eff_start = max(start_ymd, rm_first_day)
+            days_in_win = [r for r in rm_daily_all if r["d"] >= eff_start]
+            w_ptbs = w_crank = w_trade = w_liq = w_udw = w_bot_tx = 0
+            w_gas = 0.0
+            w_humans: set[str] = set()
+            for row in rm_clean_rows:
+                if row["d"] < eff_start:
+                    continue
+                tx_v = row["tx"]
+                w_ptbs += tx_v
+                w_crank += row["crank"]
+                w_trade += row["trade"]
+                w_liq += row["liq"]
+                w_udw += row["dep"] + row["wdr"]
+                w_gas += row["gas"]
+                role_s = rm_sender_role.get(row["snd"], "human_trader")
+                if role_s == "human_trader":
+                    w_humans.add(row["snd"])
+                elif role_s in bot_roles:
+                    w_bot_tx += tx_v
+            return {
+                "window_days": len(days_in_win),
+                "date_range_utc": [days_in_win[0]["d"], days_in_win[-1]["d"]] if days_in_win else [],
+                "total_ptbs": w_ptbs,
+                "pure_crank_oracle_tx": w_crank,
+                "matched_trades_tx": w_trade,
+                "liquidations_tx": w_liq,
+                "gas_burned_iota": compact_num(w_gas, 2),
+                "human_trader_wallets": len(w_humans),
+                "user_deposit_withdraw_tx": w_udw,
+                "bot_tx_share_pct": round((w_bot_tx / w_ptbs) * 100.0, 4) if w_ptbs > 0 else 0.0,
+            }
+
+        rm_window_summaries = {
+            "30d": _build_rm_window_summary(cutoff_30d_start),
+            "90d": _build_rm_window_summary(cutoff_90d_start),
+            "all": _build_rm_window_summary(rm_first_day),
+        }
 
         real_markets_forensics = {
             "window_days": 30,
@@ -5200,7 +5293,7 @@ ORDER BY tx_count DESC
             "admin_tx": rm_tot_adm,
             "unique_senders": len(rm_senders_agg),
             "unique_gas_sponsors": len(rm_gas_sponsors),
-            "human_trader_wallets_30d": len(human_trader_set),
+            "human_trader_wallets_30d": len(human_trader_set_30d),
             "bot_tx_share_pct": bot_tx_share_pct,
             "sender_role_summary": dict(rm_role_summary),
             "move_call_role_totals": dict(rm_role_calls),
@@ -5208,6 +5301,8 @@ ORDER BY tx_count DESC
             "by_package": rm_by_package,
             "by_function": rm_by_function,
             "daily_30d": rm_daily_30d,
+            "daily_all": rm_daily_all,
+            "window_summaries": rm_window_summaries,
         }
 
         # ------------------------------------------------------------------
@@ -5232,7 +5327,7 @@ tx_legs AS (
         groupUniqArrayIf(cw.exchange_id, coalesce(b.amount_number, toInt256OrZero(b.amount)) < 0 AND cw.exchange_id != '') AS ex_out_arr
     FROM iota.balance_changes AS b
     LEFT JOIN cex_w AS cw ON b.owner_address = cw.addr
-    WHERE toDate(b.timestamp) >= toDate('{cutoff_90d_start}')
+    WHERE toDate(b.timestamp) >= toDate('{GENESIS_DATE_UTC}')
       AND toDate(b.timestamp) < toDate('{server_today_utc}')
       AND b.coin_type IN ('0x2::iota::IOTA', '0x0000000000000000000000000000000000000000000000000000000000000002::iota::IOTA')
       AND abs(coalesce(b.amount_number, toInt256OrZero(b.amount))) >= 250000000000000
@@ -5261,7 +5356,7 @@ FROM classified
 GROUP BY day_utc, flow_type
 ORDER BY day_utc ASC, flow_type
 """
-        ww_daily_rows = _exec("whale_watcher_daily_90d", ww_daily_sql, size=5000)
+        ww_daily_rows = _exec("whale_watcher_daily_all", ww_daily_sql, size=10000)
 
         ww_by_day: dict[str, dict[str, Any]] = {}
         for wr in ww_daily_rows:
@@ -5307,10 +5402,10 @@ ORDER BY day_utc ASC, flow_type
                 drec["excluded_single_sided_iota"] += vol
                 drec["excluded_single_sided_tx"] += tc
 
-        ww_daily_90d: list[dict[str, Any]] = []
-        for d_str in _date_list_inclusive(cutoff_90d_start, last_complete_day_utc):
+        ww_daily_all_full: list[dict[str, Any]] = []
+        for d_str in _date_list_inclusive(GENESIS_DATE_UTC, last_complete_day_utc):
             dr = ww_by_day.get(d_str)
-            ww_daily_90d.append(
+            ww_daily_all_full.append(
                 {
                     "d": d_str,
                     "whale_to_cex_iota": compact_num(dr["whale_to_cex_iota"], 2) if dr else 0,
@@ -5331,9 +5426,11 @@ ORDER BY day_utc ASC, flow_type
                     "excluded_single_sided_tx": int(dr["excluded_single_sided_tx"]) if dr else 0,
                 }
             )
+        ww_daily_180d = [r for r in ww_daily_all_full if r["d"] >= cutoff_180d_start]
+        ww_daily_90d = [r for r in ww_daily_180d if r["d"] >= cutoff_90d_start]
 
         def _agg_ww_window(start_ymd: str) -> dict[str, Any]:
-            sub = [r for r in ww_daily_90d if r["d"] >= start_ymd]
+            sub = [r for r in ww_daily_all_full if r["d"] >= start_ymd]
             w2c = sum(float(r["whale_to_cex_iota"]) for r in sub)
             c2w = sum(float(r["cex_to_whale_iota"]) for r in sub)
             w2w = sum(float(r["whale_to_whale_iota"]) for r in sub)
@@ -5370,6 +5467,8 @@ ORDER BY day_utc ASC, flow_type
 
         ww_sum_30d = _agg_ww_window(cutoff_30d_start)
         ww_sum_90d = _agg_ww_window(cutoff_90d_start)
+        ww_sum_180d = _agg_ww_window(cutoff_180d_start)
+        ww_sum_all = _agg_ww_window(GENESIS_DATE_UTC)
 
         ww_top20_sql = f"""
 WITH cex_w AS (
@@ -5543,7 +5642,10 @@ FROM tiered WHERE t_peak != 'empty' GROUP BY t_peak
             "whale_to_cex_net_90d_iota": ww_sum_90d["whale_to_cex_net_iota"],
             "summary_30d": ww_sum_30d,
             "summary_90d": ww_sum_90d,
+            "summary_180d": ww_sum_180d,
+            "summary_all": ww_sum_all,
             "daily_90d": ww_daily_90d,
+            "daily_180d": ww_daily_180d,
             "top_20_movements_30d": ww_top20,
             "holder_cohorts": {
                 "as_of_complete_utc_day": last_complete_day_utc,
@@ -6839,8 +6941,8 @@ GROUP BY package
 """
         emerging_rows = _exec("emerging_protocols_summary", emerging_sql, size=30)
 
-        # 12.8 30D Daily TX Economics (Success %, Gasless %, Median/P95 Gas) (~7,262 SU)
-        tx_econ_30d_sql = f"""
+        # 12.8 180D Daily TX Economics (Success %, Gasless %, Median/P95 Gas) (~13.9k SU)
+        tx_econ_180d_sql = f"""
 SELECT
     toString(toDate(timestamp)) AS day_utc,
     count() AS total_tx,
@@ -6852,12 +6954,12 @@ SELECT
     if(countIf(is_system_tx = 0) > 0, round(quantile(0.5)(if(is_system_tx = 0, (toInt64(gas_used_computation_cost) + toInt64(gas_used_storage_cost) - toInt64(gas_used_storage_rebate)) / 1e9, NULL)), 6), 0.0) AS median_net_gas_iota,
     if(countIf(is_system_tx = 0) > 0, round(quantile(0.95)(if(is_system_tx = 0, (toInt64(gas_used_computation_cost) + toInt64(gas_used_storage_cost) - toInt64(gas_used_storage_rebate)) / 1e9, NULL)), 6), 0.0) AS p95_net_gas_iota
 FROM iota.transactions
-WHERE toDate(timestamp) >= toDate('{cutoff_30d_start}')
+WHERE toDate(timestamp) >= toDate('{cutoff_180d_start}')
   AND toDate(timestamp) < toDate('{server_today_utc}')
 GROUP BY day_utc
 ORDER BY day_utc ASC
 """
-        tx_econ_30d_rows = _exec("tx_economics_30d", tx_econ_30d_sql, size=60)
+        tx_econ_30d_rows = _exec("tx_economics_180d", tx_econ_180d_sql, size=300)
 
         # 12.9 Monthly Move Package Deployments Since Genesis (~9,085 SU)
         monthly_pub_sql = f"""
@@ -6877,8 +6979,8 @@ ORDER BY month_utc ASC
 """
         monthly_pub_rows = _exec("monthly_move_publishes", monthly_pub_sql, size=100)
 
-        # 12.10 Unified Single-Scan Active & New Sender Cohorts + 90D Sustainable DAU + 13W WAU (~29k SU)
-        # Scans iota.transactions ONCE via GROUPING SETS instead of 3 separate full-history scans (~85k+ SU saved).
+        # 12.10 Unified Single-Scan Active & New Sender Cohorts + 180D Sustainable DAU + 26W WAU (~24k SU)
+        # Scans iota.transactions ONCE via GROUPING SETS, feeding daily_30d/90d/180d & weekly_13w/26w!
         hft_sql_list = _sql_hex_list(hft_pkgs)
         tc_sql_list = _sql_hex_list(turing_sponsors)
         unified_senders_sql = f"""
@@ -6902,8 +7004,8 @@ WITH per_sender AS (
                     + if(NOT hasAny(move_calls.package, [{hft_sql_list}]) AND gas_owner NOT IN ({tc_sql_list}), 8, 0)
                 )
             ),
-            toDate(timestamp) >= toDate('{cutoff_90d_start}')
-        ) AS d90_events
+            toDate(timestamp) >= toDate('{cutoff_180d_start}')
+        ) AS d180_events
     FROM iota.transactions
     WHERE is_system_tx = 0
       AND toDate(timestamp) >= toDate('{GENESIS_DATE_UTC}')
@@ -6924,12 +7026,12 @@ expanded AS (
         ev.2 AS mask,
         toStartOfWeek(ev.1, 1) AS act_week
     FROM per_sender
-    ARRAY JOIN if(empty(d90_events), [tuple(toDate('1970-01-01'), toUInt8(0))], d90_events) AS ev
+    ARRAY JOIN if(empty(d180_events), [tuple(toDate('1970-01-01'), toUInt8(0))], d180_events) AS ev
 )
 SELECT
     if(grouping(act_day) = 0, 'daily', if(grouping(act_week) = 0, 'weekly', 'summary')) AS row_type,
     if(grouping(act_day) = 0, toString(act_day), if(grouping(act_week) = 0, toString(act_week), 'ALL')) AS bucket_utc,
-    uniqExactIf(act_day, act_day >= toDate('{cutoff_90d_start}')) AS days_covered,
+    uniqExactIf(act_day, act_day >= toDate('{cutoff_180d_start}')) AS days_covered,
     uniqExact(sender) AS all_time_senders,
     uniqExactIf(sender, non_tc_txs > 0) AS all_time_excl_turingcerts,
     uniqExactIf(sender, last_day >= toDate('{cutoff_90d_start}')) AS active_90d_all,
@@ -6943,38 +7045,39 @@ SELECT
     uniqExactIf(sender, last_day >= toDate('{cutoff_30d_start}') AND non_tc_txs > 0) AS active_30d_excl_turingcerts,
     uniqExactIf(sender, last_organic_day >= toDate('{cutoff_30d_start}')) AS mau_organic_30d,
     uniqExactIf(sender, last_organic_day >= toDate('{cutoff_90d_start}')) AS mau_organic_90d,
+    uniqExactIf(sender, last_organic_day >= toDate('{cutoff_180d_start}')) AS mau_organic_180d,
     uniqExactIf(sender, tc_txs_30d > 0) AS turingcerts_30d_recipients,
     uniqExactIf(sender, first_day >= toDate('{cutoff_30d_start}')) AS new_30d_all,
     uniqExactIf(sender, first_day >= toDate('{cutoff_30d_start}') AND non_tc_txs > 0) AS new_30d_excl_turingcerts,
     uniqExactIf(sender, first_day >= toDate('{cutoff_90d_start}')) AS new_90d_all,
     uniqExactIf(sender, first_day >= toDate('{cutoff_90d_start}') AND non_tc_txs > 0) AS new_90d_excl_turingcerts,
-    uniqExactIf(sender, act_day >= toDate('{cutoff_90d_start}')) AS dau_all_ptb,
-    uniqExactIf(sender, act_day >= toDate('{cutoff_90d_start}') AND bitAnd(mask, 1) > 0) AS dau_non_hft,
-    uniqExactIf(sender, act_day >= toDate('{cutoff_90d_start}') AND bitAnd(mask, 2) > 0) AS dau_excl_turingcerts,
-    uniqExactIf(sender, act_day >= toDate('{cutoff_90d_start}') AND bitAnd(mask, 8) > 0 AND first_day < act_day) AS dau_organic_returning,
-    uniqExactIf(sender, act_day >= toDate('{cutoff_90d_start}') AND bitAnd(mask, 8) > 0 AND first_day = act_day) AS dau_organic_new,
-    uniqExactIf(sender, act_day >= toDate('{cutoff_90d_start}') AND bitAnd(mask, 8) > 0 AND first_day < act_week) AS wau_organic_returning,
-    uniqExactIf(sender, act_day >= toDate('{cutoff_90d_start}') AND bitAnd(mask, 8) > 0 AND first_day >= act_week) AS wau_organic_new,
-    uniqExactIf(sender, act_day >= toDate('{cutoff_90d_start}') AND bitAnd(mask, 4) > 0) AS active_turingcerts,
-    uniqExactIf(sender, act_day >= toDate('{cutoff_90d_start}') AND first_day = act_day) AS new_senders_all,
-    uniqExactIf(sender, act_day >= toDate('{cutoff_90d_start}') AND first_day = act_day AND bitAnd(mask, 2) > 0) AS new_senders_excl_turingcerts
+    uniqExactIf(sender, act_day >= toDate('{cutoff_180d_start}')) AS dau_all_ptb,
+    uniqExactIf(sender, act_day >= toDate('{cutoff_180d_start}') AND bitAnd(mask, 1) > 0) AS dau_non_hft,
+    uniqExactIf(sender, act_day >= toDate('{cutoff_180d_start}') AND bitAnd(mask, 2) > 0) AS dau_excl_turingcerts,
+    uniqExactIf(sender, act_day >= toDate('{cutoff_180d_start}') AND bitAnd(mask, 8) > 0 AND first_day < act_day) AS dau_organic_returning,
+    uniqExactIf(sender, act_day >= toDate('{cutoff_180d_start}') AND bitAnd(mask, 8) > 0 AND first_day = act_day) AS dau_organic_new,
+    uniqExactIf(sender, act_day >= toDate('{cutoff_180d_start}') AND bitAnd(mask, 8) > 0 AND first_day < act_week) AS wau_organic_returning,
+    uniqExactIf(sender, act_day >= toDate('{cutoff_180d_start}') AND bitAnd(mask, 8) > 0 AND first_day >= act_week) AS wau_organic_new,
+    uniqExactIf(sender, act_day >= toDate('{cutoff_180d_start}') AND bitAnd(mask, 4) > 0) AS active_turingcerts,
+    uniqExactIf(sender, act_day >= toDate('{cutoff_180d_start}') AND first_day = act_day) AS new_senders_all,
+    uniqExactIf(sender, act_day >= toDate('{cutoff_180d_start}') AND first_day = act_day AND bitAnd(mask, 2) > 0) AS new_senders_excl_turingcerts
 FROM expanded
 GROUP BY GROUPING SETS ((), (act_day), (act_week))
 HAVING row_type = 'summary'
-    OR (row_type = 'daily' AND bucket_utc >= '{cutoff_90d_start}')
-    OR (row_type = 'weekly' AND bucket_utc >= toString(toStartOfWeek(toDate('{cutoff_90d_start}'), 1)))
+    OR (row_type = 'daily' AND bucket_utc >= '{cutoff_180d_start}')
+    OR (row_type = 'weekly' AND bucket_utc >= toString(toStartOfWeek(toDate('{cutoff_180d_start}'), 1)))
 ORDER BY row_type ASC, bucket_utc ASC
 """
-        unified_senders_rows = _exec("sender_cohorts_90d_13w", unified_senders_sql, size=200)
+        unified_senders_rows = _exec("sender_cohorts_180d_26w", unified_senders_sql, size=300)
         sender_cohort_raw: dict[str, Any] = {}
         daily_senders_rows: list[dict[str, Any]] = []
-        weekly_senders_13w_rows: list[dict[str, Any]] = []
+        weekly_senders_rows: list[dict[str, Any]] = []
         for usr in unified_senders_rows:
             rt = str(usr.get("row_type") or "")
             bk = str(usr.get("bucket_utc") or "")
             if rt == "summary":
                 sender_cohort_raw = usr
-            elif rt == "daily" and bk >= cutoff_90d_start and bk < server_today_utc:
+            elif rt == "daily" and bk >= cutoff_180d_start and bk < server_today_utc:
                 daily_senders_rows.append(
                     {
                         "day_utc": bk,
@@ -6989,7 +7092,7 @@ ORDER BY row_type ASC, bucket_utc ASC
                     }
                 )
             elif rt == "weekly" and bk >= "2025-05-01" and int(usr.get("days_covered") or 0) > 0:
-                weekly_senders_13w_rows.append(
+                weekly_senders_rows.append(
                     {
                         "week_utc": bk,
                         "days_covered": usr.get("days_covered"),
@@ -7000,7 +7103,8 @@ ORDER BY row_type ASC, bucket_utc ASC
                     }
                 )
         daily_senders_rows.sort(key=lambda x: str(x["day_utc"]))
-        weekly_senders_13w_rows.sort(key=lambda x: str(x["week_utc"]))
+        weekly_senders_rows.sort(key=lambda x: str(x["week_utc"]))
+        weekly_senders_13w_rows = weekly_senders_rows
 
         # Identify the single largest organic DAU spike in trailing 30 complete UTC days (~1.2k SU)
         peak_30d_day = ""
@@ -7976,6 +8080,7 @@ ORDER BY day_utc DESC, tx_count DESC
             "partial_today_excluded_utc": server_today_utc,
             "cutoff_30d_start": cutoff_30d_start,
             "cutoff_90d_start": cutoff_90d_start,
+            "cutoff_180d_start": cutoff_180d_start,
             "sys_complete_by_day": sys_complete_by_day,
             "vusd_top10_rows": vusd_top10_rows,
             "pools_swaps_rows": pools_swaps_rows,
@@ -8369,6 +8474,7 @@ def _build_wave3_sections(
         sys_by_day: dict[str, dict[str, int]] = wave3_raw.get("sys_complete_by_day") or {}
         cutoff_30d_start = str(wave3_raw.get("cutoff_30d_start") or "")
         cutoff_90d_start = str(wave3_raw.get("cutoff_90d_start") or "")
+        cutoff_180d_start = str(wave3_raw.get("cutoff_180d_start") or "")
 
         # 1A. Active & New Senders
         sc_raw = wave3_raw.get("sender_cohort_raw") or {}
@@ -8384,7 +8490,7 @@ def _build_wave3_sections(
             else 0.0
         )
 
-        daily_senders_90d: list[dict[str, Any]] = []
+        daily_senders_180d: list[dict[str, Any]] = []
         for r in wave3_raw.get("daily_senders_rows") or []:
             d_str = str(r.get("day_utc") or "")
             if not d_str or d_str >= partial_today_utc_str:
@@ -8396,7 +8502,7 @@ def _build_wave3_sections(
             org_tot = org_ret + org_new
             tc_d = int(r.get("dau_turingcerts") or 0)
             non_hft_d = int(r.get("dau_non_hft") or 0)
-            daily_senders_90d.append(
+            daily_senders_180d.append(
                 {
                     "d": d_str,
                     "dau_all_ptb": int(r.get("dau_all_ptb") or 0),
@@ -8411,12 +8517,13 @@ def _build_wave3_sections(
                     "new_turingcerts_only": max(0, n_all - n_ex),
                 }
             )
-        # Attach trailing 7-day rolling averages (ma7_organic, ma7_non_hft)
-        for i_d, dr in enumerate(daily_senders_90d):
-            win7 = daily_senders_90d[max(0, i_d - 6) : i_d + 1]
+        # Attach trailing 7-day rolling averages across full 180D series
+        for i_d, dr in enumerate(daily_senders_180d):
+            win7 = daily_senders_180d[max(0, i_d - 6) : i_d + 1]
             dr["ma7_organic"] = round(sum(x["dau_organic_total"] for x in win7) / len(win7), 1)
             dr["ma7_non_hft"] = round(sum(x["dau_non_hft"] for x in win7) / len(win7), 1)
 
+        daily_senders_90d = [dr for dr in daily_senders_180d if dr["d"] >= cutoff_90d_start]
         daily_senders_30d = [
             {
                 "d": dr["d"],
@@ -8437,8 +8544,8 @@ def _build_wave3_sections(
             if dr["d"] >= cutoff_30d_start
         ]
 
-        # Exact deduplicated 13-week WAU series (complete UTC days only, partial-week safe)
-        weekly_13w: list[dict[str, Any]] = []
+        # Exact deduplicated 26-week & 13-week WAU series (complete UTC days only, partial-week safe)
+        weekly_26w: list[dict[str, Any]] = []
         for wr in wave3_raw.get("weekly_senders_13w_rows") or []:
             wk_u = str(wr.get("week_utc") or "")
             if not wk_u or wk_u >= partial_today_utc_str:
@@ -8447,7 +8554,7 @@ def _build_wave3_sections(
             w_new = int(wr.get("wau_organic_new") or 0)
             w_org = w_ret + w_new
             w_days = int(wr.get("days_covered") or 0)
-            weekly_13w.append(
+            weekly_26w.append(
                 {
                     "week_utc": wk_u,
                     "days": w_days,
@@ -8460,6 +8567,12 @@ def _build_wave3_sections(
                     "returning_share_pct": round((w_ret / w_org) * 100.0, 2) if w_org > 0 else 0.0,
                 }
             )
+        if cutoff_90d_start:
+            dt_c90 = datetime.strptime(cutoff_90d_start, "%Y-%m-%d").date()
+            c90_week_start = (dt_c90 - timedelta(days=dt_c90.weekday())).strftime("%Y-%m-%d")
+            weekly_13w = [w for w in weekly_26w if w["week_utc"] >= c90_week_start]
+        else:
+            weekly_13w = weekly_26w[-13:]
 
         # Sustainable organic DAU summary
         last7_rows = daily_senders_90d[-7:] if len(daily_senders_90d) >= 7 else daily_senders_90d
@@ -8478,6 +8591,7 @@ def _build_wave3_sections(
             "returning_share_30d_pct": round((sum_30_ret / sum_30_org) * 100.0, 2) if sum_30_org > 0 else 0.0,
             "mau_organic_30d": int(sc_raw.get("mau_organic_30d") or 0),
             "mau_organic_90d": int(sc_raw.get("mau_organic_90d") or 0),
+            "mau_organic_180d": int(sc_raw.get("mau_organic_180d") or 0),
             "turingcerts_30d_recipients": int(sc_raw.get("turingcerts_30d_recipients") or 0),
         }
 
@@ -8613,17 +8727,8 @@ def _build_wave3_sections(
                 }
             )
 
-        # 1C. TX Economics (30D & ALL-TIME)
-        econ_daily_30d: list[dict[str, Any]] = []
-        e30_tot_tx = e30_ptb_tx = e30_succ_tx = e30_gasless_tx = 0
-        e30_peak_tot = -1
-        e30_peak_tot_d = ""
-        e30_peak_ptb = -1
-        e30_peak_ptb_d = ""
-        med_comp_vals: list[float] = []
-        p95_comp_vals: list[float] = []
-        med_net_vals: list[float] = []
-        p95_net_vals: list[float] = []
+        # 1C. TX Economics (30D / 90D / 180D & ALL-TIME)
+        econ_daily_180d: list[dict[str, Any]] = []
 
         def _safe_float(val: Any) -> float:
             try:
@@ -8644,22 +8749,7 @@ def _build_wave3_sections(
             p95c = round(_safe_float(er.get("p95_comp_gas_iota")), 6)
             mn = round(_safe_float(er.get("median_net_gas_iota")), 6)
             p95n = round(_safe_float(er.get("p95_net_gas_iota")), 6)
-            e30_tot_tx += tt
-            e30_ptb_tx += pt
-            e30_succ_tx += st
-            e30_gasless_tx += gt
-            if tt > e30_peak_tot:
-                e30_peak_tot = tt
-                e30_peak_tot_d = d_str
-            if pt > e30_peak_ptb:
-                e30_peak_ptb = pt
-                e30_peak_ptb_d = d_str
-            if pt > 0:
-                med_comp_vals.append(mc)
-                p95_comp_vals.append(p95c)
-                med_net_vals.append(mn)
-                p95_net_vals.append(p95n)
-            econ_daily_30d.append(
+            econ_daily_180d.append(
                 {
                     "d": d_str,
                     "total_tx": tt,
@@ -8677,12 +8767,55 @@ def _build_wave3_sections(
                 }
             )
 
-        e30_days = len(econ_daily_30d)
-        e30_med_comp = round(statistics.median(med_comp_vals), 6) if med_comp_vals else 0.0
-        e30_p95_comp = round(max(p95_comp_vals), 6) if p95_comp_vals else 0.0
-        e30_med_net = round(statistics.median(med_net_vals), 6) if med_net_vals else 0.0
-        e30_p95_net = round(max(p95_net_vals), 6) if p95_net_vals else 0.0
-        e30_latest_p95_comp = p95_comp_vals[-1] if p95_comp_vals else 0.0
+        econ_daily_30d = [r for r in econ_daily_180d if r["d"] >= cutoff_30d_start]
+
+        def _agg_econ_window(rows_sub: list[dict[str, Any]]) -> dict[str, Any]:
+            days_n = len(rows_sub)
+            tot_tx = sum(r["total_tx"] for r in rows_sub)
+            ptb_tx = sum(r["ptb_tx"] for r in rows_sub)
+            succ_tx = sum(r["ptb_success_tx"] for r in rows_sub)
+            gl_tx = sum(r["gasless_ptb_tx"] for r in rows_sub)
+            pk_tot = max(rows_sub, key=lambda x: x["total_tx"]) if rows_sub else None
+            pk_ptb = max(rows_sub, key=lambda x: x["ptb_tx"]) if rows_sub else None
+            mc_v = [r["median_comp_gas_iota"] for r in rows_sub if r["ptb_tx"] > 0]
+            p95c_v = [r["p95_comp_gas_iota"] for r in rows_sub if r["ptb_tx"] > 0]
+            mn_v = [r["median_net_gas_iota"] for r in rows_sub if r["ptb_tx"] > 0]
+            p95n_v = [r["p95_net_gas_iota"] for r in rows_sub if r["ptb_tx"] > 0]
+            med_c = round(statistics.median(mc_v), 6) if mc_v else 0.0
+            p95_c = round(max(p95c_v), 6) if p95c_v else 0.0
+            med_n = round(statistics.median(mn_v), 6) if mn_v else 0.0
+            p95_n = round(max(p95n_v), 6) if p95n_v else 0.0
+            return {
+                "date_range_utc": [rows_sub[0]["d"], rows_sub[-1]["d"]] if rows_sub else [],
+                "days_covered": days_n,
+                "total_tx": tot_tx,
+                "fee_paying_ptb_tx": ptb_tx,
+                "ptb_success_tx": succ_tx,
+                "ptb_success_rate_pct": round((succ_tx / ptb_tx) * 100.0, 2) if ptb_tx > 0 else 0.0,
+                "gasless_ptb_tx": gl_tx,
+                "gasless_ptb_pct": round((gl_tx / ptb_tx) * 100.0, 2) if ptb_tx > 0 else 0.0,
+                "avg_daily_total_tps": round(tot_tx / (days_n * 86400.0), 2) if days_n > 0 else 0.0,
+                "peak_daily_total_tps": round(pk_tot["total_tx"] / 86400.0, 2) if pk_tot else 0.0,
+                "peak_total_day_utc": pk_tot["d"] if pk_tot else None,
+                "avg_daily_ptb_tps": round(ptb_tx / (days_n * 86400.0), 2) if days_n > 0 else 0.0,
+                "peak_daily_ptb_tps": round(pk_ptb["ptb_tx"] / 86400.0, 2) if pk_ptb else 0.0,
+                "peak_ptb_day_utc": pk_ptb["d"] if pk_ptb else None,
+                "median_comp_gas_iota": med_c,
+                "median_comp_gas_usd": round(med_c * iota_px, 6) if iota_px > 0 else None,
+                "p95_comp_gas_iota": p95_c,
+                "p95_comp_gas_usd": round(p95_c * iota_px, 6) if iota_px > 0 else None,
+                "latest_day_p95_comp_gas_iota": p95c_v[-1] if p95c_v else 0.0,
+                "median_net_gas_iota": med_n,
+                "median_net_gas_usd": round(med_n * iota_px, 6) if iota_px > 0 else None,
+                "p95_net_gas_iota": p95_n,
+                "p95_net_gas_usd": round(p95_n * iota_px, 6) if iota_px > 0 else None,
+            }
+
+        econ_win_30d = _agg_econ_window(econ_daily_30d)
+        econ_win_90d = _agg_econ_window([r for r in econ_daily_180d if r["d"] >= cutoff_90d_start])
+        econ_win_180d = _agg_econ_window(econ_daily_180d)
+        e30_ptb_tx = econ_win_30d["fee_paying_ptb_tx"]
+        e30_gasless_tx = econ_win_30d["gasless_ptb_tx"]
 
         # All-Time TX Economics & Gasless Trends from Query 1A complete days (0 extra SU)
         sorted_sys_days = sorted(d for d in sys_by_day if d < partial_today_utc_str)
@@ -8692,8 +8825,10 @@ def _build_wave3_sections(
         all_peak_ptb = -1
         all_peak_ptb_d = ""
         spon_monthly_acc: dict[str, dict[str, int]] = {}
-        spon_daily_30d: list[dict[str, Any]] = []
+        spon_daily_180d: list[dict[str, Any]] = []
         s30_org_ptb = s30_org_spon = 0
+        s90_ptb = s90_spon = s90_org_ptb = s90_org_spon = 0
+        s180_ptb = s180_spon = s180_org_ptb = s180_org_spon = 0
 
         for d_str in sorted_sys_days:
             sr = sys_by_day[d_str]
@@ -8725,10 +8860,12 @@ def _build_wave3_sections(
             mb["org_ptb"] += op
             mb["org_spon"] += os_tx
 
-            if d_str >= cutoff_30d_start:
-                s30_org_ptb += op
-                s30_org_spon += os_tx
-                spon_daily_30d.append(
+            if cutoff_180d_start and d_str >= cutoff_180d_start:
+                s180_ptb += pt
+                s180_spon += sp
+                s180_org_ptb += op
+                s180_org_spon += os_tx
+                spon_daily_180d.append(
                     {
                         "d": d_str,
                         "fee_paying_ptb_tx": pt,
@@ -8739,6 +8876,16 @@ def _build_wave3_sections(
                         "organic_gasless_pct": round((os_tx / op) * 100.0, 2) if op > 0 else 0.0,
                     }
                 )
+            if cutoff_90d_start and d_str >= cutoff_90d_start:
+                s90_ptb += pt
+                s90_spon += sp
+                s90_org_ptb += op
+                s90_org_spon += os_tx
+            if d_str >= cutoff_30d_start:
+                s30_org_ptb += op
+                s30_org_spon += os_tx
+
+        spon_daily_30d = [r for r in spon_daily_180d if r["d"] >= cutoff_30d_start]
 
         all_days_n = len(sorted_sys_days)
         network_adoption = {
@@ -8772,8 +8919,10 @@ def _build_wave3_sections(
                 ),
                 "daily_30d": daily_senders_30d,
                 "daily_90d": daily_senders_90d,
+                "daily_180d": daily_senders_180d,
                 "weekly_30d": weekly_senders_30d,
                 "weekly_13w": weekly_13w,
+                "weekly_26w": weekly_26w,
                 "summary_organic": summary_organic,
                 "organic_peak_event": organic_peak_event,
             },
@@ -8793,45 +8942,9 @@ def _build_wave3_sections(
                 "monthly": monthly_pubs,
             },
             "tx_economics": {
-                "window_30d": {
-                    "date_range_utc": [econ_daily_30d[0]["d"], econ_daily_30d[-1]["d"]]
-                    if econ_daily_30d
-                    else [],
-                    "days_covered": e30_days,
-                    "total_tx": e30_tot_tx,
-                    "fee_paying_ptb_tx": e30_ptb_tx,
-                    "ptb_success_tx": e30_succ_tx,
-                    "ptb_success_rate_pct": round((e30_succ_tx / e30_ptb_tx) * 100.0, 2)
-                    if e30_ptb_tx > 0
-                    else 0.0,
-                    "gasless_ptb_tx": e30_gasless_tx,
-                    "gasless_ptb_pct": round((e30_gasless_tx / e30_ptb_tx) * 100.0, 2)
-                    if e30_ptb_tx > 0
-                    else 0.0,
-                    "avg_daily_total_tps": round(e30_tot_tx / (e30_days * 86400.0), 2)
-                    if e30_days > 0
-                    else 0.0,
-                    "peak_daily_total_tps": round(e30_peak_tot / 86400.0, 2)
-                    if e30_peak_tot > 0
-                    else 0.0,
-                    "peak_total_day_utc": e30_peak_tot_d or None,
-                    "avg_daily_ptb_tps": round(e30_ptb_tx / (e30_days * 86400.0), 2)
-                    if e30_days > 0
-                    else 0.0,
-                    "peak_daily_ptb_tps": round(e30_peak_ptb / 86400.0, 2)
-                    if e30_peak_ptb > 0
-                    else 0.0,
-                    "peak_ptb_day_utc": e30_peak_ptb_d or None,
-                    "median_comp_gas_iota": e30_med_comp,
-                    "median_comp_gas_usd": round(e30_med_comp * iota_px, 6) if iota_px > 0 else None,
-                    "p95_comp_gas_iota": e30_p95_comp,
-                    "p95_comp_gas_usd": round(e30_p95_comp * iota_px, 6) if iota_px > 0 else None,
-                    "latest_day_p95_comp_gas_iota": e30_latest_p95_comp,
-                    "median_net_gas_iota": e30_med_net,
-                    "median_net_gas_usd": round(e30_med_net * iota_px, 6) if iota_px > 0 else None,
-                    "p95_net_gas_iota": e30_p95_net,
-                    "p95_net_gas_usd": round(e30_p95_net * iota_px, 6) if iota_px > 0 else None,
-                },
+                "window_30d": econ_win_30d,
+                "window_90d": econ_win_90d,
+                "window_180d": econ_win_180d,
                 "all_time": {
                     "date_range_utc": [sorted_sys_days[0], sorted_sys_days[-1]]
                     if sorted_sys_days
@@ -8863,6 +8976,7 @@ def _build_wave3_sections(
                     "peak_ptb_day_utc": all_peak_ptb_d or None,
                 },
                 "daily_30d": econ_daily_30d,
+                "daily_180d": econ_daily_180d,
             },
         }
 
@@ -8961,6 +9075,26 @@ def _build_wave3_sections(
                 if defi_tx_30 > 0
                 else 0.0,
             },
+            "summary_90d": {
+                "fee_paying_ptb_tx": s90_ptb,
+                "gasless_ptb_tx": s90_spon,
+                "gasless_ptb_pct": round((s90_spon / s90_ptb) * 100.0, 2) if s90_ptb > 0 else 0.0,
+                "organic_ptb_tx": s90_org_ptb,
+                "organic_gasless_tx": s90_org_spon,
+                "organic_gasless_pct": round((s90_org_spon / s90_org_ptb) * 100.0, 2)
+                if s90_org_ptb > 0
+                else 0.0,
+            },
+            "summary_180d": {
+                "fee_paying_ptb_tx": s180_ptb,
+                "gasless_ptb_tx": s180_spon,
+                "gasless_ptb_pct": round((s180_spon / s180_ptb) * 100.0, 2) if s180_ptb > 0 else 0.0,
+                "organic_ptb_tx": s180_org_ptb,
+                "organic_gasless_tx": s180_org_spon,
+                "organic_gasless_pct": round((s180_org_spon / s180_org_ptb) * 100.0, 2)
+                if s180_org_ptb > 0
+                else 0.0,
+            },
             "summary_all_time": {
                 "fee_paying_ptb_tx": all_ptb_tx,
                 "gasless_ptb_tx": all_spon_tx,
@@ -8975,6 +9109,7 @@ def _build_wave3_sections(
             },
             "monthly_trend": monthly_spon_trend,
             "daily_30d": spon_daily_30d,
+            "daily_180d": spon_daily_180d,
             "by_project": by_project_spon,
         }
 
@@ -13152,6 +13287,33 @@ def main() -> int:
                 raise RuntimeError(
                     f"PARTIAL DAY LEAK in sentio_historical.daily_gas_stacked_180d.dates_utc: {partial_day}"
                 )
+            # Wave-8 partial-day leak guards
+            if any(r.get("d") == partial_day for r in rm_for.get("daily_all") or []):
+                raise RuntimeError(
+                    f"PARTIAL DAY LEAK in real_markets_forensics.daily_all: {partial_day}"
+                )
+            if any(r.get("d") == partial_day for r in ww_blk.get("daily_180d") or []):
+                raise RuntimeError(
+                    f"PARTIAL DAY LEAK in whale_watcher.daily_180d: {partial_day}"
+                )
+            if any(
+                r.get("d") == partial_day
+                for r in ((na_blk.get("active_senders") or {}).get("daily_180d") or [])
+            ):
+                raise RuntimeError(
+                    f"PARTIAL DAY LEAK in network_adoption.active_senders.daily_180d: {partial_day}"
+                )
+            if any(
+                r.get("d") == partial_day
+                for r in ((na_blk.get("tx_economics") or {}).get("daily_180d") or [])
+            ):
+                raise RuntimeError(
+                    f"PARTIAL DAY LEAK in network_adoption.tx_economics.daily_180d: {partial_day}"
+                )
+            if any(r.get("d") == partial_day for r in gs_blk.get("daily_180d") or []):
+                raise RuntimeError(
+                    f"PARTIAL DAY LEAK in gas_sponsorship.daily_180d: {partial_day}"
+                )
         # Verify zero double-counting across the 5 mutually exclusive daily buckets
         for r in sh.get("daily_activity_all") or []:
             bucket_sum = (
@@ -13429,6 +13591,18 @@ def main() -> int:
             print(
                 f"Site-Wide Alerts — {sa_cnt.get('total', 0)} items {sa_cnt.get('by_category', {})}"
             )
+        rm_ws = rm_for.get("window_summaries") or {}
+        print(
+            f"Wave 8 Multi-Horizon — RM daily_all={len(rm_for.get('daily_all') or [])}d "
+            f"(humans 30d/90d/all={(rm_ws.get('30d') or {}).get('human_trader_wallets', 0)}/"
+            f"{(rm_ws.get('90d') or {}).get('human_trader_wallets', 0)}/"
+            f"{(rm_ws.get('all') or {}).get('human_trader_wallets', 0)}) | "
+            f"GasSpon daily_180d={len(gs.get('daily_180d') or [])}d | "
+            f"TxEcon daily_180d={len((na.get('tx_economics') or {}).get('daily_180d') or [])}d | "
+            f"ActiveSenders daily_180d={len((na.get('active_senders') or {}).get('daily_180d') or [])}d / "
+            f"weekly_26w={len((na.get('active_senders') or {}).get('weekly_26w') or [])}w | "
+            f"WhaleWatcher daily_180d={len(ww_blk.get('daily_180d') or [])}d"
+        )
     else:
         print(f"Sentio SQL: {sh.get('status', 'unknown')}")
     return 0
