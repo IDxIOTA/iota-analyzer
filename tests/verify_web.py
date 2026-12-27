@@ -481,7 +481,7 @@ def verify_all_8_deepdive_subpages(page, snap: dict, lang: str = "en", capture_s
         page.click(f'#usdt0-tx-filter-toggle [data-usdt0-tx-filter="{flt}"]')
         page.wait_for_timeout(80)
         assert_true(page.locator("#usdt0-largest-tx-table tbody tr").count() >= 5, f"#usdt0-largest-tx-table empty on filter {flt}")
-    for w in ("30d", "90d", "all"):
+    for w in ("30d", "all", "90d"):
         page.click(f'#deepdive-usdt0 [data-bridge-win="{w}"]')
         page.wait_for_timeout(80)
     check_layout_and_invariants(page, "deepdive-usdt0", lang)
@@ -1660,8 +1660,9 @@ def verify_wave7b_interactive_hero(page, snap: dict, lang: str = "en", capture_s
     assert_true(
         page.locator("#hero-monolith-stage").get_attribute("data-active-lens") == "realworld"
         and page.locator('#hero-lens-tabs .hero-lens-tab.active[data-hero-lens="realworld"]').count() == 1
-        and page.locator("#hero-live-chart-svg svg.hero-interactive-svg.hero-lens-realworld .chart-hit.tip-trigger").count() == 30,
-        f"Clicking Real World Monolith crosshair pin failed to synchronize lens/chart ({lang})",
+        and page.locator('#hero-window-toggle [data-hero-window="90d"].active').count() == 1
+        and page.locator("#hero-live-chart-svg svg.hero-interactive-svg.hero-lens-realworld .chart-hit.tip-trigger").count() == 90,
+        f"Clicking Real World Monolith crosshair pin failed to synchronize 90D lens/chart ({lang})",
     )
     page.mouse.move(0, 0)
     page.evaluate("window.scrollTo(0, 0)")
@@ -1669,8 +1670,8 @@ def verify_wave7b_interactive_hero(page, snap: dict, lang: str = "en", capture_s
     if capture_shots and lang == "en":
         page.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w7b-02-hero-realworld-active-en.png"), full_page=False)
 
-    # 4. Click all 5 lens tabs in #hero-lens-tabs & assert valid SVG, hit count & 0 X-axis overlaps on every lens
-    for lens_key, min_hits in (("monetary", 30), ("defi", 8), ("exchanges", 14), ("realworld", 30), ("activity90d", 90)):
+    # 4. Click all 5 lens tabs in #hero-lens-tabs & assert valid SVG, 90D default on time-series lenses, hit count & 0 X-axis overlaps
+    for lens_key, min_hits, expect_90d in (("monetary", 85, True), ("defi", 8, False), ("exchanges", 85, True), ("realworld", 90, True), ("activity90d", 90, True)):
         page.click(f'#hero-lens-tabs .hero-lens-tab[data-hero-lens="{lens_key}"]')
         page.wait_for_timeout(110)
         assert_true(
@@ -1678,6 +1679,11 @@ def verify_wave7b_interactive_hero(page, snap: dict, lang: str = "en", capture_s
             and page.locator(f'#hero-lens-tabs .hero-lens-tab.active[data-hero-lens="{lens_key}"]').count() == 1,
             f"Hero lens tab '{lens_key}' failed to activate ({lang})",
         )
+        if expect_90d:
+            assert_true(
+                page.locator('#hero-window-toggle [data-hero-window="90d"].active').count() == 1,
+                f"Hero lens '{lens_key}' should default to 90D ({lang})",
+            )
         svg_hits = page.locator(f"#hero-live-chart-svg svg.hero-interactive-svg.hero-lens-{lens_key} .chart-hit.tip-trigger").count()
         assert_true(svg_hits >= min_hits, f"Hero lens '{lens_key}' expected >= {min_hits} hit zones, got {svg_hits} ({lang})")
         check_layout_and_invariants(page, f"hero-lens-{lens_key}", lang, mobile=False)
@@ -1698,8 +1704,12 @@ def verify_wave8_multi_horizon(page, snap: dict, lang: str = "en", capture_shots
     navigate_to_hash(page, "#real-markets")
     assert_true(page.locator("#rm-forensics-window-toggle").is_visible(), f"Wave-8 #rm-forensics-window-toggle missing ({lang})")
     assert_true(
-        page.locator('#rm-forensics-window-toggle [data-rm-window="all"].active').count() == 1,
-        f"Wave-8 #rm-forensics-window-toggle should default to 'all' ({lang})",
+        page.locator('#rm-forensics-window-toggle [data-rm-window="90d"].active').count() == 1,
+        f"Wave-8 #rm-forensics-window-toggle should default to '90d' ({lang})",
+    )
+    assert_true(
+        page.locator('#rm-alltime-window-toggle [data-rm-alltime-win="90d"].active').count() == 1,
+        f"Wave-8 #rm-alltime-window-toggle should default to '90d' ({lang})",
     )
 
     rmf = snap["sentio_historical"]["real_markets_forensics"]
@@ -1774,9 +1784,9 @@ def verify_wave8_multi_horizon(page, snap: dict, lang: str = "en", capture_shots
             page.wait_for_timeout(130)
             page.screenshot(path=str(BRAIN_SHOT_DIR / shot_name), full_page=False)
 
-    # [ 01A ] All-Time Volume Window Toggle (#rm-alltime-window-toggle: 30D | 90D | ALL)
+    # [ 01A ] All-Time Volume Window Toggle (#rm-alltime-window-toggle: 30D | 90D | ALL) & restore 90D defaults
     assert_true(page.locator("#rm-alltime-window-toggle").is_visible(), f"Wave-8 #rm-alltime-window-toggle missing ({lang})")
-    for at_w in ("30d", "90d", "all"):
+    for at_w in ("30d", "all", "90d"):
         page.click(f'#rm-alltime-window-toggle [data-rm-alltime-win="{at_w}"]')
         page.wait_for_timeout(100)
         assert_true(
@@ -1784,12 +1794,18 @@ def verify_wave8_multi_horizon(page, snap: dict, lang: str = "en", capture_shots
             f"#rm-alltime-window-toggle did not activate '{at_w}' ({lang})",
         )
         check_layout_and_invariants(page, f"w8-rm-alltime-{at_w}", lang, mobile=False)
+    page.click('#rm-forensics-window-toggle [data-rm-window="90d"]')
+    page.wait_for_timeout(80)
 
     # -----------------------------------------------------------------
     # 2. #network/gasless-ux (#gasless-window-toggle: 30D | 90D | 180D | ALL 20-month trend)
     # -----------------------------------------------------------------
     navigate_to_hash(page, "#network/gasless-ux")
     assert_true(page.locator("#gasless-window-toggle").is_visible(), f"Wave-8 #gasless-window-toggle missing ({lang})")
+    assert_true(
+        page.locator('#gasless-window-toggle [data-gasless-chart-win="90d"].active').count() == 1,
+        f"Wave-8 #gasless-window-toggle should default to '90d' ({lang})",
+    )
     gs_obj = snap["gas_sponsorship"]
     gs_sum_map = {
         "30d": gs_obj["summary_30d"],
@@ -1832,9 +1848,17 @@ def verify_wave8_multi_horizon(page, snap: dict, lang: str = "en", capture_shots
     # 3. #network/wallets-builders (DAU 30D|90D|180D + 19,569 MAU + WAU 13W|26W + [02A] TX Economics 30D|90D|180D)
     # -----------------------------------------------------------------
     navigate_to_hash(page, "#network/wallets-builders")
+    assert_true(
+        page.locator('#dau-win-toggle [data-dau-win="90"].active').count() == 1,
+        f"Wave-8 #dau-win-toggle should default to '90' ({lang})",
+    )
+    assert_true(
+        page.locator('#txecon-window-toggle [data-txecon-win="90d"].active').count() == 1,
+        f"Wave-8 #txecon-window-toggle should default to '90d' ({lang})",
+    )
     mau_180 = fmt_int(snap["network_adoption"]["active_senders"]["summary_organic"]["mau_organic_180d"])
     assert_true(mau_180 in page.inner_text("#deepdive-wallets-builders"), f"180D organic MAU ({mau_180}) missing on #network/wallets-builders ({lang})")
-    for dd in ("30", "90", "180"):
+    for dd in ("30", "180", "90"):
         page.click(f'#deepdive-wallets-builders #dau-win-toggle [data-dau-win="{dd}"]')
         page.wait_for_timeout(100)
         assert_true(page.locator(f'#dau-win-toggle [data-dau-win="{dd}"].active').count() == 1, f"DAU {dd}D failed to activate ({lang})")
@@ -1849,7 +1873,7 @@ def verify_wave8_multi_horizon(page, snap: dict, lang: str = "en", capture_shots
         check_layout_and_invariants(page, f"w8-wau-{wk}w", lang, mobile=False)
     page.click('#deepdive-wallets-builders #dau-cadence-toggle [data-dau-cadence="daily"]')
     page.wait_for_timeout(80)
-    page.click('#deepdive-wallets-builders #dau-win-toggle [data-dau-win="30"]')
+    page.click('#deepdive-wallets-builders #dau-win-toggle [data-dau-win="90"]')
     page.wait_for_timeout(80)
 
     # [ 02A ] TX Economics (#txecon-window-toggle: 30D | 90D | 180D)
@@ -1869,45 +1893,66 @@ def verify_wave8_multi_horizon(page, snap: dict, lang: str = "en", capture_shots
     page.wait_for_timeout(80)
 
     # -----------------------------------------------------------------
-    # 4. #whales (#whale-flow-win-toggle: 30D | 90D | 180D)
+    # 4. #whales (#whale-flow-win-toggle: default 90D; test 30D | 90D | 180D)
     # -----------------------------------------------------------------
     navigate_to_hash(page, "#whales")
     assert_true(page.locator("#whale-flow-win-toggle").is_visible(), f"Wave-8 #whale-flow-win-toggle missing ({lang})")
-    for ww in ("30d", "90d", "180d"):
+    assert_true(
+        page.locator('#whale-flow-win-toggle [data-whale-flow-win="90d"].active').count() == 1,
+        f"Wave-8 #whale-flow-win-toggle should default to '90d' ({lang})",
+    )
+    for ww in ("30d", "180d", "90d"):
         page.click(f'#whale-flow-win-toggle [data-whale-flow-win="{ww}"]')
         page.wait_for_timeout(110)
         assert_true(page.locator(f'#whale-flow-win-toggle [data-whale-flow-win="{ww}"].active').count() == 1, f"#whale-flow-win-toggle '{ww}' failed ({lang})")
         check_layout_and_invariants(page, f"w8-whales-{ww}", lang, mobile=False)
-    page.click('#whale-flow-win-toggle [data-whale-flow-win="30d"]')
-    page.wait_for_timeout(80)
 
     # -----------------------------------------------------------------
-    # 5. #exchanges (#cex-win-toggle: 14D | 30D | 90D | 180D | ALL)
+    # 5. #exchanges (#cex-win-toggle: default 90D; test 14D | 30D | 90D | 180D | ALL)
     # -----------------------------------------------------------------
     page.click('#main-tabs .nav-tab[data-tab="exchanges"]')
     page.wait_for_timeout(140)
     assert_true(page.locator("#cex-win-toggle").is_visible(), f"Wave-8 #cex-win-toggle missing ({lang})")
-    for cw in ("14d", "30d", "90d", "180d", "all"):
+    assert_true(
+        page.locator('#cex-win-toggle [data-cex-win="90d"].active').count() == 1,
+        f"Wave-8 #cex-win-toggle should default to '90d' ({lang})",
+    )
+    for cw in ("14d", "30d", "180d", "all", "90d"):
         page.click(f'#cex-win-toggle [data-cex-win="{cw}"]')
         page.wait_for_timeout(110)
         assert_true(page.locator(f'#cex-win-toggle [data-cex-win="{cw}"].active').count() == 1, f"#cex-win-toggle '{cw}' failed ({lang})")
         check_layout_and_invariants(page, f"w8-cex-{cw}", lang, mobile=False)
-    page.click('#cex-win-toggle [data-cex-win="30d"]')
-    page.wait_for_timeout(80)
 
     # -----------------------------------------------------------------
-    # 6. #bridge/usdt0 (#usdt0-window-toggle: 30D | 90D | ALL)
+    # 6. #bridge/usdt0 (#usdt0-window-toggle: default 90D; test 30D | 90D | ALL)
     # -----------------------------------------------------------------
     navigate_to_hash(page, "#bridge/usdt0")
     assert_true(page.locator("#usdt0-window-toggle").is_visible(), f"Wave-8 #usdt0-window-toggle missing ({lang})")
-    for bw in ("30d", "90d", "all"):
+    assert_true(
+        page.locator('#usdt0-window-toggle [data-bridge-win="90d"].active').count() == 1,
+        f"Wave-8 #usdt0-window-toggle should default to '90d' ({lang})",
+    )
+    for bw in ("30d", "all", "90d"):
         page.click(f'#usdt0-window-toggle [data-bridge-win="{bw}"]')
         page.wait_for_timeout(100)
         assert_true(page.locator(f'#usdt0-window-toggle [data-bridge-win="{bw}"].active').count() == 1, f"#usdt0-window-toggle '{bw}' failed ({lang})")
         check_layout_and_invariants(page, f"w8-usdt0-{bw}", lang, mobile=False)
 
     # -----------------------------------------------------------------
-    # 7. #overview Hero (#hero-window-toggle: activity90d 90D->180D->ALL 601d, exchanges 14D->ALL, hidden on defi)
+    # 6B. Standardized 90D defaults across #realworld, #defi & #monetary
+    # -----------------------------------------------------------------
+    page.click('#main-tabs .nav-tab[data-tab="realworld"]')
+    page.wait_for_timeout(130)
+    assert_true(page.locator('#panel-realworld [data-rw-win="90d"].active').count() >= 1, f"#realworld should default to 90D ({lang})")
+    page.click('#main-tabs .nav-tab[data-tab="defi"]')
+    page.wait_for_timeout(130)
+    assert_true(page.locator('#panel-defi [data-defi-donut-win="90d"].active').count() >= 1, f"#defi donut should default to 90D ({lang})")
+    page.click('#main-tabs .nav-tab[data-tab="monetary"]')
+    page.wait_for_timeout(130)
+    assert_true(page.locator('#panel-monetary [data-mon-win="90d"].active').count() >= 1, f"#monetary should default to 90D ({lang})")
+
+    # -----------------------------------------------------------------
+    # 7. #overview Hero (#hero-window-toggle: default 90D across all 4 time-series lenses; hidden on defi)
     # -----------------------------------------------------------------
     page.click('#main-tabs .nav-tab[data-tab="overview"]')
     page.wait_for_timeout(150)
@@ -1916,6 +1961,7 @@ def verify_wave8_multi_horizon(page, snap: dict, lang: str = "en", capture_shots
     page.click('#hero-lens-tabs .hero-lens-tab[data-hero-lens="activity90d"]')
     page.wait_for_timeout(100)
     assert_true(page.locator("#hero-window-toggle").is_visible(), f"Wave-8 #hero-window-toggle missing on activity90d ({lang})")
+    assert_true(page.locator('#hero-window-toggle [data-hero-window="90d"].active').count() == 1, f"Hero activity90d should default to 90D ({lang})")
 
     complete_act_days = [r for r in snap["sentio_historical"]["daily_activity_all"] if r.get("d") and r.get("d") != PARTIAL_DAY]
     exp_all_days = str(len(complete_act_days))
@@ -1943,17 +1989,16 @@ def verify_wave8_multi_horizon(page, snap: dict, lang: str = "en", capture_shots
     page.click('#hero-window-toggle [data-hero-window="90d"]')
     page.wait_for_timeout(90)
 
-    # Exchanges lens: 14D -> ALL
+    # Exchanges lens: defaults to 90D, switches cleanly across 14D | 30D | 90D | ALL, restores 90D
     page.click('#hero-lens-tabs .hero-lens-tab[data-hero-lens="exchanges"]')
     page.wait_for_timeout(110)
     assert_true(page.locator("#hero-window-toggle").is_visible(), f"#hero-window-toggle missing on Hero exchanges lens ({lang})")
-    for ex_hw in ("14d", "30d", "90d", "all"):
+    assert_true(page.locator('#hero-window-toggle [data-hero-window="90d"].active').count() == 1, f"Hero exchanges should default to 90D ({lang})")
+    for ex_hw in ("14d", "30d", "all", "90d"):
         page.click(f'#hero-window-toggle [data-hero-window="{ex_hw}"]')
         page.wait_for_timeout(100)
         assert_true(page.locator(f'#hero-window-toggle [data-hero-window="{ex_hw}"].active').count() == 1, f"Hero exchanges '{ex_hw}' failed ({lang})")
         check_layout_and_invariants(page, f"w8-hero-ex-{ex_hw}", lang, mobile=False)
-    page.click('#hero-window-toggle [data-hero-window="14d"]')
-    page.wait_for_timeout(80)
 
     # DeFi lens: #hero-window-toggle MUST be hidden/absent
     page.click('#hero-lens-tabs .hero-lens-tab[data-hero-lens="defi"]')

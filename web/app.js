@@ -15,24 +15,24 @@
     overviewWindow: '90d',
     overviewMode: 'daily',
     showHftRef: false,
-    rwWindow: '180d',
+    rwWindow: '90d',
     rwDonutMode: 'all',
-    rwDonutWindow: '180d',
-    defiDonutWindow: '180d',
+    rwDonutWindow: '90d',
+    defiDonutWindow: '90d',
     defiDonutMode: 'all',
     rwFilter: '',
     selectedEntityId: null,
-    dossierWindow: '180d',
+    dossierWindow: '90d',
     dossierMode: 'daily',
     dossierShowAllPkgs: false,
     realMarketsOpen: false,
     rmOriginTab: 'defi',
     rmChartMode: 'trades_cranks',
-    rmForensicsWin: 'all',
-    rmAllTimeWin: 'all',
-    cexWindow: '30d',
+    rmForensicsWin: '90d',
+    rmAllTimeWin: '90d',
+    cexWindow: '90d',
     cexSelected: 'all_tracked',
-    whaleFlowWindow: '30d',
+    whaleFlowWindow: '90d',
     whaleCategory: 'all',
     selectedWalletId: null,
     monetaryWindow: '90d',
@@ -75,7 +75,7 @@
     compRightId: 'jumbo-block',
     calcStakeIota: 50000,
     calcCommPct: 5,
-    bridgeWin: 'all',
+    bridgeWin: '90d',
     defiAccOpen: { pools: true, virtue: false, lst: false, ibtc: false },
     activeDeepDive: null,
     deepDiveOriginTab: 'defi',
@@ -103,7 +103,7 @@
     signalExpanded: false,
     dauScope: 'organic',
     dauCadence: 'daily',
-    dauWinDays: 30,
+    dauWinDays: 90,
     dauWinWeeks: 26,
     txEconWin: '90d',
     lstFlowWin: 'all',
@@ -128,9 +128,9 @@
     heroLens: 'activity90d',
     heroWindows: {
       activity90d: '90d',
-      realworld: '30d',
-      monetary: '30d',
-      exchanges: '14d'
+      realworld: '90d',
+      monetary: '90d',
+      exchanges: '90d'
     }
   };
 
@@ -1714,7 +1714,7 @@
   }
 
   function getHeroLensWindow(lens) {
-    const defaults = { activity90d: '90d', realworld: '30d', monetary: '30d', exchanges: '14d' };
+    const defaults = { activity90d: '90d', realworld: '90d', monetary: '90d', exchanges: '90d' };
     const allowed = {
       activity90d: ['30d', '90d', '180d', 'all'],
       realworld: ['30d', '90d', '180d', 'all'],
@@ -2406,7 +2406,7 @@
   function buildDauControlsBarHtml() {
     const scope = STATE.dauScope || 'organic';
     const cad = STATE.dauCadence || 'daily';
-    const winD = Number(STATE.dauWinDays || 30);
+    const winD = Number(STATE.dauWinDays || 90);
     const winW = Number(STATE.dauWinWeeks || 26);
     return (
       '<div class="dau-controls-bar" id="dau-controls-bar">' +
@@ -2441,7 +2441,7 @@
   function getDauChartTitle() {
     const scope = STATE.dauScope || 'organic';
     const cad = STATE.dauCadence || 'daily';
-    const winD = Number(STATE.dauWinDays || 30);
+    const winD = Number(STATE.dauWinDays || 90);
     const winW = Number(STATE.dauWinWeeks || 26);
     if (cad === 'weekly') {
       return t(scope === 'all_non_hft' ? 'wave4Addons.dauChartTitleWeeklyAllDyn' : 'wave4Addons.dauChartTitleWeeklyOrganicDyn', { weeks: winW });
@@ -4603,7 +4603,7 @@
     const radarList = sh.trending_unlabeled_packages || [];
 
     const exclTuring = STATE.rwDonutMode === 'excl_turing';
-    const donutWin = STATE.rwDonutWindow || '180d';
+    const donutWin = STATE.rwDonutWindow || '90d';
     const donutWinLabel = winDisplayLabel(donutWin);
     const donutCandidates = allRwp.filter(function (p) {
       if (exclTuring && p.id === 'turingcerts') return false;
@@ -5221,7 +5221,7 @@
       return;
     }
     const partial = getPartialTodayUtc();
-    const rmWin = ['30d', '90d', 'all'].indexOf(STATE.rmForensicsWin) !== -1 ? STATE.rmForensicsWin : 'all';
+    const rmWin = ['30d', '90d', 'all'].indexOf(STATE.rmForensicsWin) !== -1 ? STATE.rmForensicsWin : '90d';
     const rmWinLbl = fmtWinBadgeLocalized(rmWin);
     const rmWinLong = t(rmWin === '30d' ? 'realMarkets.winLong30d' : rmWin === '90d' ? 'realMarkets.winLong90d' : 'realMarkets.winLongAll');
     const rmAllDaily = (Array.isArray(rmf.daily_all) && rmf.daily_all.length ? rmf.daily_all : (rmf.daily_30d || []))
@@ -5310,7 +5310,7 @@
     });
     const stagingMkt = rmf.secondary_staging || null;
     const topAccts = rmf.top_trading_accounts || [];
-    const rmAtWin = ['30d', '90d', 'all'].indexOf(STATE.rmAllTimeWin) !== -1 ? STATE.rmAllTimeWin : 'all';
+    const rmAtWin = ['30d', '90d', 'all'].indexOf(STATE.rmAllTimeWin) !== -1 ? STATE.rmAllTimeWin : '90d';
     const rmAtWinLbl = fmtWinBadgeLocalized(rmAtWin);
     const rmAllTimeVolSvg = (window.IOTA_CHARTS && typeof window.IOTA_CHARTS.renderAllTimeDexVolumeChart === 'function')
       ? window.IOTA_CHARTS.renderAllTimeDexVolumeChart(STATE.data, { lang: STATE.lang, source: 'real_markets', window: rmAtWin, windowDays: rmAtWin === '30d' ? 30 : rmAtWin === '90d' ? 90 : null })
@@ -6306,7 +6306,7 @@
 
     const ww = STATE.data.sentio_historical.whale_watcher || {};
     const partial = getPartialTodayUtc();
-    const wWin = ['30d', '90d', '180d'].indexOf(STATE.whaleFlowWindow) !== -1 ? STATE.whaleFlowWindow : '30d';
+    const wWin = ['30d', '90d', '180d'].indexOf(STATE.whaleFlowWindow) !== -1 ? STATE.whaleFlowWindow : '90d';
     const wWinLbl = wWin.toUpperCase();
     const sum = wWin === '180d' ? (ww.summary_180d || ww.summary_90d || {}) : wWin === '90d' ? (ww.summary_90d || {}) : (ww.summary_30d || {});
     const sumAll = ww.summary_all || null;
@@ -8368,7 +8368,7 @@
 
     // [ 01B ] DeFi project share donut — analogous to Real World [ 01B ]
     const defiEa = ((STATE.data.sentio_historical.entity_attribution || {}).defi_bridge_infra || []).slice();
-    const dDonutWin = STATE.defiDonutWindow || '180d';
+    const dDonutWin = STATE.defiDonutWindow || '90d';
     const dDonutWinLabel = winDisplayLabel(dDonutWin);
     const exclLz = STATE.defiDonutMode === 'excl_layerzero';
     const defiSorted = defiEa.sort(function (a, b) { return entityTxForWin(b, dDonutWin) - entityTxForWin(a, dDonutWin); });
@@ -8728,7 +8728,7 @@
       // [ 02B ] USDT0 LayerZero OFT Bridge Flow Panel
       const ub = dd.usdt0_bridge || null;
       if (ub) {
-        const bWin = STATE.bridgeWin || 'all';
+        const bWin = STATE.bridgeWin || '90d';
         const bWinLbl = winDisplayLabel(bWin);
         const bw = (ub.windows && ub.windows[bWin]) || (ub.windows && ub.windows.all) || {};
         const bridgeDays = bWin === '30d' ? 30 : bWin === '90d' ? 90 : null;
@@ -9232,7 +9232,7 @@
     if (route === '#bridge/usdt0') {
       const ub = dd.usdt0_bridge || {};
       const ibtc = dd.echo_ibtc || {};
-      const bWin = STATE.bridgeWin || 'all';
+      const bWin = STATE.bridgeWin || '90d';
       const bWinLbl = winDisplayLabel(bWin);
       const bw = (ub.windows && ub.windows[bWin]) || (ub.windows && ub.windows.all) || {};
       const bridgeDays = bWin === '30d' ? 30 : bWin === '90d' ? 90 : null;
@@ -9757,9 +9757,9 @@
             mode: aMode,
             scope: STATE.dauScope || 'organic',
             cadence: STATE.dauCadence || 'daily',
-            windowDays: (STATE.dauCadence === 'weekly') ? (Number(STATE.dauWinWeeks || 26) === 26 ? 180 : 90) : Number(STATE.dauWinDays || 30),
+            windowDays: (STATE.dauCadence === 'weekly') ? (Number(STATE.dauWinWeeks || 26) === 26 ? 180 : 90) : Number(STATE.dauWinDays || 90),
             windowWeeks: Number(STATE.dauWinWeeks || 26),
-            window: (STATE.dauCadence === 'weekly') ? (Number(STATE.dauWinWeeks || 26) + 'w') : (Number(STATE.dauWinDays || 30) + 'd')
+            window: (STATE.dauCadence === 'weekly') ? (Number(STATE.dauWinWeeks || 26) + 'w') : (Number(STATE.dauWinDays || 90) + 'd')
           })
         : '';
       const txEconSvg = (window.IOTA_CHARTS && typeof window.IOTA_CHARTS.renderAdoptionMomentumChart === 'function')
@@ -11017,7 +11017,7 @@
       }
       const dauWinBtn = e.target.closest('[data-dau-win]');
       if (dauWinBtn) {
-        STATE.dauWinDays = parseInt(dauWinBtn.getAttribute('data-dau-win'), 10) || 30;
+        STATE.dauWinDays = parseInt(dauWinBtn.getAttribute('data-dau-win'), 10) || 90;
         if (STATE.activeDeepDive === '#network/wallets-builders') {
           renderDeepDivePage();
         } else {
@@ -11236,13 +11236,13 @@
       }
       const rmWinBtn = e.target.closest('[data-rm-window]');
       if (rmWinBtn) {
-        STATE.rmForensicsWin = rmWinBtn.getAttribute('data-rm-window') || 'all';
+        STATE.rmForensicsWin = rmWinBtn.getAttribute('data-rm-window') || '90d';
         renderRealMarketsForensics();
         return;
       }
       const rmAtWinBtn = e.target.closest('[data-rm-alltime-win]');
       if (rmAtWinBtn) {
-        STATE.rmAllTimeWin = rmAtWinBtn.getAttribute('data-rm-alltime-win') || 'all';
+        STATE.rmAllTimeWin = rmAtWinBtn.getAttribute('data-rm-alltime-win') || '90d';
         renderRealMarketsForensics();
         return;
       }
