@@ -6333,6 +6333,27 @@ body {
   height: 310px;
   background: var(--bg);
   overflow: hidden;
+  isolation: isolate;
+}
+
+.hero-monolith-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background: linear-gradient(
+    112deg,
+    transparent 36%,
+    rgba(255, 255, 255, 0.12) 45%,
+    rgba(255, 255, 255, 0.30) 50%,
+    rgba(255, 255, 255, 0.12) 55%,
+    transparent 64%
+  );
+  transform: translate3d(-115%, 0, 0);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: heroDaylightSheen 24s cubic-bezier(0.37, 0, 0.63, 1) 1.5s infinite;
 }
 
 .hero-monolith-img {
@@ -6345,6 +6366,9 @@ body {
   pointer-events: none;
   user-select: none;
   display: block;
+  z-index: 0;
+  /* Transform intentionally kept at none so SVG leader lines & crosshair pins remain 100% pixel-aligned */
+  animation: heroMonolithLightBreath 26s ease-in-out infinite alternate;
 }
 
 .hero-leader-svg {
@@ -6610,6 +6634,7 @@ body {
   background: #F4F4F4;
   overflow: hidden;
   position: relative;
+  isolation: isolate;
 }
 
 .hero-plate-frame img {
@@ -6618,6 +6643,16 @@ body {
   object-fit: cover;
   object-position: center 46%;
   display: block;
+  transform-origin: 65% 50%;
+  will-change: transform;
+  backface-visibility: hidden;
+  filter: contrast(1);
+  transition: filter 900ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: heroPlateBreathe 28s ease-in-out infinite alternate;
+}
+
+.hero-plate-frame:hover img {
+  filter: contrast(1.015);
 }
 
 .hero-plate-caption {
@@ -7099,6 +7134,8 @@ body {
 }
 
 .dossier-plate-frame {
+  position: relative;
+  isolation: isolate;
   width: 100%;
   aspect-ratio: 16 / 5;
   max-height: 300px;
@@ -7108,12 +7145,87 @@ body {
   margin-bottom: 24px;
 }
 
+.dossier-plate-frame.deepdive-plate-frame {
+  max-height: 248px;
+  margin-bottom: 24px;
+}
+
 .dossier-plate-frame img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: center 48%;
   display: block;
+  transform-origin: 65% 50%;
+  will-change: transform;
+  backface-visibility: hidden;
+  filter: contrast(1);
+  transition: filter 900ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: heroPlateBreathe 28s ease-in-out infinite alternate;
+}
+
+.dossier-plate-frame:hover img {
+  filter: contrast(1.015);
+}
+
+.dossier-plate-frame::after,
+.hero-plate-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  background: linear-gradient(
+    112deg,
+    transparent 36%,
+    rgba(255, 255, 255, 0.14) 44%,
+    rgba(255, 255, 255, 0.34) 50%,
+    rgba(255, 255, 255, 0.14) 56%,
+    transparent 64%
+  );
+  transform: translate3d(-115%, 0, 0);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: heroDaylightSheen 20s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+/* Swiss Gallery Living-Plate Keyframes (GPU-composited calm motion) */
+@keyframes heroPlateBreathe {
+  0% {
+    transform: translate3d(-0.55%, -0.25%, 0) scale(1.026);
+  }
+  50% {
+    transform: translate3d(0.20%, 0.28%, 0) scale(1.046);
+  }
+  100% {
+    transform: translate3d(0.75%, -0.20%, 0) scale(1.062);
+  }
+}
+
+@keyframes heroDaylightSheen {
+  0%, 6% {
+    transform: translate3d(-115%, 0, 0);
+    opacity: 0;
+  }
+  14% {
+    opacity: 0.92;
+  }
+  34% {
+    opacity: 0.92;
+  }
+  44%, 100% {
+    transform: translate3d(115%, 0, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes heroMonolithLightBreath {
+  0% {
+    filter: brightness(1) contrast(1);
+  }
+  100% {
+    filter: brightness(1.016) contrast(1.018);
+  }
 }
 
 .dossier-story-overview {
@@ -7338,9 +7450,9 @@ body {
 @media (max-width: 1040px) {
   .hero-leader-svg,
   .hero-crosshair-pin { display: none !important; }
-  .hero-monolith-stage { height: auto; padding: 14px; overflow: visible; }
+  .hero-monolith-stage { height: auto; padding: 14px; overflow: hidden; }
   .hero-monolith-img { position: static; width: 100%; height: auto; aspect-ratio: 16 / 9; max-height: 210px; object-fit: contain; margin-bottom: 12px; }
-  .hero-callouts-layer { position: static; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; pointer-events: auto; }
+  .hero-callouts-layer { position: relative; z-index: 3; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; pointer-events: auto; }
   .hero-callout-card { position: static; width: auto; height: auto; min-height: 118px; }
 }
 
@@ -7382,7 +7494,7 @@ body {
   .site-header .nav-tabs { gap: 10px; justify-content: space-between; padding: 6px 0 0; scrollbar-width: none; }
   .site-header .nav-tabs::-webkit-scrollbar { display: none; }
   .site-header .nav-tab { font-size: 11px; letter-spacing: -0.015em; padding: 4px 0 8px; }
-  .hero-plate-frame, .dossier-plate-frame { aspect-ratio: 16 / 9; max-height: 220px; }
+  .hero-plate-frame, .dossier-plate-frame, .dossier-plate-frame.deepdive-plate-frame { aspect-ratio: 16 / 9; max-height: 220px; }
   .magazine-hero { margin-top: -8px; }
   .magazine-hero-head { margin: 0 auto 18px; text-align: left; }
   .magazine-hero-title { font-size: 26px; margin-bottom: 8px; }
@@ -7464,4 +7576,29 @@ body {
   .staked-context-head { flex-direction: column; align-items: flex-start; gap: 6px; }
   .staked-context-legend { flex-wrap: wrap; gap: 8px; }
   .footer-inner { flex-direction: column; align-items: flex-start; }
+}
+
+/* --------------------------------------------------------------------------
+   ACCESSIBILITY: STRICT REDUCED-MOTION SUPPORT FOR LIVING HERO PLATES
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .dossier-plate-frame img,
+  .hero-plate-frame img,
+  .hero-monolith-img {
+    animation: none !important;
+    transform: none !important;
+    filter: none !important;
+    transition: none !important;
+    will-change: auto !important;
+  }
+
+  .dossier-plate-frame::after,
+  .hero-plate-frame::after,
+  .hero-monolith-stage::before {
+    animation: none !important;
+    transform: none !important;
+    opacity: 0 !important;
+    display: none !important;
+    will-change: auto !important;
+  }
 }

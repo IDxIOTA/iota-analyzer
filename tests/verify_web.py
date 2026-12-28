@@ -1447,17 +1447,17 @@ def verify_wave7_18_routes_and_metrics(page, snap: dict, lang: str = "en", captu
         ("#defi", "defi", None, True),
         ("#exchanges", "exchanges", None, True),
         ("#whales", "whales", None, True),
-        ("#bridge/usdt0", "usdt0", None, True),
-        ("#defi/vusd-peg", "vusd", None, True),
-        ("#defi/pools-finance", "pools", None, True),
-        ("#real-markets", "realmarkets", None, True),
-        ("#defi/lst-staking", "lst", None, True),
+        ("#bridge/usdt0", "usdt0", "hero-usdt0.jpg", True),
+        ("#defi/vusd-peg", "vusd", "hero-virtue-money.jpg", True),
+        ("#defi/pools-finance", "pools", "hero-pools-finance.jpg", True),
+        ("#real-markets", "realmarkets", "hero-real-markets.jpg", True),
+        ("#defi/lst-staking", "lst", "hero-lst-staking.jpg", True),
         ("#network/wallets-builders", "wallets", None, True),
         ("#network/gasless-ux", "gasless", None, True),
-        ("#ecosystem/iota-names", "names", None, True),
+        ("#ecosystem/iota-names", "names", "hero-iota-names.jpg", True),
         ("#project/salus-platform", "salus", "hero-salus-minerals.jpg", False),
         ("#project/jumbo-block", "jumboblock", "hero-jumboblock.jpg", False),
-        ("#project/iota-trade-finance", "tradefinance", "hero-trade-finance.jpg", False),
+        ("#project/iota-trade-finance", "tradefinance", "hero-iota-trade-finance.jpg", False),
         ("#project/twin-immutable-proof", "twin", "hero-trade-finance.jpg", False),
     ]
 
@@ -1576,10 +1576,32 @@ def verify_wave7_18_routes_and_metrics(page, snap: dict, lang: str = "en", captu
                 page.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w7-07-tradefinance-dossier-en.png"), full_page=False)
 
     if lang == "en":
+        # Programmatic sweep across all 37 attributed project dossiers verifying 1600x900 unique hero plates
+        all_eids = sorted((snap.get("entity_directory") or {}).keys())
+        seen_dossier_srcs = {}
+        for eid in all_eids:
+            navigate_to_hash(page, f"#project/{eid}")
+            page.wait_for_timeout(80)
+            pinfo = page.evaluate(
+                """() => {
+                    const img = document.querySelector('.tab-panel.active .dossier-plate-frame img');
+                    if (!img) return null;
+                    return { src: img.getAttribute('src') || '', complete: img.complete, w: img.naturalWidth, h: img.naturalHeight };
+                }"""
+            )
+            assert_true(
+                pinfo and pinfo["complete"] and pinfo["w"] == 1600 and pinfo["h"] == 900,
+                f"Dossier hero plate missing/invalid on #project/{eid} ({lang}): {pinfo}",
+            )
+            assert_true(
+                pinfo["src"] not in seen_dossier_srcs,
+                f"Duplicate hero plate '{pinfo['src']}' shared between '{seen_dossier_srcs.get(pinfo['src'])}' and '{eid}'",
+            )
+            seen_dossier_srcs[pinfo["src"]] = eid
         summary = ", ".join(f"{r}={h}px({w} atf)" for r, h, w in density_rows)
-        print(f"[PASS] Wave-7 18/18 routes verified (EN, header={hdr_h}px, 18/18 R05-B explainers, 14/14 R06-C splits, 5/5 hero plates): {summary}")
+        print(f"[PASS] Wave-7 18/18 routes verified (EN, header={hdr_h}px, 18/18 R05-B explainers, 14/14 R06-C splits, 11/11 route plates + {len(all_eids)}/{len(all_eids)} unique dossier plates): {summary}")
     else:
-        print(f"[PASS] Wave-7 18/18 routes verified (DE, header={hdr_h}px, 18/18 R05-B explainers, 14/14 R06-C splits, 5/5 hero plates)")
+        print(f"[PASS] Wave-7 18/18 routes verified (DE, header={hdr_h}px, 18/18 R05-B explainers, 14/14 R06-C splits, 11/11 route plates)")
 
 
 def verify_wave7b_interactive_hero(page, snap: dict, lang: str = "en", capture_shots: bool = False) -> None:

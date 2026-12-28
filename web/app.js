@@ -1944,6 +1944,67 @@
     );
   }
 
+  // Swiss Gallery Editorial Hero Plates (strictly verified 1600x900 JPEGs in web/assets/)
+  const DOSSIER_PLATES = {
+    // Real World Projects (14)
+    'salus-platform': { src: './assets/hero-salus-minerals.jpg', alt: 'Salus critical minerals trade finance editorial plate' },
+    'jumbo-block': { src: './assets/hero-jumboblock.jpg', alt: 'JUMBO BLOCK industrial plant telemetry editorial plate' },
+    'twin-immutable-proof': { src: './assets/hero-trade-finance.jpg', alt: 'TWIN Trade Worldwide Information Network editorial plate' },
+    'iota-trade-finance': { src: './assets/hero-iota-trade-finance.jpg', alt: 'IOTA Trade Finance privacy-preserving digital trade documents editorial plate' },
+    'turingcerts': { src: './assets/hero-turingcerts.jpg', alt: 'TuringCerts verifiable credentials and archival certificate issuance editorial plate' },
+    'orobo': { src: './assets/hero-orobo.jpg', alt: 'Orobo European Digital Product Passport and battery traceability editorial plate' },
+    'incucai-id': { src: './assets/hero-incucai-id.jpg', alt: 'IncucaiID Argentina national healthcare cryptographic document signing editorial plate' },
+    'siemens-sirius-dpp': { src: './assets/hero-siemens-sirius-dpp.jpg', alt: 'Siemens SIRIUS 3RW55 industrial switchgear Asset Administration Shell editorial plate' },
+    'tlip': { src: './assets/hero-tlip.jpg', alt: 'TLIP East Africa maritime trade and logistics information pipeline editorial plate' },
+    'objectid': { src: './assets/hero-objectid.jpg', alt: 'ObjectID physical product authenticity and digital twin verification editorial plate' },
+    'seedlot': { src: './assets/hero-seedlot.jpg', alt: 'Seedlot direct-trade Lake Toba specialty coffee provenance editorial plate' },
+    'bolt-earth-realfi': { src: './assets/hero-bolt-earth-realfi.jpg', alt: 'Bolt.Earth RealFi electric vehicle charging infrastructure anchoring editorial plate' },
+    'greenqubyte': { src: './assets/hero-greenqubyte.jpg', alt: 'GreenQubyte scientific research data provenance and cryptographic Merkle proofs editorial plate' },
+    'gleif-vlei': { src: './assets/hero-gleif-vlei.jpg', alt: 'GLEIF verifiable Legal Entity Identifier institutional trust stack editorial plate' },
+    // IOTA Shared Frameworks (5)
+    'iota-notarization': { src: './assets/hero-iota-notarization.jpg', alt: 'IOTA Notarization immutable timestamping and document hash anchoring editorial plate' },
+    'iota-identity': { src: './assets/hero-iota-identity.jpg', alt: 'IOTA Identity decentralized identifier and verifiable credential registry editorial plate' },
+    'iota-audit-trails': { src: './assets/hero-iota-audit-trails.jpg', alt: 'IOTA Audit Trails append-only industrial lifecycle compliance ledger editorial plate' },
+    'wot-id': { src: './assets/hero-wot-id.jpg', alt: 'Web of Trust ID decentralized attestation graph framework editorial plate' },
+    'iota-hierarchies': { src: './assets/hero-iota-hierarchies.jpg', alt: 'IOTA Hierarchies on-chain accreditation and organizational trust delegation editorial plate' },
+    // DeFi Protocols (7)
+    'virtue-money': { src: './assets/hero-virtue-money.jpg', alt: 'Virtue Money collateralized VUSD stablecoin equilibrium editorial plate' },
+    'swirl-v2': { src: './assets/hero-swirl-v2.jpg', alt: 'Swirl liquid staking stIOTA yield flow editorial plate' },
+    'idunn-staking': { src: './assets/hero-idunn-staking.jpg', alt: 'Idunn Staking dual immutable IDUNN and BALDUR liquid staking pools editorial plate' },
+    'tokenlabs': { src: './assets/hero-tokenlabs.jpg', alt: 'TokenLabs validator engineering and vIOTA liquid staking hub editorial plate' },
+    'pools-finance': { src: './assets/hero-pools-finance.jpg', alt: 'Pools Finance automated market maker liquidity reservoirs editorial plate' },
+    'echo-ibtc': { src: './assets/hero-echo-ibtc.jpg', alt: 'Echo Protocol liquid Bitcoin iBTC custody and yield layer editorial plate' },
+    'cyberperp-cplp': { src: './assets/hero-cyberperp-cplp.jpg', alt: 'Cyberperp CPLP leveraged perpetuals decentralized exchange editorial plate' },
+    // Bridges, Stablecoins & Ecosystem Infrastructure (7)
+    'usdt0': { src: './assets/hero-usdt0.jpg', alt: 'USDT0 omnichain Tether stablecoin bridge across LayerZero OFT editorial plate' },
+    'layerzero-v2': { src: './assets/hero-layerzero-v2.jpg', alt: 'LayerZero V2 omnichain messaging endpoints and transport stack editorial plate' },
+    'wormhole-core': { src: './assets/hero-wormhole-core.jpg', alt: 'Wormhole Core cross-chain messaging and Guardian verification editorial plate' },
+    'iota-foundation-gate': { src: './assets/hero-iota-foundation-gate.jpg', alt: 'IOTA Foundation Gate cross-chain institutional claim and treasury portal editorial plate' },
+    'iota-names': { src: './assets/hero-iota-names.jpg', alt: 'IOTA Names decentralized .iota naming registry editorial plate' },
+    'iotapunks': { src: './assets/hero-iotapunks.jpg', alt: 'IOTA Punks architectural voxel relief NFT collection editorial plate' },
+    'liquidlink': { src: './assets/hero-liquidlink.jpg', alt: 'LiquidLink modular on-chain incentive infrastructure and profiles editorial plate' },
+    // HFT Perpetuals & Oracles (4)
+    'real-markets-primary': { src: './assets/hero-real-markets.jpg', alt: 'REAL Markets primary high-frequency perpetuals orderbook editorial plate' },
+    'real-markets-secondary': { src: './assets/hero-real-markets-secondary.jpg', alt: 'REAL Markets secondary staging perpetuals settlement engine editorial plate' },
+    'pyth-lazer': { src: './assets/hero-pyth-lazer.jpg', alt: 'Pyth Lazer ultra-low-latency sub-second optical price oracle editorial plate' },
+    'pyth-core': { src: './assets/hero-pyth-core.jpg', alt: 'Pyth Network Core verifiable external market price feed pull-oracle editorial plate' }
+  };
+
+  const DEEPDIVE_PLATES = {
+    '#real-markets': { src: './assets/hero-real-markets.jpg', alt: 'REAL Markets high-frequency perpetuals orderbook and USDT0 vault editorial plate' },
+    '#bridge/usdt0': { src: './assets/hero-usdt0.jpg', alt: 'USDT0 LayerZero OFT Ethereum-to-IOTA stablecoin bridge editorial plate' },
+    '#defi/vusd-peg': { src: './assets/hero-virtue-money.jpg', alt: 'Virtue Money VUSD stablecoin peg history and vault collateral editorial plate' },
+    '#defi/pools-finance': { src: './assets/hero-pools-finance.jpg', alt: 'Pools Finance all-time DEX volume and 14-pool liquidity audit editorial plate' },
+    '#defi/lst-staking': { src: './assets/hero-lst-staking.jpg', alt: 'IOTA Liquid Staking Hub comparative stIOTA, vIOTA, IDUNN and BALDUR editorial plate' },
+    '#ecosystem/iota-names': { src: './assets/hero-iota-names.jpg', alt: 'IOTA Names .iota domain registry, renewal cliff and Genesis auctions editorial plate' }
+  };
+
+  function renderHeroPlateHtml(plate, extraCls) {
+    if (!plate || !plate.src) return '';
+    const cls = extraCls ? ('dossier-plate-frame ' + extraCls) : 'dossier-plate-frame';
+    return '<div class="' + cls + '"><img src="' + escHtml(plate.src) + '" alt="' + escHtml(plate.alt || '') + '" loading="eager" decoding="async" /></div>';
+  }
+
   function renderSplitOpener(opts) {
     const facts = opts.facts || [];
     const factsHtml = facts.length
@@ -1961,7 +2022,9 @@
       : '';
     const chartHtml = opts.chartKind ? renderCompactChartSafe(opts.chartKind) : (opts.rightHtml || '');
     const htrHtml = opts.htrId ? renderHowToReadDrawer(opts.htrId, opts.htrTake, opts.htrBody) : '';
+    const plateHtml = opts.plate ? renderHeroPlateHtml(opts.plate, 'deepdive-plate-frame') : '';
     return (
+      plateHtml +
       '<div class="split-opener" id="' + escHtml(opts.id || '') + '">' +
         '<div class="split-opener-left">' +
           (opts.kicker ? '<div class="sec-kicker">' + escHtml(opts.kicker) + '</div>' : '') +
@@ -3932,13 +3995,6 @@
         '</div>';
     }
 
-    // R07-A: Flagship Gallery Hero Plates (strictly verified files in web/assets/)
-    const DOSSIER_PLATES = {
-      'salus-platform': { src: './assets/hero-salus-minerals.jpg', alt: 'Salus critical minerals trade finance editorial plate' },
-      'jumbo-block': { src: './assets/hero-jumboblock.jpg', alt: 'JUMBO BLOCK industrial plant telemetry editorial plate' },
-      'iota-trade-finance': { src: './assets/hero-trade-finance.jpg', alt: 'IOTA Trade Finance global supply chain editorial plate' },
-      'twin-immutable-proof': { src: './assets/hero-trade-finance.jpg', alt: 'TWIN Trade Worldwide Information Network editorial plate' }
-    };
     const plate = DOSSIER_PLATES[e.id] || null;
     const isSalusDossier = e.id === 'salus-platform';
     const isJumboDossier = e.id === 'jumbo-block';
@@ -4180,9 +4236,7 @@
       '<div class="section-block" id="entity-dossier-view" data-dossier-id="' + escHtml(e.id) + '">' +
         /* STAGE 01: EDITORIAL STORY BANNER + PLAIN-LANGUAGE OVERVIEW + 3 FOCUS KPIs (R07-A) */
         '<div class="dossier-stage-label">' + escHtml(t('w7.dossierStage1')) + '</div>' +
-        (plate
-          ? '<div class="dossier-plate-frame"><img src="' + escHtml(plate.src) + '" alt="' + escHtml(plate.alt) + '" loading="eager" decoding="async" /></div>'
-          : '') +
+        renderHeroPlateHtml(plate) +
         '<div class="dossier-hero" style="margin-bottom:20px;">' +
           '<div class="dossier-title-row">' +
             '<h1 class="dossier-title">' + escHtml(e.name) + '</h1>' +
@@ -5467,6 +5521,7 @@
 
     const rmOpenerHtml = renderSplitOpener({
       id: 'rm-split-opener',
+      plate: DEEPDIVE_PLATES['#real-markets'],
       kicker: t('realMarkets.kicker'),
       title: t('realMarkets.title'),
       badgeHtml: '<span class="tag-badge tag-hft">HFT · FEE-PAYING</span>',
@@ -9254,6 +9309,7 @@
         '<div class="section-block" id="deepdive-usdt0">' +
           renderSplitOpener({
             id: 'usdt0-split-opener',
+            plate: DEEPDIVE_PLATES['#bridge/usdt0'],
             kicker: t('deepdives.usdt0.kicker'),
             title: t('deepdives.usdt0.title'),
             badgeHtml: '<span class="tag-badge tag-cobalt">' + escHtml(t('defi.brEthBadge')) + '</span>',
@@ -9354,6 +9410,7 @@
         '<div class="section-block" id="deepdive-vusd-peg">' +
           renderSplitOpener({
             id: 'vusd-split-opener',
+            plate: DEEPDIVE_PLATES['#defi/vusd-peg'],
             kicker: t('deepdives.vusd.kicker'),
             title: t('deepdives.vusd.title'),
             badgeHtml: '<span class="tag-badge tag-red">VUSD $' + fmtDec(vp.latest_usd, 4) + ' · DEPEGGED</span>',
@@ -9487,6 +9544,7 @@
         '<div class="section-block" id="deepdive-pools-finance">' +
           renderSplitOpener({
             id: 'pools-split-opener',
+            plate: DEEPDIVE_PLATES['#defi/pools-finance'],
             kicker: t('deepdives.pools.kicker'),
             title: t('deepdives.pools.title'),
             badgeHtml: '<span class="tag-badge tag-verified">DIRECT RPC · 14 POOLS</span>',
@@ -9574,6 +9632,7 @@
         '<div class="section-block" id="deepdive-lst-staking">' +
           renderSplitOpener({
             id: 'lst-split-opener',
+            plate: DEEPDIVE_PLATES['#defi/lst-staking'],
             kicker: t('deepdives.lst.kicker'),
             title: t('deepdives.lst.title'),
             badgeHtml: '<span class="tag-badge tag-cobalt">4 LIVE LSTS TRACKED</span>',
@@ -10020,6 +10079,7 @@
         '<div class="section-block" id="deepdive-iota-names">' +
           renderSplitOpener({
             id: 'names-split-opener',
+            plate: DEEPDIVE_PLATES['#ecosystem/iota-names'],
             kicker: t('deepdives.names.kicker'),
             title: t('deepdives.names.title'),
             badgeHtml: '<span class="tag-badge tag-cobalt">' + fmtInt(ecoNames.active_total) + ' LIVE .IOTA</span>',
