@@ -32,7 +32,7 @@ Winner: **`r06-pure-swiss-paper-cobalt`** (*Pure Swiss Paper + 2px Cobalt Editor
 | **R01** | Header & Navigation | **Option A** (`r01-dual-rail-telemetry`) | Dual-Rail Telemetry + Hairline Nav. **Refinement:** Make top telemetry KPIs slightly smaller and calmer. |
 | **R02** | Monetary KPI Strip | **Option C** (`r02-micro-spark-ledger`) | 5-Col Micro-Spark Ledger + Net Issuance Equation (`Rewards − Burn = Net Issuance`). |
 | **R03** | Signal vs. Noise | **Option B** (`r03-dual-scale-tufte`) | Dual-Scale Tufte Precision Chart. **Critical Refinement:** Only 0-fee Consensus/System TXs are noise; all fee-paying PTBs are value-bearing economic activity attributed by source. |
-| **R04** | Real-World Adoption & Package Attribution | **Option C** (`r04-compact-spark-sponsor-matrix`) | Compact Matrix + Inline 7d Sparklines + Gasless Sponsor Meter. Neutral badges (`[ HFT · FEE-PAYING ]`, never `[ BOT-HEAVY ]`). |
+| **R04** | Real-World Adoption & Package Attribution | **Option C** (`r04-compact-spark-sponsor-matrix`) | Compact Matrix + Inline 7d Sparklines + Gasless Sponsor Meter. Neutral badges (`[ HFT · FEE-PAYING ]`, never dismissive bot labels). |
 | **R05** | Exchange Inflows / Outflows & Netflow | **Hybrid C + B** | Combines **Option B** (14-day Netflow Stem Plot) + **Option C** (Unified Mirror-Flow Balance Table with Reserve Bars). |
 | **R06** | Canvas, Typography & Accent | **Option A** (`r06-pure-swiss-paper-cobalt`) | Pure `#FFFFFF` canvas, `#000000` ink, `#E2E2E2` hairlines, `IBM Plex Sans 300/400` + `IBM Plex Mono` + `Courier Prime`, `2px` Cobalt `#1E40AF`. |
 
@@ -58,7 +58,7 @@ Winner: **`r06-pure-swiss-paper-cobalt`** (*Pure Swiss Paper + 2px Cobalt Editor
      - `ConsensusCommitPrologue` + `RandomnessStateUpdate` (~62% of raw mainnet transactions).
      - Pays zero gas fee; purely validator consensus and protocol housekeeping.
   2. **Fee-Paying Economic Activity (100% Value-Bearing PTBs), attributed transparently by source:**
-     - **Source 1 — HFT Perps & Oracles:** `REAL Markets` (primary & secondary perpetuals orderbooks), `Pyth Lazer`, `Pyth Core`. Legitimate fee-paying volume and the network's primary gas-burn driver. Always tagged neutrally as **`[ HFT · FEE-PAYING ]`** — never `[ BOT-HEAVY ]` or `noise`.
+     - **Source 1 — HFT Perps & Oracles:** `REAL Markets` (primary & secondary perpetuals orderbooks), `Pyth Lazer`, `Pyth Core`. Legitimate fee-paying volume and the network's primary gas-burn driver. Always tagged neutrally as **`[ HFT · FEE-PAYING ]`** — never dismissive bot labels or `noise`.
      - **Source 2 — Real-World & Enterprise:** `IOTA Notarization`, `IOTA Identity`, `IncucaiID`, `TuringCerts`, `TWIN`, `TLIP`, `ObjectID`, `Salus`, `Seedlot`, `Bolt.Earth`, plus transparent pre-mainnet/ecosystem watchlists (`Orobo`, `Siemens`, `GLEIF`, `Jumbo Block`).
      - **Source 3 — DeFi, Bridge & Native:** `Pools Finance`, `Virtue`, `Swirl`, `TokenLabs`, `LayerZero USDT0`, `IOTA Names`, native staking and `IOTA` transfers.
 - **Dual-Scale Tufte Precision Chart Justification:**
@@ -68,7 +68,7 @@ Winner: **`r06-pure-swiss-paper-cobalt`** (*Pure Swiss Paper + 2px Cobalt Editor
 
 ### R04 — Real-World Adoption & Package Attribution (`r04-compact-spark-sponsor-matrix`)
 - **Layout:** High-density tabular matrix with:
-  - Entity name, category, and neutral status/type badge (`[ REAL-WORLD ]`, `[ SHARED RAIL ]`, `[ WATCHLIST ]`, `[ HFT · FEE-PAYING ]` — strictly banning dismissive `[ BOT-HEAVY ]` labels).
+  - Entity name, category, and neutral status/type badge (`[ REAL-WORLD ]`, `[ SHARED RAIL ]`, `[ WATCHLIST ]`, `[ HFT · FEE-PAYING ]` — strictly banning dismissive bot labels).
   - Inline 7-day SVG activity sparkline per entity.
   - **Gasless Sponsor Meter:** Visualizes gas-sponsored transaction share, distinguishing chain-wide sponsored PTBs (which include `REAL Markets` sequencer sponsorship) from non-HFT organic/enterprise gas sponsorship.
   - Explicit shared-rail dependency notes (`IncucaiID` → `IOTA Notarization` + `IOTA Identity`; `GLEIF vLEI` → `IOTA Identity` + `IOTA Hierarchies` + `TWIN`) with zero fabricated tenant percentages.
@@ -87,7 +87,7 @@ Combines the two highest-rated exchange-flow idioms into a single cohesive modul
 ## 4. Non-Negotiable Frontend & Content Guardrails
 
 1. **Strict `IOTA` Unit Discipline:** Zero occurrences of sub-unit aliases or metric-prefixed multiples in UI labels, chart axes, tooltips, or documentation.
-2. **Neutral Economic Terminology:** Never label fee-paying protocols (`REAL Markets`, `Pyth`) as `noise` or `bot-heavy`. Reserve `Protocol Noise` strictly for zero-fee Consensus / System transactions.
+2. **Neutral Economic Terminology:** Never label fee-paying protocols (`REAL Markets`, `Pyth`) as `noise` or dismissive bot labels. Reserve `Protocol Noise` strictly for zero-fee Consensus / System transactions.
 3. **Swiss Editorial Restraint:** Maintain `#FFFFFF` canvas, `0px` corner radius, `#E2E2E2` `1px` hairlines, and `2px` Cobalt `#1E40AF` accents. Avoid drop shadows, glassmorphism, or decorative gradients.
 4. **Honest Attribution Disclosures:** Always surface shared-rail overlaps, watchlist status, DefiLlama TVL gaps, and CEX tracked-supply coverage ratios inline next to headline figures.
 
@@ -164,3 +164,37 @@ Combines the two highest-rated exchange-flow idioms into a single cohesive modul
 | **R03** | Default Hero Live Data Story | **Option C** (`default-90d-fee-activity-burn`) | Default live Hero chart on initial load is the **90-Day Stacked Fee-Paying Mainnet Activity** (HFT / DeFi / Real-World — strictly excluding zero-fee consensus noise) paired with the **Cumulative Gas Burn Curve** (strictly in `IOTA` units). |
 
 - **Carry-Over Guardrails:** Strictly `IOTA` units only (zero metric-prefixed multiples or foreign unit aliases), neutral `[ HFT · FEE-PAYING ]` economic taxonomy, complete 24h UTC days only, full EN & DE parity, zero broken links, and zero horizontal overflow on desktop/laptop/mobile.
+
+---
+
+## Phase 5 Locked Mobile UX & Responsive Chart Decisions (`iota-analyzer-mobile-phase1-v1`, 2026-12-28)
+
+**Arena Batch:** `iota-analyzer-mobile-phase1-v1` (6/6 blind smartphone `390×844` rounds locked)  
+**Locked Date:** 2026-12-28  
+**Status:** Frozen for Wave-9 Mobile Optimization (`web/`)  
+**Companion Audit Report:** [`docs/mobile-optimization-audit-2026-12.md`](./mobile-optimization-audit-2026-12.md)  
+**Interactive Blind Arena:** [`docs/prototypes/design-arena-mobile-phase1/index.html`](./prototypes/design-arena-mobile-phase1/index.html)
+
+### 1. Phase-5 Round-by-Round Winners Summary (`Track B`)
+
+| Round | Mobile UX Scope | Locked Winner | Spec & Production Wave-9 Behavior |
+| :--- | :--- | :--- | :--- |
+| **R01** | Header, Navigation & Utilities (`r01-mobile-header-nav`) | **Option B** (`compact-2row-broadsheet-rail`) | Compact 2-row sticky Swiss broadsheet header (`<= 86px` total chrome): Row 1 pairs the wordmark, compact Epoch/Spot telemetry, a `>= 36×36px` `16px` magnifier SVG search button (replacing bare `<kbd>/</kbd>`), Alerts bell, and EN/DE toggle; Row 2 holds the 5-chapter horizontal hairline rail using compact `navMob.*` labels (`5/5` fit on `360px`) with subtle right-edge fade and zero bottom tab bar so vertical chart height stays maximized. |
+| **R02** | Overview Hero & Above-the-Fold (`r02-overview-hero-mobile`) | **Option B** (`chart-first-instrument-hero`) | Chart-First Instrument Hero: places the headline KPI, compact `w7.w7b.lensMob.*` lens switcher, and the live 90-day interactive SVG chart directly on Screen 1 above the fold (`<= 520px` top), positioning the monolith plate and 2×2 telemetry callout tiles cleanly below so mobile readers reach live Mainnet data immediately. |
+| **R03** | Mobile Chart Geometry & Touch Readout (`r03-mobile-charts-readout`) | **Option A** (`docked-readout-inset-y-bottom-tf`) | True 1:1 responsive mobile SVG chart engine (`getChartViewport`, `w ≈ 328–358px`, `~4:3` aspect ratio, `>= 11px` native CSS-px axis text across all 35 chart renderers) with **Economist Inset Y-Axis Labels** floating above horizontal `#E2E2E2` hairlines (`#FFFFFF` halo, `padL/padR ≈ 6–8px`), a fixed `44px` **Docked Top Readout Bar** (`.chart-readout-bar`, `IBM Plex Mono`, `tabular-nums`, explicit `IOTA`) driven by universal `touch-action: pan-y` pointer scrubbing (`bindChartScrub()`), and a thumb-zone `44px` **bottom timeframe bar** (`ALL`/`ALLE`, `30D`/`30T`, `90D`/`90T`). |
+| **R04** | Typography & KPI Density (`r04-typography-kpi-density`) | **Option A** (`horizontal-ticker-compact-type`) | Compact `64px` horizontal `scroll-snap` KPI ticker strip (`2.3` tiles visible with right-edge peek + `Swipe →` / `Wischen →` affordance) paired with a calm compact Swiss editorial type scale: `>= 11px` hard floor on all HTML/SVG labels, kickers, badges, and footnotes (`0` sub-10px nodes), `20–22px` mobile headings, mandatory `16px` floor on all `input`/`select`/`textarea` controls (preventing iOS Safari auto-zoom), and global EN/DE `hyphens: auto` (with `hyphens: none` on tabular numerals and `0x...` hex strings). |
+| **R05** | Dense Tables & Multi-Column Ledgers (`r05-mobile-tables-ledgers`) | **Option A** (`compact-3col-tap-to-expand`) | Zero-horizontal-scroll **Compact 3-Column Sortable Ledger** with inline **Tap-to-Expand Detail Drawer** (`.mob-detail-row` + `.mob-exp-chevron`) and Top-10 fold (`Show all {n}` / `Alle {n} anzeigen`) across dense ledgers (60 Validators, Real World projects/frameworks, Whales, DeFi, `.iota` auctions), paired with a horizontal mobile venue pill strip above Exchanges Netflow and `min-width: 0` scroll-fade containment across all `.table-wrap` fallbacks. |
+| **R06** | Subpage & Project Dossier Flow (`r06-subpage-dossier-flow`) | **Option A** (`executive-brief-jump-pills`) | Guided mobile reading order for deep-dives and all 37 project dossiers: compact header + `2px #1E40AF` **Executive Brief** (`KEY TAKEAWAYS` / `KURZ-ÜBERBLICK`, 3 bullets) + sticky horizontal **Jump Pills** (`.mob-jump-rail`: `Overview · Chart · Trades · Ledger · Methodology`) + slim `21:9` (`<= 118px`) living hero plate + 4-line clamped story overview with expand toggle (`Read full case study ▾`) so the primary proof chart lands on Screen 1 instead of `y = 2,628–3,456px`. |
+
+### 2. Paired Track A Engineering & Automated Quality Gates
+- **Objective Track A Foundation (documented in [`docs/mobile-optimization-audit-2026-12.md`](./mobile-optimization-audit-2026-12.md), Section 3):**
+  - **A1 (Responsive 1:1 Chart Engine):** `getChartViewport()`, `niceCeilingDiv3()`, canonical `fmtIotaCompact()`, vertical stacking for split-panel hero lenses (`monetary`, `defi`), label-above-bar horizontal charts, HTML Swiss layer cards for `renderEcosystemStackDiagram`, two-tap donut preview, and debounced breakpoint-crossing `resize` / `orientationchange` re-rendering.
+  - **A2 (Mobile CSS & Overlay Hardening):** Dedicated `<= 640px` and `<= 480px` smartphone tiers + `<= 900px` tablet collapse, `--crimson: var(--red)` fix (7 broken rules), global `.sub-panel { min-width: 0 }` table-clipping fix, `>= 36–44px` touch targets, `24×28px` sharp Swiss touch range-slider thumbs, bottom-sheet `#info-popover`, keyboard-safe `#quick-search-modal`, single-scroll `#salus-alert-popover`, and mobile footer JSON export.
+  - **A3 (EN/DE Parity & Mobile Microcopy):** Dedicated `navMob.*`, `w7.w7b.lensMob.*`, `mobile.*`, and `parity.*` dictionaries in `web/i18n.js` eliminating all 45+ hardcoded EN leaks, all 9 desktop-only hover/mouse/monolith-pin copy bugs, the 6 overflowing `.tag-badge` strings, and overlong DE kickers/controls/table headers.
+- **Automated Mobile Gate (`tests/verify_web.py`, Gates G1–G7):** Enforces `0px` silent right-edge bleed, `>= 10.0px` effective SVG text (`11.0px` target) with zero overlaps, `>= 10.5px` HTML text floor, `>= 16.0px` inputs, `>= 36–40px` touch targets, live `pan-y` touch-scrubbing readout verification, breakpoint-crossing resize re-render, and zero console/page errors across all 18 routes at `360×800` and `390×844` in both EN and DE.
+
+### 3. Carry-Over Guardrails (Strictly Preserved)
+- **Native `IOTA`-Only Units:** Strictly whole `IOTA` on every mobile/desktop axis, readout bar, KPI ticker, table, tooltip, and export — zero metric-prefixed multiples, sub-unit aliases, or legacy shimmer-network tokens.
+- **Neutral Economic Taxonomy:** Always preserve **`[ HFT · FEE-PAYING ]`** for fee-paying high-frequency protocols (`REAL Markets`, `Pyth`) and reserve `Consensus Noise (0 Fee)` / `Konsens-Rauschen (0 Gebühr)` strictly for zero-fee consensus messages.
+- **Locked Swiss Gallery Design Tokens:** Pure `#FFFFFF` canvas, `#000000` primary ink, `#52525B` muted ink, `#E2E2E2` `1px` hairlines, `#1E40AF` `2px` Cobalt accent, `0px` corner radius, and `IBM Plex Sans` + `IBM Plex Mono` (`tabular-nums`) + `Courier Prime`.
+- **100% EN + DE Parity & Zero Desktop Regressions:** Complete key and `{placeholder}` parity across EN and DE, complete 24h UTC days only, zero broken `#hash` routes, and desktop (`> 1040px`) layout and living hero plates preserved 100% intact.

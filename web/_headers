@@ -49,9 +49,13 @@
   Content-Type: application/json; charset=utf-8
 
 # 7. Optimized editorial hero & dossier artwork (/assets/*):
-# Immutable 7-day CDN/browser cache for crisp static visual plates.
+# Immutable 7-day CDN/browser cache for crisp visual plates & seamless hero video loops.
 /assets/*
   ! Cache-Control
   Cache-Control: public, max-age=604800, immutable
   ! X-Content-Type-Options
   X-Content-Type-Options: nosniff
+
+/assets/*.mp4
+  ! Content-Type
+  Content-Type: video/mp4

@@ -66,6 +66,12 @@ BRAIN_SHOT_DIR = Path(
         r"C:\Users\zesch\.t3\userdata\providers\antigravity\2280e30a6517763c3129671930f0bc7a8cdad13ce1d79574f8904c980dcf1748\antigravity-acp\brain\8e247e27-27d8-4692-84b8-2d02895d485a",
     )
 )
+WAVE9_SHOT_DIR = Path(
+    os.environ.get(
+        "QA_WAVE9_SHOT_DIR",
+        r"C:\Users\zesch\.t3\userdata\providers\antigravity\2280e30a6517763c3129671930f0bc7a8cdad13ce1d79574f8904c980dcf1748\antigravity-acp\brain\e8276b4b-bb55-4e7b-93e4-2af1cb66014b",
+    )
+)
 
 FORBIDDEN_UNIT_RE = re.compile(r"(?i)\b[nkmgt]iota\b|\bsmr\b")
 FORBIDDEN_TAXONOMY_RE = re.compile(r"(?i)\[\s*bot-heavy\s*\]|\bbot-heavy\b")
@@ -540,7 +546,7 @@ def verify_all_8_deepdive_subpages(page, snap: dict, lang: str = "en", capture_s
     rm_vol = f"${rmf['total_notional_usd_all_time'] / 1e6:.2f}M"
     assert_true(rm_vol in rm_txt and "NVDA-USDT" in rm_txt and fmt_int(rmf["liquidations_all_time"]) in rm_txt, f"#real-markets missing Wave-4 metrics ({rm_vol}): {rm_txt[:500]}")
     assert_true(page.locator("#rm-v7-anomaly-box").is_visible(), "Dec 17 v7 anomaly box missing")
-    assert_true(page.locator("#rm-markets-table tbody tr").count() >= 13, "Expected >= 13 rows in #rm-markets-table")
+    assert_true(page.locator("#rm-markets-table tbody tr:not(.mob-detail-row)").count() >= 13, "Expected >= 13 rows in #rm-markets-table")
     rm_for_btn = page.locator('#drawer-rm-forensics [data-prog-drawer="rm-forensics"]')
     assert_true(rm_for_btn.is_visible(), "REAL Markets forensics progressive drawer missing")
     if rm_for_btn.get_attribute("aria-expanded") != "true":
@@ -554,10 +560,10 @@ def verify_all_8_deepdive_subpages(page, snap: dict, lang: str = "en", capture_s
         page.wait_for_timeout(100)
         svg_ok = page.evaluate("() => { const s = document.querySelector('#rm-coin-chart-card svg.rm-coins-svg'); return s && s.getBoundingClientRect().width > 400; }")
         assert_true(svg_ok, f"REAL Markets coin chart invalid for metric={metric}")
-    first_mkt = page.locator("#rm-markets-table tbody tr").first.inner_text()
+    first_mkt = page.locator("#rm-markets-table tbody tr:not(.mob-detail-row)").first.inner_text()
     page.click('#rm-markets-table thead th[data-rm-mkt-sort="symbol"]')
     page.wait_for_timeout(90)
-    assert_true(page.locator("#rm-markets-table tbody tr").first.inner_text() != first_mkt, "#rm-markets-table sort by symbol failed")
+    assert_true(page.locator("#rm-markets-table tbody tr:not(.mob-detail-row)").first.inner_text() != first_mkt, "#rm-markets-table sort by symbol failed")
     check_layout_and_invariants(page, "deepdive-real-markets", lang)
     if capture_shots:
         page.mouse.move(0, 0)
@@ -706,7 +712,7 @@ def verify_all_8_deepdive_subpages(page, snap: dict, lang: str = "en", capture_s
         and "iot.iota" in n_txt,
         f"#ecosystem/iota-names missing audit figures ({rev_k}): {n_txt[:500]}",
     )
-    assert_true(page.locator("#names-top-auctions-table tbody tr").count() == 15, "Expected 15 rows in #names-top-auctions-table")
+    assert_true(page.locator("#names-top-auctions-table tbody tr:not(.mob-detail-row)").count() == 15, "Expected 15 rows in #names-top-auctions-table")
     for vw in ("length", "quarterly"):
         page.click(f'#names-view-toggle [data-names-view="{vw}"]')
         page.wait_for_timeout(90)
@@ -757,23 +763,23 @@ def verify_existing_tabs_and_wave4_upgrades(page, snap: dict, lang: str = "en", 
     navigate_to_hash(page, "#whales")
     page.wait_for_timeout(160)
     ctx_txt = page.inner_text("#whale-staked-context-bar")
-    sas_pct = f"{snap['sentio_historical']['whale_watcher']['staked_adjusted_summary']['combined_accounted_pct_supply']:.1f}%"
+    sas_pct = f"{fmt_dec_js(snap['sentio_historical']['whale_watcher']['staked_adjusted_summary']['combined_accounted_pct_supply'], 1)}%"
     assert_true(sas_pct in ctx_txt, f"Whales staked-adjusted {sas_pct} context missing: {ctx_txt}")
-    assert_true(page.locator("#genesis-whales-table tbody tr").count() == 11, "Expected 11 genesis wallets")
+    assert_true(page.locator("#genesis-whales-table tbody tr:not(.mob-detail-row)").count() == 11, "Expected 11 genesis wallets")
     check_layout_and_invariants(page, "whales", lang)
 
     # 3. Monetary & Staking + Top-10 -> 60 Validator Toggle + Stacked Protocol Gas Burn + Compact Gas Percentiles + Staking Calc + Nakamoto
     page.click('#main-tabs .nav-tab[data-tab="monetary"]')
     page.wait_for_timeout(160)
-    assert_true(page.locator("#validator-table tbody tr").count() == 10, f"Monetary should show Top 10 validators by default ({lang})")
+    assert_true(page.locator("#validator-table tbody tr:not(.mob-detail-row)").count() == 10, f"Monetary should show Top 10 validators by default ({lang})")
     val_btn = page.locator("#btn-toggle-all-validators")
     assert_true(val_btn.is_visible(), f"#btn-toggle-all-validators missing ({lang})")
     val_btn.click()
     page.wait_for_timeout(120)
-    assert_true(page.locator("#validator-table tbody tr").count() == 60, f"Expected 60 validators after expand ({lang})")
+    assert_true(page.locator("#validator-table tbody tr:not(.mob-detail-row)").count() == 60, f"Expected 60 validators after expand ({lang})")
     page.click("#btn-toggle-all-validators")
     page.wait_for_timeout(100)
-    assert_true(page.locator("#validator-table tbody tr").count() == 10, f"Validators did not collapse back to 10 ({lang})")
+    assert_true(page.locator("#validator-table tbody tr:not(.mob-detail-row)").count() == 10, f"Validators did not collapse back to 10 ({lang})")
 
     mgp = page.locator("#monetary-gas-percentiles")
     assert_true(mgp.is_visible(), f"Monetary Gas Percentiles strip missing ({lang})")
@@ -966,7 +972,7 @@ def verify_salus_feeds_http(base_http_url: str, snap: dict) -> None:
     feed_obj = json.loads(json_body)
     assert_true(feed_obj.get("schema_version") == "1.0.0", f"Unexpected JSON feed schema_version: {feed_obj.get('schema_version')}")
     assert_true(len(feed_obj.get("trades", [])) >= 3 and len(feed_obj.get("events", [])) >= 10, "Incomplete JSON feed trades/events")
-    # 3. Verify all 4 Wave-7 optimized Swiss Gallery Hero Plates over HTTP
+    # 3. Verify all 4 Wave-7 optimized Swiss Gallery Hero Plates + all 39 animated hero MP4 loops over HTTP
     hero_assets = [
         "hero-monolith.jpg",
         "hero-salus-minerals.jpg",
@@ -982,11 +988,26 @@ def verify_salus_feeds_http(base_http_url: str, snap: dict) -> None:
         assert_true(raw[:2] == b"\xff\xd8" and 20_000 < len(raw) < 155_000, f"Invalid JPEG asset {fname}: {len(raw)} bytes")
         asset_sizes.append(f"{fname} ({len(raw)//1024}KB)")
 
+    all_hero_jpgs = sorted((WEB_DIR / "assets").glob("hero-*.jpg"))
+    assert_true(len(all_hero_jpgs) == 39, f"Expected 39 hero-*.jpg plates in web/assets/, found {len(all_hero_jpgs)}")
+    total_mp4_bytes = 0
+    for jpg_path in all_hero_jpgs:
+        mp4_name = jpg_path.stem + ".mp4"
+        vurl = f"{root_url}/assets/{mp4_name}"
+        with urllib.request.urlopen(vurl, timeout=10) as resp:
+            assert_true(resp.status == 200, f"GET {vurl} returned {resp.status}")
+            vraw = resp.read()
+        assert_true(
+            len(vraw) > 50_000 and vraw[4:8] == b"ftyp",
+            f"Invalid MP4 hero loop asset {mp4_name}: {len(vraw)} bytes (header={vraw[:12]!r})",
+        )
+        total_mp4_bytes += len(vraw)
+
     print(
         f"[PASS] Feeds & hero assets verified over HTTP: "
         f"alerts.xml ({len(aentries)} Atom) + alerts.json ({expected_total}), "
         f"salus-trades.xml ({len(entries)} Atom) + salus-trades.json, "
-        f"4 hero JPEGs [{', '.join(asset_sizes)}] (0 forbidden units)"
+        f"4 hero JPEGs [{', '.join(asset_sizes)}] + 39/39 hero MP4 loops ({total_mp4_bytes / (1024 * 1024):.1f} MB total, 0 forbidden units)"
     )
 
 
@@ -1517,7 +1538,7 @@ def verify_wave7_18_routes_and_metrics(page, snap: dict, lang: str = "en", captu
                 f"R06-C Split Opener / Compact Hero SVG invalid on {route_hash} ({lang}): {split_info}",
             )
 
-        # Flagship Hero Plate image check (exact 1600px width)
+        # Flagship Hero Plate image + matching animated <video> check (exact 1600px poster + 0.75x MP4 loop)
         if expected_plate:
             plate_info = page.evaluate(
                 """(fname) => {
@@ -1531,6 +1552,35 @@ def verify_wave7_18_routes_and_metrics(page, snap: dict, lang: str = "en", captu
             assert_true(
                 plate_info and plate_info["complete"] and plate_info["w"] == 1600,
                 f"Expected 1600px plate '{expected_plate}' on {route_hash} ({lang}): {plate_info}",
+            )
+            expected_mp4 = expected_plate.replace(".jpg", ".mp4")
+            vid_info = page.evaluate(
+                """(mp4Name) => {
+                    const vids = Array.from(document.querySelectorAll('.tab-panel.active video')).filter(v => !v.closest('[hidden]') && (v.getAttribute('src') || '').includes(mp4Name));
+                    if (!vids.length) return null;
+                    const v = vids[0];
+                    return {
+                        src: v.getAttribute('src') || '',
+                        poster: v.getAttribute('poster') || '',
+                        fallback: v.getAttribute('data-fallback-img') || '',
+                        rate: v.getAttribute('data-playback-rate') || '',
+                        muted: Boolean(v.muted && v.hasAttribute('muted')),
+                        loop: Boolean(v.loop && v.hasAttribute('loop')),
+                        playsinline: Boolean(v.hasAttribute('playsinline')),
+                    };
+                }""",
+                expected_mp4,
+            )
+            assert_true(
+                vid_info
+                and vid_info["src"].endswith(f"/assets/{expected_mp4}")
+                and vid_info["poster"].endswith(f"/assets/{expected_plate}")
+                and vid_info["fallback"].endswith(f"/assets/{expected_plate}")
+                and vid_info["rate"] == "0.75"
+                and vid_info["muted"]
+                and vid_info["loop"]
+                and vid_info["playsinline"],
+                f"Expected animated hero <video> '{expected_mp4}' on {route_hash} ({lang}): {vid_info}",
             )
             if route_hash.startswith("#project/"):
                 bc_cur = page.locator("#subpage-nav-bar .bc-current").inner_text().strip()
@@ -1576,7 +1626,7 @@ def verify_wave7_18_routes_and_metrics(page, snap: dict, lang: str = "en", captu
                 page.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w7-07-tradefinance-dossier-en.png"), full_page=False)
 
     if lang == "en":
-        # Programmatic sweep across all 37 attributed project dossiers verifying 1600x900 unique hero plates
+        # Programmatic sweep across all 37 attributed project dossiers verifying 1600x900 unique hero plates + matching animated <video> loops
         all_eids = sorted((snap.get("entity_directory") or {}).keys())
         seen_dossier_srcs = {}
         for eid in all_eids:
@@ -1585,13 +1635,37 @@ def verify_wave7_18_routes_and_metrics(page, snap: dict, lang: str = "en", captu
             pinfo = page.evaluate(
                 """() => {
                     const img = document.querySelector('.tab-panel.active .dossier-plate-frame img');
+                    const vid = document.querySelector('.tab-panel.active .dossier-plate-frame video.hero-plate-video');
                     if (!img) return null;
-                    return { src: img.getAttribute('src') || '', complete: img.complete, w: img.naturalWidth, h: img.naturalHeight };
+                    return {
+                        src: img.getAttribute('src') || '',
+                        complete: img.complete,
+                        w: img.naturalWidth,
+                        h: img.naturalHeight,
+                        vidSrc: vid ? (vid.getAttribute('src') || '') : '',
+                        vidPoster: vid ? (vid.getAttribute('poster') || '') : '',
+                        vidFallback: vid ? (vid.getAttribute('data-fallback-img') || '') : '',
+                        vidRate: vid ? (vid.getAttribute('data-playback-rate') || '') : '',
+                        vidMuted: vid ? Boolean(vid.muted && vid.hasAttribute('muted')) : false,
+                        vidLoop: vid ? Boolean(vid.loop && vid.hasAttribute('loop')) : false,
+                        vidInline: vid ? Boolean(vid.hasAttribute('playsinline')) : false,
+                    };
                 }"""
             )
             assert_true(
                 pinfo and pinfo["complete"] and pinfo["w"] == 1600 and pinfo["h"] == 900,
                 f"Dossier hero plate missing/invalid on #project/{eid} ({lang}): {pinfo}",
+            )
+            expected_vid_src = pinfo["src"].replace(".jpg", ".mp4")
+            assert_true(
+                pinfo["vidSrc"] == expected_vid_src
+                and pinfo["vidPoster"] == pinfo["src"]
+                and pinfo["vidFallback"] == pinfo["src"]
+                and pinfo["vidRate"] == "0.75"
+                and pinfo["vidMuted"]
+                and pinfo["vidLoop"]
+                and pinfo["vidInline"],
+                f"Dossier hero <video> missing/invalid on #project/{eid} ({lang}): {pinfo}",
             )
             assert_true(
                 pinfo["src"] not in seen_dossier_srcs,
@@ -1599,9 +1673,9 @@ def verify_wave7_18_routes_and_metrics(page, snap: dict, lang: str = "en", captu
             )
             seen_dossier_srcs[pinfo["src"]] = eid
         summary = ", ".join(f"{r}={h}px({w} atf)" for r, h, w in density_rows)
-        print(f"[PASS] Wave-7 18/18 routes verified (EN, header={hdr_h}px, 18/18 R05-B explainers, 14/14 R06-C splits, 11/11 route plates + {len(all_eids)}/{len(all_eids)} unique dossier plates): {summary}")
+        print(f"[PASS] Wave-7 18/18 routes verified (EN, header={hdr_h}px, 18/18 R05-B explainers, 14/14 R06-C splits, 11/11 route plates + {len(all_eids)}/{len(all_eids)} unique dossier plates & video loops): {summary}")
     else:
-        print(f"[PASS] Wave-7 18/18 routes verified (DE, header={hdr_h}px, 18/18 R05-B explainers, 14/14 R06-C splits, 11/11 route plates)")
+        print(f"[PASS] Wave-7 18/18 routes verified (DE, header={hdr_h}px, 18/18 R05-B explainers, 14/14 R06-C splits, 11/11 route plates & video loops)")
 
 
 def verify_wave7b_interactive_hero(page, snap: dict, lang: str = "en", capture_shots: bool = False) -> None:
@@ -1632,6 +1706,56 @@ def verify_wave7b_interactive_hero(page, snap: dict, lang: str = "en", capture_s
     )
     mono_w = page.evaluate("() => { const i = document.querySelector('#hero-monolith-stage img.hero-monolith-img'); return i && i.complete ? i.naturalWidth : 0; }")
     assert_true(mono_w == 1600, f"Hero monolith image naturalWidth != 1600 ({lang}): {mono_w}")
+    mono_vid = page.evaluate(
+        """() => {
+            const v = document.querySelector('#hero-monolith-stage video.hero-monolith-video');
+            if (!v) return null;
+            return {
+                src: v.getAttribute('src') || '',
+                poster: v.getAttribute('poster') || '',
+                fallback: v.getAttribute('data-fallback-img') || '',
+                rate: v.getAttribute('data-playback-rate') || '',
+                muted: Boolean(v.muted && v.hasAttribute('muted')),
+                loop: Boolean(v.loop && v.hasAttribute('loop')),
+                playsinline: Boolean(v.hasAttribute('playsinline')),
+            };
+        }"""
+    )
+    assert_true(
+        mono_vid
+        and mono_vid["src"] == "./assets/hero-monolith.mp4"
+        and mono_vid["poster"] == "./assets/hero-monolith.jpg"
+        and mono_vid["fallback"] == "./assets/hero-monolith.jpg"
+        and mono_vid["rate"] == "0.75"
+        and mono_vid["muted"]
+        and mono_vid["loop"]
+        and mono_vid["playsinline"],
+        f"Hero monolith <video> invalid ({lang}): {mono_vid}",
+    )
+    # Reduced-motion accessibility check: video must hide and pause while static 1600px poster remains intact
+    page.emulate_media(reduced_motion="reduce")
+    page.wait_for_timeout(80)
+    rm_state = page.evaluate(
+        """() => {
+            const v = document.querySelector('#hero-monolith-stage video.hero-monolith-video');
+            const i = document.querySelector('#hero-monolith-stage img.hero-monolith-img');
+            return {
+                vidDisplay: v ? getComputedStyle(v).display : null,
+                vidPaused: v ? v.paused : null,
+                vidPlayingCls: v ? v.classList.contains('is-playing') : null,
+                imgVis: i ? getComputedStyle(i).display !== 'none' && i.naturalWidth === 1600 : false,
+            };
+        }"""
+    )
+    page.emulate_media(reduced_motion="no-preference")
+    page.wait_for_timeout(80)
+    assert_true(
+        rm_state["vidDisplay"] == "none"
+        and rm_state["vidPaused"] is True
+        and rm_state["vidPlayingCls"] is False
+        and rm_state["imgVis"] is True,
+        f"Reduced-motion hero monolith check failed ({lang}): {rm_state}",
+    )
     assert_true(page.locator("#hero-monolith-stage button.hero-crosshair-pin").count() == 4, f"Expected 4 .hero-crosshair-pin buttons ({lang})")
     assert_true(page.locator("#hero-monolith-stage .hero-callout-card").count() == 4, f"Expected 4 .hero-callout-card telemetry cards ({lang})")
     assert_true(page.locator("#hero-monolith-stage svg.hero-leader-svg polyline.hero-leader-line").count() == 4, f"Expected 4 SVG leader polylines ({lang})")
@@ -2033,6 +2157,802 @@ def verify_wave8_multi_horizon(page, snap: dict, lang: str = "en", capture_shots
     page.wait_for_timeout(100)
 
 
+def _audit_mobile_route_dom(page, route_id: str, lang: str, vw: int) -> dict:
+    """Inspect a live mobile route for Wave-9 Gates G1 (bleed), G2 (SVG text floor),
+    G3 (header/subpage chrome), and G7 (inputs >= 16px, HTML text floor, guardrails)."""
+    res = page.evaluate(
+        r"""(vw) => {
+            const isVisible = (el) => {
+                if (!el || el.closest('[hidden]')) return false;
+                let cur = el;
+                while (cur && cur.nodeType === 1) {
+                    const cs = getComputedStyle(cur);
+                    if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) return false;
+                    cur = cur.parentElement;
+                }
+                const r = el.getBoundingClientRect();
+                return r.width > 0.5 && r.height > 0.5;
+            };
+            const inScrollableX = (el) => {
+                let cur = el.parentElement;
+                while (cur && cur !== document.documentElement) {
+                    const cs = getComputedStyle(cur);
+                    const r = cur.getBoundingClientRect();
+                    if ((cs.overflowX === 'auto' || cs.overflowX === 'scroll') && r.right <= vw + 1.5) return true;
+                    cur = cur.parentElement;
+                }
+                return false;
+            };
+
+            // G1: True right-edge bleeders (unmasked by overflow-x: hidden)
+            const bleeders = [];
+            document.querySelectorAll('#site-header *, #subpage-nav-bar *, .tab-panel.active *, .qsearch-backdrop:not([hidden]) *, .alert-popover:not([hidden]) *, .info-popover:not([hidden]) *').forEach((el) => {
+                if (el instanceof SVGElement || !isVisible(el) || inScrollableX(el)) return;
+                const r = el.getBoundingClientRect();
+                if (r.right > vw + 1.0) {
+                    bleeders.push(`${el.tagName}.${(el.className || '').toString().slice(0, 36)} (+${(r.right - vw).toFixed(1)}px)`);
+                }
+            });
+
+            // G2: Effective rendered CSS <text> size >= 10.0px on visible chart SVGs (width >= 60px)
+            const tinySvgTexts = [];
+            let minSvgEffPx = 999;
+            let svgCount = 0;
+            const svgXOverlaps = [];
+            document.querySelectorAll('.tab-panel.active svg').forEach((svg) => {
+                if (!isVisible(svg)) return;
+                const sr = svg.getBoundingClientRect();
+                if (sr.width < 60) return;
+                svgCount++;
+                const vb = svg.viewBox && svg.viewBox.baseVal && svg.viewBox.baseVal.width > 0 ? svg.viewBox.baseVal.width : sr.width;
+                const scale = sr.width / vb;
+                svg.querySelectorAll('text').forEach((t) => {
+                    if (!isVisible(t) || !(t.textContent || '').trim()) return;
+                    const eff = parseFloat(getComputedStyle(t).fontSize) * scale;
+                    if (eff < minSvgEffPx) minSvgEffPx = eff;
+                    if (eff < 10.0) {
+                        tinySvgTexts.push(`${svg.getAttribute('class') || 'svg'}: "${t.textContent.trim().slice(0, 22)}" eff=${eff.toFixed(2)}px`);
+                    }
+                });
+                // Bottom X-axis overlap check on mobile chart SVGs
+                if (svg.classList.contains('chart-svg') && sr.height >= 80) {
+                    const xLabels = Array.from(svg.querySelectorAll('text')).filter((t) => {
+                        if (!isVisible(t) || !(t.textContent || '').trim()) return false;
+                        const tr = t.getBoundingClientRect();
+                        return tr.top > sr.bottom - 26 && tr.width > 0 && tr.height > 0 && tr.height < 22;
+                    }).map((t) => ({ text: (t.textContent || '').trim(), rect: t.getBoundingClientRect() }))
+                      .sort((a, b) => a.rect.left - b.rect.left);
+                    for (let i = 1; i < xLabels.length; i++) {
+                        if (Math.abs(xLabels[i - 1].rect.top - xLabels[i].rect.top) < 6 && xLabels[i - 1].rect.right > xLabels[i].rect.left - 1.5) {
+                            svgXOverlaps.push(`${svg.getAttribute('class') || 'svg'}: ${xLabels[i - 1].text} <-> ${xLabels[i].text}`);
+                        }
+                    }
+                }
+            });
+
+            // G7: Inputs/Selects >= 16px & HTML text floor >= 10.5px
+            const smallInputs = [];
+            const tinyHtmlTexts = [];
+            document.querySelectorAll('#site-header *, #subpage-nav-bar *, .tab-panel.active *').forEach((el) => {
+                if (el instanceof SVGElement || !isVisible(el)) return;
+                const cs = getComputedStyle(el);
+                const fs = parseFloat(cs.fontSize);
+                if (el.matches('input, select, textarea') && fs < 16.0) {
+                    smallInputs.push(`${el.tagName}#${el.id || el.className}: ${fs}px`);
+                }
+                const hasDirectText = Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent.trim().length > 0);
+                if (hasDirectText && fs < 10.5) {
+                    tinyHtmlTexts.push(`${el.tagName}.${(el.className || '').toString().slice(0, 28)}: ${fs}px ("${el.textContent.trim().slice(0, 20)}")`);
+                }
+            });
+
+            // G3: Header & Subpage chrome measurements
+            const hdr = document.getElementById('site-header');
+            const hdrH = hdr ? Math.round(hdr.getBoundingClientRect().height) : 0;
+            const navTabsWrap = document.getElementById('main-tabs');
+            const navScrollOv = navTabsWrap ? (navTabsWrap.scrollWidth > navTabsWrap.clientWidth + 1) : false;
+            const navTabs = Array.from(document.querySelectorAll('#main-tabs .nav-tab')).map((b) => {
+                const br = b.getBoundingClientRect();
+                return { txt: b.innerText.trim(), right: Math.round(br.right), h: Math.round(br.height) };
+            });
+            const subbar = document.getElementById('subpage-nav-bar');
+            const subbarVis = subbar && !subbar.hidden && subbar.getBoundingClientRect().height > 0;
+            const subbarH = subbarVis ? Math.round(subbar.getBoundingClientRect().height) : 0;
+
+            return {
+                docScrollW: document.documentElement.scrollWidth,
+                docClientW: document.documentElement.clientWidth,
+                bleeders: bleeders.slice(0, 10),
+                tinySvgTexts: tinySvgTexts.slice(0, 10),
+                svgXOverlaps: svgXOverlaps.slice(0, 6),
+                minSvgEffPx: minSvgEffPx < 900 ? Number(minSvgEffPx.toFixed(2)) : null,
+                svgCount,
+                smallInputs,
+                tinyHtmlTexts: tinyHtmlTexts.slice(0, 10),
+                hdrH,
+                navScrollOv,
+                navTabs,
+                subbarVis,
+                subbarH,
+                bodyText: document.body.innerText || '',
+            };
+        }""",
+        vw,
+    )
+    assert_true(res["docScrollW"] <= res["docClientW"], f"[G1/{vw}px/{lang}] Document horizontal overflow on {route_id}: {res['docScrollW']} > {res['docClientW']}")
+    assert_true(not res["bleeders"], f"[G1/{vw}px/{lang}] Silent right-edge bleed on {route_id}: {res['bleeders']}")
+    assert_true(not res["tinySvgTexts"], f"[G2/{vw}px/{lang}] SVG text <10.0px on {route_id}: {res['tinySvgTexts']}")
+    assert_true(not res["svgXOverlaps"], f"[G2/{vw}px/{lang}] Mobile SVG X-axis label overlap on {route_id}: {res['svgXOverlaps']}")
+    assert_true(res["hdrH"] <= 92, f"[G3/{vw}px/{lang}] #site-header height > 92px on {route_id}: {res['hdrH']}px")
+    assert_true(not res["navScrollOv"], f"[G3/{vw}px/{lang}] #main-tabs horizontal overflow on {route_id}: {res['navTabs']}")
+    assert_true(
+        len(res["navTabs"]) == 5 and all(t["right"] <= vw + 1 and t["h"] >= 36 for t in res["navTabs"]),
+        f"[G3/{vw}px/{lang}] #main-tabs 5 tabs fit/height check failed on {route_id}: {res['navTabs']}",
+    )
+    if res["subbarVis"]:
+        assert_true(res["subbarH"] <= 46, f"[G3/{vw}px/{lang}] #subpage-nav-bar height > 46px (multi-row wrap) on {route_id}: {res['subbarH']}px")
+    assert_true(not res["smallInputs"], f"[G7/{vw}px/{lang}] Visible <input>/<select> < 16px on {route_id}: {res['smallInputs']}")
+    assert_true(not res["tinyHtmlTexts"], f"[G7/{vw}px/{lang}] Visible HTML text < 10.5px on {route_id}: {res['tinyHtmlTexts']}")
+    unit_hits = FORBIDDEN_UNIT_RE.findall(res["bodyText"])
+    tax_hits = FORBIDDEN_TAXONOMY_RE.findall(res["bodyText"])
+    bad_tok = BAD_TOKEN_RE.findall(res["bodyText"])
+    assert_true(not unit_hits, f"[G7/{vw}px/{lang}] Forbidden unit token on {route_id}: {unit_hits}")
+    assert_true(not tax_hits, f"[G7/{vw}px/{lang}] Forbidden taxonomy on {route_id}: {tax_hits}")
+    assert_true(not bad_tok, f"[G7/{vw}px/{lang}] NaN/undefined on {route_id}: {bad_tok}")
+    assert_true(
+        not re.search(r"(?i)\b(?:hover over|maus über)\b", res["bodyText"]),
+        f"[G7/{vw}px/{lang}] Desktop-only hover wording leaked on {route_id}",
+    )
+    assert_no_partial_day_in_charts(page, f"wave9-{vw}-{route_id}-{lang}")
+    return res
+
+
+def _dispatch_touch_scrub(page, svg_selector: str, start_frac: float = 0.28, end_frac: float = 0.64) -> dict:
+    """Dispatch synthetic touch pointerdown -> pointermove -> pointerup scrub across an interactive chart SVG."""
+    return page.evaluate(
+        """({sel, startFrac, endFrac}) => {
+            const svg = document.querySelector(sel);
+            if (!svg) return { ok: false, reason: 'missing svg: ' + sel };
+            svg.scrollIntoView({ block: 'center', behavior: 'instant' });
+            const r = svg.getBoundingClientRect();
+            const touchAction = getComputedStyle(svg).touchAction;
+            const y = r.top + r.height * 0.5;
+            const x0 = r.left + r.width * startFrac;
+            const x1 = r.left + r.width * endFrac;
+            const pid = 42;
+            svg.dispatchEvent(new PointerEvent('pointerdown', {
+                bubbles: true, cancelable: true, pointerId: pid, pointerType: 'touch', isPrimary: true, clientX: x0, clientY: y
+            }));
+            for (let step = 1; step <= 4; step++) {
+                const cx = x0 + ((x1 - x0) * step) / 4;
+                svg.dispatchEvent(new PointerEvent('pointermove', {
+                    bubbles: true, cancelable: true, pointerId: pid, pointerType: 'touch', isPrimary: true, clientX: cx, clientY: y
+                }));
+            }
+            svg.dispatchEvent(new PointerEvent('pointerup', {
+                bubbles: true, cancelable: true, pointerId: pid, pointerType: 'touch', isPrimary: true, clientX: x1, clientY: y
+            }));
+            // Locate docked readout bar preceding svg or its wrapper
+            let bar = null;
+            const dock = svg.closest('.hero-live-chart-dock');
+            if (dock) bar = dock.querySelector('.chart-readout-bar');
+            if (!bar) {
+                let prev = svg.previousElementSibling;
+                while (prev) {
+                    if (prev.classList && prev.classList.contains('chart-readout-bar')) { bar = prev; break; }
+                    prev = prev.previousElementSibling;
+                }
+            }
+            if (!bar && svg.parentElement) {
+                let prev = svg.parentElement.previousElementSibling;
+                while (prev) {
+                    if (prev.classList && prev.classList.contains('chart-readout-bar')) { bar = prev; break; }
+                    prev = prev.previousElementSibling;
+                }
+            }
+            if (!bar) return { ok: false, reason: 'missing .chart-readout-bar for ' + sel, touchAction };
+            const dateEl = bar.querySelector('.crb-date');
+            const valEls = Array.from(bar.querySelectorAll('.crb-val'));
+            const clearBtn = bar.querySelector('.crb-clear');
+            const activeHits = svg.querySelectorAll('.chart-hit.is-active').length;
+            return {
+                ok: true,
+                touchAction,
+                isScrubbing: bar.classList.contains('is-scrubbing'),
+                dateText: dateEl ? dateEl.textContent.trim() : '',
+                valsText: valEls.map((v) => v.textContent.trim()),
+                barText: bar.innerText.trim(),
+                hasClearBtn: Boolean(clearBtn && !clearBtn.hidden),
+                activeHits,
+            };
+        }""",
+        {"sel": svg_selector, "startFrac": start_frac, "endFrac": end_frac},
+    )
+
+
+def verify_wave9_mobile_gate(
+    browser,
+    snap: dict,
+    http_url: str,
+    console_errors: list[str],
+    page_errors: list[str],
+    capture_shots: bool = True,
+) -> dict:
+    """Comprehensive Wave-9 Mobile Verification Gate (G1–G7 across 390x844 & 360x800, EN & DE,
+    all 18 routes + expanded Methodology Drawer + overlays + touch scrub + resize + 8 after-screenshots)."""
+    WAVE9_SHOT_DIR.mkdir(parents=True, exist_ok=True)
+    all_18_routes = [
+        "#overview", "#realworld", "#monetary", "#defi", "#exchanges", "#whales",
+        "#bridge/usdt0", "#defi/vusd-peg", "#defi/pools-finance", "#real-markets",
+        "#defi/lst-staking", "#network/wallets-builders", "#network/gasless-ux",
+        "#ecosystem/iota-names", "#project/salus-platform", "#project/jumbo-block",
+        "#project/iota-trade-finance", "#project/twin-immutable-proof",
+    ]
+    telemetry: dict = {
+        "passes": 0,
+        "min_svg_eff_px_390": 999.0,
+        "min_svg_eff_px_360": 999.0,
+        "hdr_h_390_en": 0,
+        "hdr_h_360_de": 0,
+        "subbar_h_390": 0,
+        "hero_chart_y_390_en": 0,
+        "hero_chart_h_390_en": 0,
+        "scorecard_h_390": 0,
+        "salus_plate_h_390": 0,
+    }
+
+    # ------------------------------------------------------------------
+    # PART A: 72-PASS SWEEP (G1, G2, G3, G7) AT 390x844 AND 360x800 (EN & DE)
+    #         + Expanded Methodology Drawer + Quick Search + Alerts + Info Popover
+    # ------------------------------------------------------------------
+    for vw, vh in ((390, 844), (360, 800)):
+        ctx = browser.new_context(viewport={"width": vw, "height": vh}, device_scale_factor=2, has_touch=True)
+        mpage = ctx.new_page()
+        mpage.on("console", lambda msg, w=vw: console_errors.append(f"[w9-{w}] {msg.text}") if msg.type == "error" else None)
+        mpage.on("pageerror", lambda err, w=vw: page_errors.append(f"[w9-{w}] {err}"))
+        mpage.goto(http_url, wait_until="networkidle")
+        mpage.wait_for_timeout(380)
+
+        # G3: Quick Search icon visible & <kbd> hidden on mobile
+        qs_btn_info = mpage.evaluate(
+            """() => {
+                const btn = document.getElementById('btn-quick-search');
+                if (!btn) return null;
+                const ico = btn.querySelector('.rail-search-icon');
+                const kbd = btn.querySelector('kbd');
+                const ir = ico ? ico.getBoundingClientRect() : { width: 0, height: 0 };
+                const kr = kbd ? kbd.getBoundingClientRect() : { width: 0, height: 0 };
+                const br = btn.getBoundingClientRect();
+                return {
+                    btnH: Math.round(br.height),
+                    iconVis: ico && getComputedStyle(ico).display !== 'none' && ir.width >= 12,
+                    kbdHidden: !kbd || getComputedStyle(kbd).display === 'none' || kr.width === 0,
+                };
+            }"""
+        )
+        assert_true(
+            qs_btn_info and qs_btn_info["iconVis"] and qs_btn_info["kbdHidden"] and qs_btn_info["btnH"] >= 36,
+            f"[G3/{vw}px] #btn-quick-search icon/kbd/height check failed: {qs_btn_info}",
+        )
+
+        # G7: Mobile JSON export button visible in footer
+        assert_true(mpage.locator("#btn-export-json-mobile").is_visible(), f"[G7/{vw}px] #btn-export-json-mobile not visible in footer")
+
+        for lang in ("en", "de"):
+            mpage.click(f'#lang-toggle .seg-btn[data-lang="{lang}"]')
+            mpage.wait_for_timeout(130)
+
+            for r_hash in all_18_routes:
+                navigate_to_hash(mpage, r_hash)
+                mpage.evaluate("window.scrollTo(0, 0)")
+                mpage.wait_for_timeout(110)
+                r = _audit_mobile_route_dom(mpage, r_hash, lang, vw)
+                telemetry["passes"] += 1
+                if r["minSvgEffPx"] is not None:
+                    key_min = "min_svg_eff_px_390" if vw == 390 else "min_svg_eff_px_360"
+                    telemetry[key_min] = min(telemetry[key_min], r["minSvgEffPx"])
+                if vw == 390 and lang == "en" and r_hash == "#overview":
+                    telemetry["hdr_h_390_en"] = r["hdrH"]
+                if vw == 360 and lang == "de" and r_hash == "#overview":
+                    telemetry["hdr_h_360_de"] = r["hdrH"]
+                if vw == 390 and lang == "en" and r_hash == "#defi" and r["subbarVis"]:
+                    telemetry["subbar_h_390"] = r["subbarH"]
+
+                # G2: Hero live chart SVG height >= 180px on #overview
+                if r_hash == "#overview":
+                    hero_svg_h = mpage.evaluate(
+                        "() => { const s = document.querySelector('#hero-live-chart-svg svg'); return s ? Math.round(s.getBoundingClientRect().height) : 0; }"
+                    )
+                    assert_true(hero_svg_h >= 180, f"[G2/{vw}px/{lang}] #hero-live-chart-svg height {hero_svg_h}px < 180px")
+                    if vw == 390 and lang == "en":
+                        telemetry["hero_chart_h_390_en"] = hero_svg_h
+
+                    # G1/G2: Expanded Methodology Drawer (#overview-methodology-drawer) incl. Ecosystem Stack mobile cards!
+                    meth_btn = mpage.locator('#overview-methodology-drawer [data-prog-drawer="ov-methodology"]')
+                    if meth_btn.get_attribute("aria-expanded") != "true":
+                        meth_btn.click()
+                        mpage.wait_for_timeout(140)
+                    assert_true(
+                        mpage.locator("#overview-ecosystem-stack .eco-stack-mobile").is_visible(),
+                        f"[G2/{vw}px/{lang}] Mobile .eco-stack-mobile HTML layer cards missing in Methodology Drawer",
+                    )
+                    _audit_mobile_route_dom(mpage, "#overview+methodology-drawer", lang, vw)
+                    meth_btn.click()
+                    mpage.wait_for_timeout(80)
+
+            # G7: Overlays check at this viewport + language
+            navigate_to_hash(mpage, "#overview")
+            mpage.evaluate("window.scrollTo(0, 0)")
+            mpage.wait_for_timeout(100)
+
+            # 1) #salus-alert-popover opens cleanly below #site-header & stays inside viewport
+            mpage.click("#btn-salus-alerts")
+            mpage.wait_for_timeout(130)
+            alert_pop_info = mpage.evaluate(
+                """() => {
+                    const hdr = document.getElementById('site-header');
+                    const pop = document.getElementById('salus-alert-popover');
+                    if (!hdr || !pop || pop.hidden) return null;
+                    const hr = hdr.getBoundingClientRect();
+                    const pr = pop.getBoundingClientRect();
+                    return {
+                        hdrBottom: Math.round(hr.bottom),
+                        popTop: Math.round(pr.top),
+                        popLeft: Math.round(pr.left),
+                        popRight: Math.round(pr.right),
+                        popBottom: Math.round(pr.bottom),
+                        vw: document.documentElement.clientWidth,
+                        vh: window.innerHeight,
+                    };
+                }"""
+            )
+            assert_true(
+                alert_pop_info
+                and alert_pop_info["popTop"] >= alert_pop_info["hdrBottom"] - 1
+                and alert_pop_info["popLeft"] >= -1
+                and alert_pop_info["popRight"] <= alert_pop_info["vw"] + 1
+                and alert_pop_info["popBottom"] <= alert_pop_info["vh"] + 2,
+                f"[G7/{vw}px/{lang}] #salus-alert-popover bounds invalid: {alert_pop_info}",
+            )
+            mpage.click("#btn-salus-alerts")
+            mpage.wait_for_timeout(80)
+
+            # 2) #quick-search-modal has 16px input + visible X close button
+            mpage.click("#btn-quick-search")
+            mpage.wait_for_timeout(120)
+            qs_modal_info = mpage.evaluate(
+                """() => {
+                    const m = document.getElementById('quick-search-modal');
+                    const inp = document.getElementById('quick-search-input');
+                    const cls = document.getElementById('btn-close-quick-search');
+                    const mobX = cls ? cls.querySelector('.qsearch-esc-mob') : null;
+                    if (!m || m.hidden || !inp || !cls) return null;
+                    const ir = inp.getBoundingClientRect();
+                    const cr = cls.getBoundingClientRect();
+                    const dr = m.querySelector('.qsearch-dialog').getBoundingClientRect();
+                    return {
+                        inputFs: parseFloat(getComputedStyle(inp).fontSize),
+                        closeXVis: Boolean(mobX && getComputedStyle(mobX).display !== 'none' && mobX.textContent.trim().includes('✕')),
+                        closeH: Math.round(cr.height),
+                        dlgRight: Math.round(dr.right),
+                        vw: document.documentElement.clientWidth,
+                    };
+                }"""
+            )
+            assert_true(
+                qs_modal_info
+                and qs_modal_info["inputFs"] >= 16.0
+                and qs_modal_info["closeXVis"]
+                and qs_modal_info["closeH"] >= 36
+                and qs_modal_info["dlgRight"] <= qs_modal_info["vw"] + 1,
+                f"[G7/{vw}px/{lang}] #quick-search-modal mobile check failed: {qs_modal_info}",
+            )
+            mpage.click("#btn-close-quick-search")
+            mpage.wait_for_timeout(80)
+
+            # 3) #info-popover opens as Swiss bottom sheet inside viewport
+            navigate_to_hash(mpage, "#monetary")
+            mpage.wait_for_timeout(140)
+            first_info_btn = mpage.locator(".tab-panel.active .info-btn").first
+            assert_true(first_info_btn.count() == 1, f"[G7/{vw}px/{lang}] No .info-btn found on #monetary")
+            first_info_btn.scroll_into_view_if_needed()
+            first_info_btn.click()
+            mpage.wait_for_timeout(120)
+            ipop_info = mpage.evaluate(
+                """() => {
+                    const p = document.getElementById('info-popover');
+                    if (!p || p.hidden) return null;
+                    const cs = getComputedStyle(p);
+                    const r = p.getBoundingClientRect();
+                    return {
+                        pos: cs.position,
+                        top: Math.round(r.top),
+                        left: Math.round(r.left),
+                        right: Math.round(r.right),
+                        bottom: Math.round(r.bottom),
+                        vw: document.documentElement.clientWidth,
+                        vh: window.innerHeight,
+                    };
+                }"""
+            )
+            assert_true(
+                ipop_info
+                and ipop_info["pos"] == "fixed"
+                and ipop_info["left"] >= 0
+                and ipop_info["right"] <= ipop_info["vw"] + 1
+                and ipop_info["bottom"] <= ipop_info["vh"] + 2
+                and ipop_info["top"] > ipop_info["vh"] * 0.15,
+                f"[G7/{vw}px/{lang}] #info-popover bottom-sheet check failed: {ipop_info}",
+            )
+            close_ipop = mpage.locator("#info-popover .info-popover-close")
+            if close_ipop.count() >= 1:
+                close_ipop.click()
+                mpage.wait_for_timeout(80)
+
+        ctx.close()
+
+    # ------------------------------------------------------------------
+    # PART B: DEEP INTERACTION GATES (G4, G5, G6) & 8 AFTER-SCREENSHOTS AT 390x844 (DPR=2)
+    # ------------------------------------------------------------------
+    ctx390 = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, has_touch=True)
+    p390 = ctx390.new_page()
+    p390.on("console", lambda msg: console_errors.append(f"[w9-390-ux] {msg.text}") if msg.type == "error" else None)
+    p390.on("pageerror", lambda err: page_errors.append(f"[w9-390-ux] {err}"))
+    p390.goto(http_url, wait_until="networkidle")
+    p390.wait_for_timeout(420)
+    p390.evaluate("() => document.fonts.ready")
+
+    # G4: R02 Chart-First Hero Above the Fold (EN)
+    p390.evaluate("window.scrollTo(0, 0)")
+    p390.wait_for_timeout(120)
+    hero_geom = p390.evaluate(
+        """() => {
+            const chart = document.querySelector('#hero-live-chart-svg');
+            const svg = document.querySelector('#hero-live-chart-svg svg');
+            const callouts = document.querySelector('.hero-callouts-layer');
+            const nestedBtns = document.querySelectorAll('.hero-callout-card button').length;
+            if (!chart || !svg || !callouts) return null;
+            const cr = chart.getBoundingClientRect();
+            const sr = svg.getBoundingClientRect();
+            const lr = callouts.getBoundingClientRect();
+            return {
+                chartTop: Math.round(cr.top),
+                chartBottom: Math.round(cr.bottom),
+                svgH: Math.round(sr.height),
+                calloutsTop: Math.round(lr.top),
+                nestedBtns,
+            };
+        }"""
+    )
+    assert_true(
+        hero_geom
+        and hero_geom["chartTop"] < 520
+        and hero_geom["svgH"] >= 180
+        and hero_geom["chartTop"] < hero_geom["calloutsTop"]
+        and hero_geom["nestedBtns"] == 0,
+        f"[G4/390px] R02 Chart-First Hero check failed: {hero_geom}",
+    )
+    telemetry["hero_chart_y_390_en"] = hero_geom["chartTop"]
+    if capture_shots:
+        p390.screenshot(path=str(WAVE9_SHOT_DIR / "after_390_overview_en.png"), full_page=False)
+
+    # G5: R03 Touch Scrub & Docked Readout on #overview (DE) + Screenshot #2
+    p390.click('#lang-toggle .seg-btn[data-lang="de"]')
+    p390.wait_for_timeout(160)
+    p390.evaluate("window.scrollTo(0, 0)")
+    p390.wait_for_timeout(100)
+    scrub_ov = _dispatch_touch_scrub(p390, "#hero-live-chart-svg svg")
+    assert_true(
+        scrub_ov.get("ok")
+        and scrub_ov.get("touchAction") == "pan-y"
+        and scrub_ov.get("isScrubbing")
+        and len(scrub_ov.get("dateText", "")) >= 8
+        and len(scrub_ov.get("valsText", [])) >= 1
+        and "IOTA" in scrub_ov.get("barText", "")
+        and scrub_ov.get("activeHits", 0) >= 1
+        and scrub_ov.get("hasClearBtn"),
+        f"[G5/390px/DE] Overview Hero touch scrub failed: {scrub_ov}",
+    )
+    if capture_shots:
+        y_dock = p390.evaluate("document.getElementById('hero-live-chart-dock').getBoundingClientRect().top + window.scrollY")
+        p390.evaluate(f"window.scrollTo(0, {max(0, int(y_dock) - 82)})")
+        p390.wait_for_timeout(130)
+        p390.screenshot(path=str(WAVE9_SHOT_DIR / "after_390_overview_scrub_de.png"), full_page=False)
+
+    # Click .crb-clear -> resets readout bar to idle!
+    p390.locator("#hero-live-chart-dock .chart-readout-bar .crb-clear").click()
+    p390.wait_for_timeout(90)
+    reset_ok = p390.evaluate(
+        """() => {
+            const bar = document.querySelector('#hero-live-chart-dock .chart-readout-bar');
+            const activeHits = document.querySelectorAll('#hero-live-chart-svg svg .chart-hit.is-active').length;
+            return Boolean(bar && !bar.classList.contains('is-scrubbing') && bar.querySelector('.crb-idle') && activeHits === 0);
+        }"""
+    )
+    assert_true(reset_ok, "[G5/390px/DE] Clicking .crb-clear did not reset Overview Hero readout bar to idle")
+
+    # Switch back to EN for remaining interaction gates & EN screenshots
+    p390.click('#lang-toggle .seg-btn[data-lang="en"]')
+    p390.wait_for_timeout(150)
+
+    # G5 + G6: #realworld (KPI ticker <= 120px, readable chart touch-scrub, donut 1st-tap preview, 3-col tap-to-expand table)
+    navigate_to_hash(p390, "#realworld")
+    p390.evaluate("window.scrollTo(0, 0)")
+    p390.wait_for_timeout(160)
+    sc4_h = p390.evaluate(
+        "() => { const g = document.querySelector('#panel-realworld .scorecard-grid-4'); return g ? Math.round(g.getBoundingClientRect().height) : 0; }"
+    )
+    assert_true(0 < sc4_h <= 120, f"[G6/390px] #realworld .scorecard-grid-4 height {sc4_h}px not in (0, 120]px")
+    telemetry["scorecard_h_390"] = sc4_h
+    if capture_shots:
+        p390.screenshot(path=str(WAVE9_SHOT_DIR / "after_390_realworld_en.png"), full_page=False)
+
+    # G5: Touch scrub on #realworld chart
+    scrub_rw = _dispatch_touch_scrub(p390, "#panel-realworld .split-opener svg.chart-svg")
+    assert_true(
+        scrub_rw.get("ok") and scrub_rw.get("isScrubbing") and len(scrub_rw.get("dateText", "")) >= 6 and scrub_rw.get("activeHits", 0) >= 1,
+        f"[G5/390px] #realworld chart touch scrub failed: {scrub_rw}",
+    )
+    p390.locator("#panel-realworld .split-opener .chart-readout-bar .crb-clear").click()
+    p390.wait_for_timeout(80)
+
+    # G5: #realworld donut 1st-tap preview (must NOT navigate immediately; opens readout bar with Open Dossier action!)
+    donut_slice = p390.locator("#panel-realworld .donut-svg-wrap svg .donut-slice").first
+    assert_true(donut_slice.count() == 1, "[G5/390px] #realworld donut slice missing")
+    donut_slice.scroll_into_view_if_needed()
+    # Dispatch click directly onto the SVG arc <path> (bbox midpoint of a C-shaped donut arc lands in the hollow center)
+    p390.evaluate(
+        """() => {
+            const sl = document.querySelector('#panel-realworld .donut-svg-wrap svg .donut-slice');
+            if (sl) sl.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+        }"""
+    )
+    p390.wait_for_timeout(130)
+    donut_preview = p390.evaluate(
+        """() => {
+            const hash = window.location.hash;
+            const wrap = document.querySelector('#panel-realworld .donut-svg-wrap');
+            const bar = wrap ? wrap.querySelector('.chart-readout-bar') : null;
+            const act = bar ? bar.querySelector('.crb-action') : null;
+            return {
+                stayedOnRw: !hash.startsWith('#project/'),
+                isScrubbing: Boolean(bar && bar.classList.contains('is-scrubbing')),
+                actionText: act ? act.textContent.trim() : '',
+            };
+        }"""
+    )
+    assert_true(
+        donut_preview["stayedOnRw"] and donut_preview["isScrubbing"] and len(donut_preview["actionText"]) >= 4,
+        f"[G5/390px] #realworld donut 1st-tap preview failed: {donut_preview}",
+    )
+    p390.locator("#panel-realworld .donut-svg-wrap .chart-readout-bar .crb-clear").click()
+    p390.wait_for_timeout(80)
+
+    # G6: #realworld tap-to-expand row in #rw-table-projects + Screenshot #8
+    first_rw_row = p390.locator("#rw-table-projects tbody tr.mob-expandable").first
+    first_rw_row.scroll_into_view_if_needed()
+    first_rw_row.click()
+    p390.wait_for_timeout(120)
+    rw_exp_info = p390.evaluate(
+        """() => {
+            const tbl = document.getElementById('rw-table-projects');
+            const wrap = tbl ? tbl.closest('.table-wrap') : null;
+            const row = document.querySelector('#rw-table-projects tbody tr.mob-expandable');
+            const det = row ? row.nextElementSibling : null;
+            const openBtn = det ? det.querySelector('.mob-detail-actions button, .mob-detail-actions a') : null;
+            const visCols = Array.from(document.querySelectorAll('#rw-table-projects thead th')).filter((th) => getComputedStyle(th).display !== 'none').length;
+            return {
+                isExpanded: Boolean(row && row.classList.contains('is-expanded')),
+                detailOpen: Boolean(det && det.classList.contains('mob-detail-row') && det.classList.contains('is-open')),
+                openText: openBtn ? openBtn.textContent.trim() : '',
+                visCols,
+                tblRight: tbl ? Math.round(tbl.getBoundingClientRect().right) : 999,
+                wrapScrollW: wrap ? wrap.scrollWidth : 999,
+                wrapClientW: wrap ? wrap.clientWidth : 0,
+            };
+        }"""
+    )
+    assert_true(
+        rw_exp_info["isExpanded"]
+        and rw_exp_info["detailOpen"]
+        and "dossier" in rw_exp_info["openText"].lower()
+        and rw_exp_info["visCols"] <= 3
+        and rw_exp_info["wrapScrollW"] <= rw_exp_info["wrapClientW"] + 2,
+        f"[G6/390px] #rw-table-projects tap-to-expand / zero-scroll failed: {rw_exp_info}",
+    )
+    if capture_shots:
+        y_rwt = p390.evaluate("document.getElementById('rw-table-projects').getBoundingClientRect().top + window.scrollY")
+        p390.evaluate(f"window.scrollTo(0, {max(0, int(y_rwt) - 110)})")
+        p390.wait_for_timeout(130)
+        p390.screenshot(path=str(WAVE9_SHOT_DIR / "after_390_rw_table_expanded_en.png"), full_page=False)
+
+    # G6: #monetary stacked Fisher Real Yield + 7-Epoch Gas Burn (>=11.5px) + Validator fold (10 -> 60) + Screenshot #4
+    navigate_to_hash(p390, "#monetary")
+    p390.evaluate("window.scrollTo(0, 0)")
+    p390.wait_for_timeout(160)
+    mon_split_svg = p390.evaluate(
+        """() => {
+            const s = document.querySelector('#panel-monetary .split-opener svg.compact-hero-svg');
+            if (!s) return null;
+            const r = s.getBoundingClientRect();
+            const vb = s.viewBox && s.viewBox.baseVal && s.viewBox.baseVal.width > 0 ? s.viewBox.baseVal.width : r.width;
+            const scale = r.width / vb;
+            let minFs = 999;
+            s.querySelectorAll('text').forEach((t) => {
+                if (!(t.textContent || '').trim()) return;
+                const eff = parseFloat(getComputedStyle(t).fontSize) * scale;
+                if (eff < minFs) minFs = eff;
+            });
+            return { h: Math.round(r.height), minFs: Number(minFs.toFixed(2)) };
+        }"""
+    )
+    assert_true(
+        mon_split_svg and mon_split_svg["h"] >= 260 and mon_split_svg["minFs"] >= 10.5,
+        f"[G2/390px] #monetary stacked split-opener chart check failed: {mon_split_svg}",
+    )
+    if capture_shots:
+        y_ms = p390.evaluate("document.querySelector('#panel-monetary .split-opener-right').getBoundingClientRect().top + window.scrollY")
+        p390.evaluate(f"window.scrollTo(0, {max(0, int(y_ms) - 105)})")
+        p390.wait_for_timeout(130)
+        p390.screenshot(path=str(WAVE9_SHOT_DIR / "after_390_monetary_charts_en.png"), full_page=False)
+
+    val_fold_before = p390.evaluate(
+        """() => {
+            const rows = Array.from(document.querySelectorAll('#validator-table tbody tr.mob-expandable'));
+            const vis = rows.filter((r) => getComputedStyle(r).display !== 'none').length;
+            const folded = rows.filter((r) => r.classList.contains('mob-folded-row')).length;
+            return { total: rows.length, vis, folded };
+        }"""
+    )
+    assert_true(
+        val_fold_before["total"] == 60 and val_fold_before["vis"] == 10 and val_fold_before["folded"] == 50,
+        f"[G6/390px] #validator-table mobile fold check failed: {val_fold_before}",
+    )
+    fold_btn = p390.locator(".mob-table-fold-btn").first
+    fold_btn.scroll_into_view_if_needed()
+    fold_btn.click()
+    p390.wait_for_timeout(120)
+    val_vis_after = p390.evaluate(
+        "() => Array.from(document.querySelectorAll('#validator-table tbody tr.mob-expandable')).filter((r) => getComputedStyle(r).display !== 'none').length"
+    )
+    assert_true(val_vis_after == 60, f"[G6/390px] #validator-table did not expand to 60 rows after .mob-table-fold-btn tap: got {val_vis_after}")
+
+    # G6: #exchanges top venue selector pills above #cex-left-panel + Screenshot #5
+    navigate_to_hash(p390, "#exchanges")
+    p390.evaluate("window.scrollTo(0, 0)")
+    p390.wait_for_timeout(160)
+    cex_pos = p390.evaluate(
+        """() => {
+            const bar = document.querySelector('#panel-exchanges .cex-mobile-venues');
+            const left = document.getElementById('cex-left-panel');
+            if (!bar || !left) return null;
+            const br = bar.getBoundingClientRect();
+            const lr = left.getBoundingClientRect();
+            const pills = bar.querySelectorAll('.cex-venue-pill').length;
+            return { barBottom: Math.round(br.bottom), leftTop: Math.round(lr.top), pills };
+        }"""
+    )
+    assert_true(
+        cex_pos and cex_pos["pills"] >= 4 and cex_pos["barBottom"] <= cex_pos["leftTop"] + 6,
+        f"[G6/390px] #exchanges .cex-mobile-venues missing or not above #cex-left-panel: {cex_pos}",
+    )
+    if capture_shots:
+        y_cex = p390.evaluate("document.querySelector('#panel-exchanges .cex-mobile-venues').getBoundingClientRect().top + window.scrollY")
+        p390.evaluate(f"window.scrollTo(0, {max(0, int(y_cex) - 144)})")
+        p390.wait_for_timeout(130)
+        p390.screenshot(path=str(WAVE9_SHOT_DIR / "after_390_exchanges_en.png"), full_page=False)
+
+    before_cex_head = p390.inner_text("#cex-left-panel")
+    second_pill = p390.locator("#panel-exchanges .cex-mobile-venues .cex-venue-pill:not(.is-active)").first
+    target_cex_id = second_pill.get_attribute("data-cex-id")
+    second_pill.click()
+    p390.wait_for_timeout(140)
+    assert_true(
+        bool(target_cex_id)
+        and p390.locator(f'#panel-exchanges .cex-mobile-venues .cex-venue-pill[data-cex-id="{target_cex_id}"].is-active').count() == 1
+        and p390.inner_text("#cex-left-panel") != before_cex_head,
+        f"[G6/390px] Tapping .cex-venue-pill ({target_cex_id}) did not switch active exchange selection",
+    )
+
+    # G6: #ecosystem/iota-names zero right-edge bleed & <= 3 visible columns + Screenshot #6
+    navigate_to_hash(p390, "#ecosystem/iota-names")
+    p390.evaluate("window.scrollTo(0, 0)")
+    p390.wait_for_timeout(160)
+    names_tbl_info = p390.evaluate(
+        """() => {
+            const tbl = document.getElementById('names-top-auctions-table');
+            if (!tbl) return null;
+            const tr = tbl.getBoundingClientRect();
+            const visCols = Array.from(tbl.querySelectorAll('thead th')).filter((th) => getComputedStyle(th).display !== 'none').length;
+            return { right: Math.round(tr.right), vw: document.documentElement.clientWidth, visCols };
+        }"""
+    )
+    assert_true(
+        names_tbl_info and names_tbl_info["right"] <= names_tbl_info["vw"] + 1 and names_tbl_info["visCols"] <= 3,
+        f"[G6/390px] #names-top-auctions-table mobile check failed: {names_tbl_info}",
+    )
+    if capture_shots:
+        y_names = p390.evaluate("document.querySelector('#deepdive-iota-names svg.iota-names-svg').getBoundingClientRect().top + window.scrollY")
+        p390.evaluate(f"window.scrollTo(0, {max(0, int(y_names) - 140)})")
+        p390.wait_for_timeout(130)
+        p390.screenshot(path=str(WAVE9_SHOT_DIR / "after_390_iota_names_en.png"), full_page=False)
+
+    # G6: #project/salus-platform R06 Executive Brief, Jump Rail, Clamped Story, 21:9 plate <= 135px, 0 raw backticks + Screenshot #7
+    navigate_to_hash(p390, "#project/salus-platform")
+    p390.evaluate("window.scrollTo(0, 0)")
+    p390.wait_for_timeout(180)
+    salus_info = p390.evaluate(
+        """() => {
+            const brief = document.querySelector('#entity-dossier-view .dossier-exec-brief');
+            const rail = document.querySelector('#entity-dossier-view .mob-jump-rail');
+            const story = document.querySelector('#entity-dossier-view .dossier-story-overview');
+            const toggle = document.querySelector('#entity-dossier-view .mob-story-toggle');
+            const plate = document.querySelector('#entity-dossier-view .dossier-plate-frame');
+            const briefBullets = brief ? brief.querySelectorAll('li').length : 0;
+            const storyTxt = story ? (story.innerText || '') : '';
+            const briefTxt = brief ? (brief.innerText || '') : '';
+            return {
+                hasBrief: Boolean(brief && getComputedStyle(brief).display !== 'none'),
+                briefBullets,
+                hasRail: Boolean(rail && getComputedStyle(rail).display !== 'none'),
+                hasToggle: Boolean(toggle && getComputedStyle(toggle).display !== 'none'),
+                storyClamped: Boolean(story && story.classList.contains('is-clamped')),
+                plateH: plate ? Math.round(plate.getBoundingClientRect().height) : 999,
+                rawBackticks: (storyTxt.match(/`/g) || []).length + (briefTxt.match(/`/g) || []).length,
+            };
+        }"""
+    )
+    assert_true(
+        salus_info["hasBrief"]
+        and salus_info["briefBullets"] >= 3
+        and salus_info["hasRail"]
+        and salus_info["hasToggle"]
+        and salus_info["storyClamped"]
+        and salus_info["plateH"] <= 135
+        and salus_info["rawBackticks"] == 0,
+        f"[G6/390px] #project/salus-platform R06 dossier check failed: {salus_info}",
+    )
+    telemetry["salus_plate_h_390"] = salus_info["plateH"]
+    if capture_shots:
+        p390.screenshot(path=str(WAVE9_SHOT_DIR / "after_390_salus_dossier_en.png"), full_page=False)
+
+    # Toggle story expand & collapse
+    p390.locator("#entity-dossier-view .mob-story-toggle").click()
+    p390.wait_for_timeout(80)
+    assert_true(
+        p390.evaluate("!document.querySelector('#entity-dossier-view .dossier-story-overview').classList.contains('is-clamped')"),
+        "[G6/390px] .mob-story-toggle did not expand .dossier-story-overview",
+    )
+    ctx390.close()
+
+    # ------------------------------------------------------------------
+    # PART C: VIEWPORT-CROSSING RESIZE RE-RENDER CHECK (1280x800 -> 390x844)
+    # ------------------------------------------------------------------
+    ctx_rs = browser.new_context(viewport={"width": 1280, "height": 800}, device_scale_factor=1)
+    prs = ctx_rs.new_page()
+    prs.on("console", lambda msg: console_errors.append(f"[w9-resize] {msg.text}") if msg.type == "error" else None)
+    prs.on("pageerror", lambda err: page_errors.append(f"[w9-resize] {err}"))
+    prs.goto(http_url, wait_until="networkidle")
+    prs.wait_for_timeout(320)
+    vb_desk = prs.evaluate("() => { const s = document.querySelector('#hero-live-chart-svg svg'); return s && s.viewBox ? s.viewBox.baseVal.width : 0; }")
+    assert_true(vb_desk >= 900, f"[Resize] Expected desktop Hero SVG viewBox >= 900, got {vb_desk}")
+    prs.set_viewport_size({"width": 390, "height": 844})
+    prs.wait_for_timeout(340)
+    vb_mob = prs.evaluate("() => { const s = document.querySelector('#hero-live-chart-svg svg'); return s && s.viewBox ? s.viewBox.baseVal.width : 0; }")
+    assert_true(0 < vb_mob <= 400, f"[Resize] Hero SVG did not re-render to mobile 1:1 viewBox after 1280->390 resize: got {vb_mob}")
+    ctx_rs.close()
+
+    print(
+        f"[PASS] Wave-9 Mobile Gate (G1-G7): {telemetry['passes']}/72 passes (390x844 & 360x800, EN & DE, 18 routes + Methodology Drawer + Overlays) | "
+        f"header={telemetry['hdr_h_390_en']}px(390)/{telemetry['hdr_h_360_de']}px(360 DE), subbar={telemetry['subbar_h_390']}px, "
+        f"heroChartY={telemetry['hero_chart_y_390_en']}px, heroChartH={telemetry['hero_chart_h_390_en']}px, "
+        f"minSvgText={telemetry['min_svg_eff_px_390']}px(390)/{telemetry['min_svg_eff_px_360']}px(360), "
+        f"scorecardH={telemetry['scorecard_h_390']}px, salusPlateH={telemetry['salus_plate_h_390']}px, "
+        f"touchScrub+donut+tables+cex+resize 100% PASS"
+    )
+    return telemetry
+
+
 def run_verification() -> None:
     assert_true(INDEX_HTML.exists(), f"Missing {INDEX_HTML}")
     SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
@@ -2320,6 +3240,18 @@ def run_verification() -> None:
             m_ctx.close()
 
             # =====================================================================
+            # PASS 3B: WAVE-9 COMPREHENSIVE MOBILE QA GATE (G1-G7, 390x844 & 360x800, EN & DE)
+            # =====================================================================
+            verify_wave9_mobile_gate(
+                browser,
+                snap,
+                http_url=http_url,
+                console_errors=console_errors,
+                page_errors=page_errors,
+                capture_shots=True,
+            )
+
+            # =====================================================================
             # PASS 4: DIRECT file:///.../web/index.html VERIFICATION (EN + DE)
             # =====================================================================
             f_ctx = browser.new_context(viewport={"width": 1440, "height": 900}, device_scale_factor=1)
@@ -2352,7 +3284,7 @@ def run_verification() -> None:
         server.shutdown()
         server.server_close()
 
-    print("\nALL WAVE-8 PLAYWRIGHT VERIFICATION CHECKS PASSED!")
+    print("\nALL WAVE-9 DESKTOP + MOBILE PLAYWRIGHT VERIFICATION CHECKS PASSED!")
 
 
 if __name__ == "__main__":
