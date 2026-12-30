@@ -172,11 +172,14 @@ KNOWN_GAS_SPONSOR_MAP: dict[str, tuple[str, str, str]] = {
     "0x74b8312393d50952c9a90bad5c9098c7c5da20f0832a22ed1ce8265524ab3df4": ("TuringCerts v2 Sponsor #1", "turingcerts", "real_world"),
     "0x6d5366a92ce0dcefc4aed9f5e7a76d391daaa3e508df6427639e0d87a32d4710": ("TuringCerts v2 Sponsor #2", "turingcerts", "real_world"),
     "0x5b45067591bd332447ec0ff190594060bf461c5619cf3ed933bd13b91d2b6bf3": ("TWIN Era 2 Gas Sponsor", "twin-immutable-proof", "real_world"),
-    "0xaed2e120e9de1dbf9d2b5a1547f2535cbe3a3393d71edb31b2c126faf100c99f": ("WoT-ID Active Gas Sponsor", "wot-id", "iota_framework"),
-    "0x45745c3d9b4f8c083440a3419df22df33e8c03c0a376f400ff63f6f74011d82f": ("WoT-ID Legacy Gas Sponsor", "wot-id", "iota_framework"),
+    "0xaed2e120e9de1dbf9d2b5a1547f2535cbe3a3393d71edb31b2c126faf100c99f": ("wot.id Active Gas Sponsor", "wot-id", "real_world"),
+    "0x45745c3d1ef637cb8c920e2bbc8b05ae2f8dbeb28fd6fb601aea92a31f35408f": ("wot.id Legacy Gas Sponsor", "wot-id", "real_world"),
     "0x7bf476fae029732ba7d222a0fba228b876ced601d588ed23762a8cc10247c0f7": ("ObjectID Gas Sponsor", "objectid", "real_world"),
+    "0x9dec0aa69cd66bd3194572c112ce93efc0fa0f8d38a782958025922ceae2f904": ("ObjectID v2 Sponsor (DLT.GREEN / NXC)", "objectid", "real_world"),
+    "0xb7ed4b1c834d62ca51aff0599400dbc7988bf6aa25b8e983eb0f90bd63715c0d": ("Otomorph Digital Car Passport Sponsor", "otomorph-car-nft", "real_world"),
+    "0x97da00775075932d68d7e8cd08cc0477a17d99eff21d87789f64a2b4a89a084f": ("REAL Markets Secondary Whitelist Sponsor", "real-markets-secondary", "hft_perps"),
     "0xa8e5f3146098bc98e5c122e46e238bf4d402240a847d87e7ff1c613401999fa7": ("IncucaiID Argentina Gas Sponsor", "incucai-id", "real_world"),
-    "0x46365ba36d0276eb0df86e1f27770d2365678a7c716254a1892266810d508198": ("Orobo (EU DPP) Gas Sponsor", "orobo", "real_world"),
+    "0x46365ba3a2eab8639d41f8ff2be3adf50e384db5c7d81b0d726bfea5674fb3f5": ("Orobo (EU DPP) Gas Sponsor", "orobo", "real_world"),
     "0xb598c0407aadf078a6c57c09ad0fdf05420ad6e2168dc25429e709c5e9daf803": ("IOTA Trade Finance Gas Sponsor", "iota-trade-finance", "real_world"),
     "0xf67025a4979d8be4cf201a692b894849d85c92bbdb5159ad9bfccf0a8369723c": ("Seedlot Lake Toba Gas Sponsor", "seedlot", "real_world"),
 }
@@ -384,6 +387,7 @@ def build_shared_rail_rules(entities_doc: dict[str, Any]) -> list[dict[str, Any]
         sr_pkgs = {normalize_addr(p) for p in (ent.get("shared_rail_packages") or []) if p}
         sr_senders = {normalize_addr(s) for s in (ent.get("shared_rail_senders") or []) if s}
         sr_sponsors = {normalize_addr(s) for s in (ent.get("shared_rail_sponsors") or []) if s}
+        sr_excluded = {normalize_addr(s) for s in (ent.get("shared_rail_excluded_senders") or []) if s}
         if sr_pkgs and (sr_senders or sr_sponsors):
             rules.append(
                 {
@@ -391,6 +395,7 @@ def build_shared_rail_rules(entities_doc: dict[str, Any]) -> list[dict[str, Any]
                     "packages": sr_pkgs,
                     "senders": sr_senders,
                     "sponsors": sr_sponsors,
+                    "excluded_senders": sr_excluded,
                 }
             )
     return rules
@@ -794,14 +799,18 @@ def fetch_rpc_core(
 # ---------------------------------------------------------------------------
 
 
-def fetch_btc_reference_price_usd() -> float:
-    """Fetch live BTC/USD reference price (Binance primary, OKX fallback) for iBTC pricing."""
+def _import_collector(module_name: str) -> Any:
+    """Import sibling collector module whether run as `python pipeline/fetch_snapshot.py` or package."""
     try:
-        resp = http_json("https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT")
-        return float(resp["price"])
-    except Exception:  # noqa: BLE001
-        resp = http_json("https://www.okx.com/api/v5/market/ticker?instId=BTC-USDT")
-        return float(resp["data"][0]["last"])
+        return __import__(f"collectors.{module_name}", fromlist=[module_name])
+    except ImportError:
+        return __import__(f"pipeline.collectors.{module_name}", fromlist=[module_name])
+
+
+def fetch_btc_reference_price_usd() -> float:
+    """Fetch live BTC/USD reference price via geo-block-free 5-tier waterfall (OKX->Bitfinex->KuCoin->Gate.io->DefiLlama)."""
+    mvl = _import_collector("macro_validators_live")
+    return float(mvl.fetch_iota_spot_price("BTC")["price_usd"])
 
 
 def fetch_defi_direct_rpc() -> dict[str, Any]:
@@ -1016,22 +1025,15 @@ def fetch_defi_direct_rpc() -> dict[str, Any]:
     }
 
 
+def fetch_iota_daily_price_waterfall() -> dict[str, Any]:
+    """Fetch full-history daily IOTA/USD close prices via geo-block-free 5-tier waterfall (0 SU)."""
+    mvl = _import_collector("macro_validators_live")
+    return mvl.fetch_iota_price_history(start_date_utc="2025-05-05")
+
+
 def fetch_binance_iota_daily_klines() -> dict[str, float]:
-    """Fetch historical daily IOTAUSDT close prices from Binance public spot API (0 SU)."""
-    # Start 2025-07-08 UTC (Pools Finance launch) through present
-    klines = http_json(
-        "https://api.binance.com/api/v3/klines?symbol=IOTAUSDT&interval=1d&startTime=1751932800000&limit=1000"
-    )
-    out: dict[str, float] = {}
-    for row in klines or []:
-        if not isinstance(row, list) or len(row) < 5:
-            continue
-        open_ms = int(row[0])
-        close_px = float(row[4])
-        if close_px > 0:
-            day_str = datetime.fromtimestamp(open_ms / 1000.0, tz=timezone.utc).strftime("%Y-%m-%d")
-            out[day_str] = close_px
-    return out
+    """Backwards-compatible alias delegating to the geo-block-free 5-tier IOTA daily close waterfall."""
+    return fetch_iota_daily_price_waterfall().get("daily_closes") or {}
 
 
 def fetch_real_markets_rpc_markets(
@@ -1716,6 +1718,13 @@ def fetch_graphql_validator_history(
         key=lambda m: m["delta_iota"],
     )[:6]
 
+    commission_history = None
+    try:
+        mvl = _import_collector("macro_validators_live")
+        commission_history = mvl.extract_commission_changes_from_epoch_rows(raw_rows)
+    except Exception:  # noqa: BLE001
+        commission_history = None
+
     return {
         "latest_epoch": ep_latest,
         "epoch_anchors": {
@@ -1731,6 +1740,7 @@ def fetch_graphql_validator_history(
         "top_rising_90d": top_rising_90d,
         "top_falling_90d": top_falling_90d,
         "by_validator": by_validator,
+        "_commission_history": commission_history,
     }
 
 
@@ -1845,6 +1855,8 @@ def classify_tx(
 
     for rule in shared_rail_rules or []:
         if called_pkgs & rule["packages"]:
+            if sender in (rule.get("excluded_senders") or set()):
+                continue
             if sender in rule["senders"] or gas_owner in rule["sponsors"]:
                 ent = rule["entity"]
                 matched_entities[ent["id"]] = ent
@@ -2211,6 +2223,9 @@ def _shared_rail_predicate_sql(
     sr_sponsors = [
         normalize_addr(s) for s in (ent.get("shared_rail_sponsors") or []) if s
     ]
+    sr_excluded = [
+        normalize_addr(s) for s in (ent.get("shared_rail_excluded_senders") or []) if s
+    ]
     if not sr_pkgs or (not sr_senders and not sr_sponsors):
         return None
 
@@ -2223,12 +2238,17 @@ def _shared_rail_predicate_sql(
         f"({' OR '.join(actor_parts)})" if len(actor_parts) > 1 else actor_parts[0]
     )
     pkg_clause = f"hasAny({pkg_col}, [{_sql_hex_list(sr_pkgs)}])"
+    excl_sender_clause = (
+        f" AND sender NOT IN ({_sql_hex_list(sr_excluded)})"
+        if sr_excluded
+        else ""
+    )
     excl_clause = (
         f" AND NOT hasAny({pkg_col}, [{_sql_hex_list(exclude_dedicated_pkgs)}])"
         if exclude_dedicated_pkgs
         else ""
     )
-    return f"({actor_clause} AND {pkg_clause}{excl_clause})"
+    return f"({actor_clause}{excl_sender_clause} AND {pkg_clause}{excl_clause})"
 
 
 class _SentioClient:
@@ -3103,6 +3123,9 @@ def fetch_sentio_optional(
     cex_doc: dict[str, Any],
     genesis_whales_doc: dict[str, Any] | None = None,
     active_validators: list[dict[str, Any]] | None = None,
+    pkg_index: dict[str, dict[str, Any]] | None = None,
+    spot_price_usd: float | None = None,
+    iota_daily_closes: dict[str, float] | None = None,
 ) -> dict[str, Any]:
     api_key = os.environ.get("SENTIO_API_KEY", "").strip()
     if not api_key:
@@ -8102,6 +8125,38 @@ ORDER BY day_utc DESC, tx_count DESC
             "radar_profiles": radar_profiles,
         }
 
+        # ------------------------------------------------------------------
+        # Wave 9 Lean Incremental Deep Sentio Collectors (<= ~50K SU cold,
+        # fault-isolated per section: Human DAU/Cohorts/Destinations/Circadian,
+        # Virtue Earn/Liquidations, TuringCerts Issuers, Storage Fund State Growth)
+        # ------------------------------------------------------------------
+        wave9_deep_sentio: dict[str, Any] | None = None
+        try:
+            mvl = _import_collector("macro_validators_live")
+            wave9_deep_sentio = mvl.collect_wave9_deep_sentio(
+                exec_sql_fn=_exec,
+                server_today_utc=server_today_utc,
+                last_complete_day_utc=last_complete_day_utc,
+                entities_doc=entities_doc,
+                cex_doc=cex_doc,
+                pkg_index=pkg_index or {},
+                active_validators=active_validators,
+                spot_price_usd=spot_price_usd,
+                iota_daily_closes=iota_daily_closes,
+            )
+            try:
+                tll_mod = _import_collector("tokenlabs_live")
+                if isinstance(wave9_deep_sentio, dict):
+                    wave9_deep_sentio["tokenlabs_rollup"] = tll_mod.collect_tokenlabs_sentio_rollup(
+                        exec_sql_fn=_exec,
+                        server_today_utc=server_today_utc,
+                    )
+            except Exception as tl_exc:  # noqa: BLE001
+                if isinstance(wave9_deep_sentio, dict):
+                    wave9_deep_sentio.setdefault("errors", {})["tokenlabs_rollup"] = f"{type(tl_exc).__name__}: {str(tl_exc)[:180]}"
+        except Exception as exc:  # noqa: BLE001
+            wave9_deep_sentio = {"errors": {"collector": f"{type(exc).__name__}: {str(exc)[:200]}"}}
+
         return {
             "status": "ok",
             "sql_file": "pipeline/sentio_queries.sql",
@@ -8156,6 +8211,7 @@ ORDER BY day_utc DESC, tx_count DESC
             "_dynamic_pkg_counts": {k: len(v) for k, v in dynamic_pkgs_by_eid.items()},
             "_wave3_enrichment": wave3_enrichment,
             "_wave4_enrichment": wave4_enrichment,
+            "_wave9_deep_sentio": wave9_deep_sentio,
             "_storage_daily_deltas": {
                 "complete_rows": storage_daily_deltas_complete,
                 "partial_today_delta_iota": round(partial_today_storage_delta_iota, 4),
@@ -9989,6 +10045,7 @@ def _build_wave4_enrichments(
     defi_direct_rpc: dict[str, Any] | None,
     pools_finance_nodes: list[dict[str, Any]] | None,
     binance_klines: dict[str, float] | None,
+    price_source_label: str = "okx_IOTA-USDT_1Dutc_close",
     iota_names_rpc: dict[str, Any] | None,
     rm_rpc_markets: dict[str, dict[str, Any]] | None,
     entities_doc: dict[str, Any],
@@ -10257,7 +10314,7 @@ def _build_wave4_enrichments(
             "complete_utc_days_only": True,
             "pool_id": POOLS_IOTA_VUSD_POOL_ID,
             "pool_pair": "IOTA/VUSD",
-            "price_source": "binance_IOTAUSDT_1d_close",
+            "price_source": price_source_label,
             "active_days": len(vusd_daily_series),
             "pre_depeg_avg_usd": round(sum(pre_vals) / len(pre_vals), 4) if pre_vals else None,
             "pre_depeg_days": len(pre_vals),
@@ -10274,7 +10331,7 @@ def _build_wave4_enrichments(
             "latest_iota": latest_v.get("vusd_in_iota"),
             "usdt0_vusd_caveat": (
                 "Direct USDT0/VUSD pool recorded only 33 micro-swaps ($1.96 total) and now holds 0/0 reserves; "
-                "all historical peg metrics use the primary IOTA/VUSD pool multiplied by Binance IOTAUSDT daily close."
+                f"all historical peg metrics use the primary IOTA/VUSD pool multiplied by geo-block-free daily close ({price_source_label})."
             ),
             "daily_series": vusd_daily_series,
         }
@@ -10428,7 +10485,7 @@ def _build_wave4_enrichments(
 
         pf_deep["total_volume_all_time_usd"] = round(pf_all_vol, 2)
         pf_deep["total_swaps_all_time"] = pf_all_swaps
-        pf_deep["all_time_price_source"] = "binance_IOTAUSDT_1d_close"
+        pf_deep["all_time_price_source"] = price_source_label
         pf_deep["all_time_date_range_utc"] = (
             [pf_weekly_series[0]["week_utc"], last_complete_day_utc_str] if pf_weekly_series else []
         )
@@ -11893,8 +11950,18 @@ def build_snapshot() -> dict[str, Any]:
     pools_finance_nodes = timed_call(
         source_status, "iota_graphql_pools_audit", fetch_graphql_pools_finance_audit
     )
-    binance_iota_klines = timed_call(
-        source_status, "binance_iota_daily_klines", fetch_binance_iota_daily_klines
+    iota_price_waterfall = timed_call(
+        source_status, "iota_daily_price_waterfall", fetch_iota_daily_price_waterfall
+    )
+    binance_iota_klines = (
+        (iota_price_waterfall or {}).get("daily_closes")
+        if isinstance(iota_price_waterfall, dict)
+        else {}
+    ) or {}
+    iota_price_source_label = (
+        str((iota_price_waterfall or {}).get("source_label") or "okx_IOTA-USDT_1Dutc_close")
+        if isinstance(iota_price_waterfall, dict)
+        else "okx_IOTA-USDT_1Dutc_close"
     )
     iota_names_rpc = timed_call(
         source_status, "iota_names_rpc_audit", fetch_iota_names_rpc_audit
@@ -11929,12 +11996,30 @@ def build_snapshot() -> dict[str, Any]:
     active_validators_live = (
         rpc_data["staking_and_decentralization"]["validators"] if rpc_data else None
     )
+    prelim_spot_prices = [
+        v["spot_price_usd"]
+        for v in venues.values()
+        if v is not None and v.get("spot_price_usd") is not None
+    ]
+    prelim_spot_usd = round(statistics.median(prelim_spot_prices), 6) if prelim_spot_prices else None
+    if prelim_spot_usd is None:
+        wf_spot = timed_call(
+            source_status,
+            "iota_spot_price_waterfall",
+            lambda: _import_collector("macro_validators_live").fetch_iota_spot_price("IOTA"),
+        )
+        if isinstance(wf_spot, dict) and wf_spot.get("price_usd"):
+            prelim_spot_usd = float(wf_spot["price_usd"])
+
     sentio_data = fetch_sentio_optional(
         source_status,
         entities_doc,
         cex_doc,
         genesis_whales_doc,
         active_validators=active_validators_live,
+        pkg_index=pkg_index,
+        spot_price_usd=prelim_spot_usd,
+        iota_daily_closes=binance_iota_klines,
     )
 
     # Extract internal Sentio helper payloads cleanly before serialization
@@ -11975,6 +12060,11 @@ def build_snapshot() -> dict[str, Any]:
     )
     wave4_raw = (
         sentio_data.pop("_wave4_enrichment", None)
+        if isinstance(sentio_data, dict)
+        else None
+    )
+    wave9_deep_sentio = (
+        sentio_data.pop("_wave9_deep_sentio", None)
         if isinstance(sentio_data, dict)
         else None
     )
@@ -12080,7 +12170,7 @@ def build_snapshot() -> dict[str, Any]:
         for v in venues.values()
         if v is not None and v.get("spot_price_usd") is not None
     ]
-    ref_price_usd = round(statistics.median(spot_prices), 6) if spot_prices else None
+    ref_price_usd = round(statistics.median(spot_prices), 6) if spot_prices else prelim_spot_usd
 
     total_oi_iota = sum(
         (v.get("perp_open_interest_iota") or 0.0) for v in venues.values() if v is not None
@@ -12894,6 +12984,7 @@ def build_snapshot() -> dict[str, Any]:
         defi_direct_rpc=defi_direct_rpc,
         pools_finance_nodes=pools_finance_nodes,
         binance_klines=binance_iota_klines,
+        price_source_label=iota_price_source_label,
         iota_names_rpc=iota_names_rpc,
         rm_rpc_markets=rm_rpc_markets,
         entities_doc=entities_doc,
@@ -12932,6 +13023,155 @@ def build_snapshot() -> dict[str, Any]:
         ecosystem_directory_out["iota_names_stats"] = ecosystem_iota_names
     elif w3_patches.get("iota_names_stats"):
         ecosystem_directory_out["iota_names_stats"] = w3_patches["iota_names_stats"]
+
+    # --- Wave 9 Live Zero-SU Collectors (DeFi Risk, Real-World, Validator Yield Forensics, Macro Guardrails) ---
+    defi_live_telemetry = timed_call(
+        source_status,
+        "defi_risk_live_rpc",
+        lambda: _import_collector("defi_risk_live").collect_defi_risk_live(
+            iota_price_usd=float(ref_price_usd or 0.023064),
+            btc_price_usd=float(btc_ref_price_usd) if btc_ref_price_usd else None,
+        ),
+    )
+    realworld_live_raw = timed_call(
+        source_status,
+        "realworld_live_rpc",
+        lambda: _import_collector("realworld_live").collect_realworld_live(),
+    )
+
+    def _collect_tokenlabs_combined() -> dict[str, Any]:
+        tll_mod = _import_collector("tokenlabs_live")
+        virtue_viota_col = None
+        total_lst_iota = None
+        if isinstance(defi_live_telemetry, dict):
+            vm_c = ((defi_live_telemetry.get("virtue_money") or {}).get("collateral_pools")) or []
+            for cp in vm_c:
+                if str(cp.get("symbol") or "").lower() == "viota":
+                    virtue_viota_col = cp.get("collateral_amount")
+            ls_map = defi_live_telemetry.get("liquid_staking") or {}
+            ls_sum = sum(
+                float((ls_map.get(k) or {}).get("total_staked_iota") or 0.0)
+                for k in ("tokenlabs", "swirl", "idunn")
+            )
+            if ls_sum > 0:
+                total_lst_iota = ls_sum
+        payload = tll_mod.collect_tokenlabs_live(
+            iota_price_usd=float(ref_price_usd) if ref_price_usd else None,
+            walk_active_stakers=True,
+            virtue_viota_collateral=virtue_viota_col,
+            total_lst_ecosystem_iota=total_lst_iota,
+        )
+        if isinstance(wave9_deep_sentio, dict) and wave9_deep_sentio.get("tokenlabs_rollup"):
+            payload = tll_mod.merge_sentio_tokenlabs_rollup(payload, wave9_deep_sentio["tokenlabs_rollup"])
+        return payload
+
+    tokenlabs_live = timed_call(
+        source_status,
+        "tokenlabs_live_rpc",
+        _collect_tokenlabs_combined,
+    )
+
+    val_comm_history = (
+        val_history.pop("_commission_history", None)
+        if isinstance(val_history, dict)
+        else None
+    )
+    net_inf_assumption = float(
+        ((deflation_windows.get("30d") or deflation_check or {}).get("net_annualized_inflation_pct"))
+        or 5.51
+    )
+    validator_yield_forensics = timed_call(
+        source_status,
+        "validator_yield_forensics",
+        lambda: _import_collector("macro_validators_live").build_validator_yield_forensics(
+            current_epoch_id=(rpc_data["current_epoch"]["epoch_id"] if rpc_data else None),
+            live_validators=(staking_sd.get("validators") if isinstance(staking_sd, dict) else None),
+            annual_net_inflation_pct=net_inf_assumption,
+            commission_history=val_comm_history,
+            fetch_commission_history=(val_comm_history is None),
+        ),
+    )
+    macro_guardrails = timed_call(
+        source_status,
+        "macro_guardrails",
+        lambda: _import_collector("macro_validators_live").build_macro_guardrails(
+            spot_price_usd=ref_price_usd,
+            detailed_epochs_all=(gql_epochs.get("_detailed_epochs_all") if isinstance(gql_epochs, dict) else None),
+            gas_sponsorship=gas_sponsorship,
+            storage_growth_by_entity=(
+                (wave9_deep_sentio or {}).get("storage_growth_by_entity")
+                if isinstance(wave9_deep_sentio, dict)
+                else None
+            ),
+        ),
+    )
+    if isinstance(macro_guardrails, dict) and isinstance(iota_price_waterfall, dict):
+        macro_guardrails["price_history_waterfall_meta"] = {
+            k: v for k, v in iota_price_waterfall.items() if k != "daily_closes"
+        }
+
+    virtue_risk_live: dict[str, Any] | None = None
+    if isinstance(defi_live_telemetry, dict) or (isinstance(wave9_deep_sentio, dict) and wave9_deep_sentio.get("virtue_history")):
+        virtue_risk_live = {
+            "live_book": (defi_live_telemetry.get("virtue_money") if isinstance(defi_live_telemetry, dict) else None),
+            "history": (wave9_deep_sentio.get("virtue_history") if isinstance(wave9_deep_sentio, dict) else None),
+        }
+
+    realworld_live_telemetry: dict[str, Any] | None = None
+    if isinstance(realworld_live_raw, dict):
+        realworld_live_telemetry = dict(realworld_live_raw)
+        if isinstance(wave9_deep_sentio, dict):
+            if wave9_deep_sentio.get("turingcerts_issuers"):
+                realworld_live_telemetry["turingcerts_issuers_30d_sentio"] = wave9_deep_sentio["turingcerts_issuers"]
+            if wave9_deep_sentio.get("turingcerts_monthly_20m"):
+                realworld_live_telemetry["turingcerts_monthly_20m"] = wave9_deep_sentio["turingcerts_monthly_20m"]
+        # Attach burned v2 test parcel from salus_trades so all_parcels covers 100% of all 33 all-time parcels
+        salus_block = realworld_live_telemetry.get("salus_v2_live")
+        if isinstance(salus_block, dict) and isinstance(salus_block.get("data"), dict) and isinstance(salus_trades_data, dict):
+            salus_d = salus_block["data"]
+            existing_ids = {str(p.get("object_id") or "") for p in (salus_d.get("all_parcels") or [])}
+            burned_v2 = [
+                {
+                    "version": "v2",
+                    "status": str(t.get("status") or "burned"),
+                    "object_id": t.get("object_id"),
+                    "dwr_uuid": t.get("dwr_uuid"),
+                    "ref_code": t.get("dwr_uuid") or str(t.get("object_id") or "")[:12],
+                    "material": t.get("material") or "Metal",
+                    "form_type": t.get("form_type") or "Concentrate",
+                    "weight_kg": None,
+                    "date_created_utc": t.get("date_created_utc") or t.get("minted_at_utc"),
+                    "document_digest_sri": t.get("document_digest_sri"),
+                    "issuer_identity": t.get("issuer_identity"),
+                    "owner_identity": t.get("current_owner_identity"),
+                    "custody_stage": "Burned (v2 Test)",
+                    "financing_accepted": False,
+                    "fhc_numbers": [],
+                    "dwr_url": t.get("dwr_url"),
+                    "explorer_object_url": t.get("explorer_object_url"),
+                    "operational_timeline": ((t.get("dwr_page") or {}).get("operational_timeline") or []),
+                }
+                for t in (salus_trades_data.get("v2_trades") or [])
+                if str(t.get("object_id") or "") not in existing_ids
+            ]
+            if burned_v2:
+                salus_d["all_parcels"] = list(salus_d.get("all_parcels") or []) + burned_v2
+                salus_d["all_parcels"].sort(
+                    key=lambda p: (1 if p.get("version") == "v2" else 0, str(p.get("date_created_utc") or "")),
+                    reverse=True,
+                )
+    elif isinstance(wave9_deep_sentio, dict):
+        realworld_live_telemetry = {}
+        if wave9_deep_sentio.get("turingcerts_issuers"):
+            realworld_live_telemetry["turingcerts_issuers_30d_sentio"] = wave9_deep_sentio["turingcerts_issuers"]
+        if wave9_deep_sentio.get("turingcerts_monthly_20m"):
+            realworld_live_telemetry["turingcerts_monthly_20m"] = wave9_deep_sentio["turingcerts_monthly_20m"]
+
+    human_activity_out = (
+        wave9_deep_sentio.get("human_activity")
+        if isinstance(wave9_deep_sentio, dict)
+        else None
+    )
 
     snapshot_out: dict[str, Any] = {
         "meta": {
@@ -13036,6 +13276,13 @@ def build_snapshot() -> dict[str, Any]:
         "gas_sponsorship": gas_sponsorship,
         "defi_deep_dive": defi_deep_dive,
         "validator_decentralization_history": validator_decentralization_history,
+        "validator_yield_forensics": validator_yield_forensics,
+        "macro_guardrails": macro_guardrails,
+        "human_activity": human_activity_out,
+        "virtue_risk_live": virtue_risk_live,
+        "defi_live_telemetry": defi_live_telemetry,
+        "tokenlabs_live": tokenlabs_live,
+        "realworld_live_telemetry": realworld_live_telemetry,
         "salus_trades": salus_trades_data,
         "sentio_historical": sentio_data,
     }
@@ -13313,6 +13560,27 @@ def main() -> int:
             if any(r.get("d") == partial_day for r in gs_blk.get("daily_180d") or []):
                 raise RuntimeError(
                     f"PARTIAL DAY LEAK in gas_sponsorship.daily_180d: {partial_day}"
+                )
+            # Wave-9 partial-day leak guards
+            ha_blk = snapshot.get("human_activity") or {}
+            if any(r.get("d") == partial_day for r in ha_blk.get("daily_30d") or []):
+                raise RuntimeError(
+                    f"PARTIAL DAY LEAK in human_activity.daily_30d: {partial_day}"
+                )
+            vr_hist = ((snapshot.get("virtue_risk_live") or {}).get("history") or {})
+            if any(
+                r.get("d") == partial_day
+                for r in ((vr_hist.get("stability_pool_earn") or {}).get("daily_series") or [])
+            ):
+                raise RuntimeError(
+                    f"PARTIAL DAY LEAK in virtue_risk_live.history.stability_pool_earn.daily_series: {partial_day}"
+                )
+            if any(
+                r.get("d") == partial_day
+                for r in ((vr_hist.get("historical_liquidations") or {}).get("daily_series") or [])
+            ):
+                raise RuntimeError(
+                    f"PARTIAL DAY LEAK in virtue_risk_live.history.historical_liquidations.daily_series: {partial_day}"
                 )
         # Verify zero double-counting across the 5 mutually exclusive daily buckets
         for r in sh.get("daily_activity_all") or []:
@@ -13602,6 +13870,19 @@ def main() -> int:
             f"ActiveSenders daily_180d={len((na.get('active_senders') or {}).get('daily_180d') or [])}d / "
             f"weekly_26w={len((na.get('active_senders') or {}).get('weekly_26w') or [])}w | "
             f"WhaleWatcher daily_180d={len(ww_blk.get('daily_180d') or [])}d"
+        )
+        ha_s = (snapshot.get("human_activity") or {}).get("summary_30d") or {}
+        vf_s = snapshot.get("validator_yield_forensics") or {}
+        mg_s = snapshot.get("macro_guardrails") or {}
+        dl_h = (snapshot.get("defi_live_telemetry") or {}).get("health") or {}
+        rw_m = (snapshot.get("realworld_live_telemetry") or {}).get("meta") or {}
+        print(
+            f"Wave 9 Live Upgrade — PriceWaterfall={((mg_s.get('price_history_waterfall_meta') or {}).get('provider', '-'))} "
+            f"({((mg_s.get('price_history_waterfall_meta') or {}).get('days_count', 0))}d) | "
+            f"Humans 30D={ha_s.get('combined_real_humans_30d', 0):,} (Core DAU={ha_s.get('avg_daily_core_humans', 0)}) | "
+            f"DeFiLive={dl_h.get('sections_ok', 0)}/{dl_h.get('sections_total', 0)} | "
+            f"RWLive={rw_m.get('collectors_ok', 0)}/{rw_m.get('collectors_total', 0)} | "
+            f"VPCapped={vf_s.get('vp_capped_validator_count', 0)} / CommChanges={((vf_s.get('commission_change_history') or {}).get('total_changes_detected', 0))}"
         )
     else:
         print(f"Sentio SQL: {sh.get('status', 'unknown')}")

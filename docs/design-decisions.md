@@ -198,3 +198,49 @@ Combines the two highest-rated exchange-flow idioms into a single cohesive modul
 - **Neutral Economic Taxonomy:** Always preserve **`[ HFT · FEE-PAYING ]`** for fee-paying high-frequency protocols (`REAL Markets`, `Pyth`) and reserve `Consensus Noise (0 Fee)` / `Konsens-Rauschen (0 Gebühr)` strictly for zero-fee consensus messages.
 - **Locked Swiss Gallery Design Tokens:** Pure `#FFFFFF` canvas, `#000000` primary ink, `#52525B` muted ink, `#E2E2E2` `1px` hairlines, `#1E40AF` `2px` Cobalt accent, `0px` corner radius, and `IBM Plex Sans` + `IBM Plex Mono` (`tabular-nums`) + `Courier Prime`.
 - **100% EN + DE Parity & Zero Desktop Regressions:** Complete key and `{placeholder}` parity across EN and DE, complete 24h UTC days only, zero broken `#hash` routes, and desktop (`> 1040px`) layout and living hero plates preserved 100% intact.
+
+---
+
+## Wave 10 — Flagship Swiss Blue TX Sources + Linked Live Pie Hero Dashboard (2026-12-29)
+
+**Scope:** Overview Hero Flagship Command Center (`activity90d` default lens — *TX Sources & Burn*)  
+**Locked Date:** 2026-12-29  
+**Status:** Frozen for Wave-10 Production Frontend (`web/`)  
+**Data Baseline:** Complete 24h UTC daily history (`603` days through `2026-12-28`, exact `hft + defi + rwp + fw === ptb` partition across `49` tracked entities / `241` packages + 30D `human_activity` context)
+
+### 1. Coordinated Swiss Monolith Blue Palette (WCAG-Verified on `#FFFFFF` & `#EEF4FF`)
+
+Derived directly from the Cobalt glass plane of `web/assets/hero-monolith.jpg`, every bar/slice fill satisfies **WCAG 1.4.11 (`>= 3.0:1`)** on `#FFFFFF` (and active fills pass on `#EEF4FF`), every label ink passes **WCAG 2.1 AA/AAA (`5.9:1–18.3:1`)**, and every adjacent pair separates cleanly in both luminance and CIELAB `ΔE` (`36.2–72.2`) across both `All Paid TX` and `Organic (Excl. HFT)` views:
+
+| Series / Instrument Role | CSS Token | Default Fill / Stroke | Active / Emphasis Fill | WCAG Ink Hex | Stack / Donut Role |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **HFT & Oracles** `[ HFT · FEE-PAYING ]` | `--hb-hft` | **`#5B91E8`** (*Glacier Sky*, `3.15:1`) | **`#3B76DF`** (`3.93:1` on `#EEF4FF`) | `#1E4DB0` (`7.65:1`) | Stack Top · Donut Slice 1 (from 12:00) |
+| **DeFi, Bridge & Native** | `--hb-defi` | **`#2563EB`** (*Royal Cobalt*, `5.17:1`) | **`#1D4ED8`** (`6.70:1`) | `#1D4ED8` (`6.70:1`) | Stack Mid · Donut Slice 2 |
+| **Real-World Projects** | `--hb-rwp` | **`#0C2356`** (*Abyssal Navy*, `15.10:1`) | **`#07173B`** (`17.58:1`) | `#0C2356` (`15.10:1`) | Stack Bottom · Donut Slice 3 |
+| **IOTA Frameworks (Shared Rails)** | `--hb-fw` | **`#0284C7`** (*Arctic Cerulean*, `4.10:1`) | **`#0369A1`** (`5.93:1`) | `#0369A1` (`5.93:1`) | Stack Base-Mid · Donut Slice 4 |
+| **Cumulative Gas Burn Curve (`IOTA`)** | `--hb-burn` | **`#07142E`** (`2.4px` over `4.4px #FFFFFF` halo) | Node `#1E40AF` (`7×7px` sq, `1.5px #FFF`) | `#07142E` / Axis `#1E40AF` | Right Y-Axis Overlay (switches to Organic Burn in Organic scope) |
+| **Spotlight Band & Cobalt Optical Bridge** | `--hb-spot` / `--hb-spot-rail` | Band **`#EEF4FF`** (`0.92`), rails **`#C7D9FA`** | Pointer / Date Pill / Bridge **`#1E40AF`** | `#FFFFFF` on `#1E40AF` (`8.72:1`) | Dedicated `#hero-active-spotlight` layer connecting active bar to Pie header |
+| **0-Fee Consensus Noise** *(Footnote only)* | `--hb-noise` | `#CBD5E1` (*Cool Stone*) | — | `#475569` (`7.58:1`) | Excluded from paid totals; cited strictly in `Courier Prime` footnote |
+
+### 2. Unified `66% / 34%` Side-by-Side Bar + Coupled Live Pie Architecture
+
+- **Commanding Screen-1 Hierarchy:** Inside `#hero-instrument-frame`, `#hero-live-chart-dock` sits directly beneath `#hero-lens-bar` so the Flagship Blue Bar + Coupled Live Pie instrument commands desktop and mobile viewports immediately, while `#hero-monolith-stage` anchors cleanly below as a slim `~176px` architectural monolith frieze (`64px` living plate + 4 crosshair pins + vertical leader hairlines) paired with an open 4-column telemetry strip — keeping 100% of Wave-7B, Wave-8, and Wave-9 automated test contracts intact.
+- **Responsive Coupled Grid:**
+  - **Desktop (`> 1040px`):** `66% / 34%` grid pairing the stacked Bar + Cumulative Burn SVG (`viewBox="0 0 900 440"`, clean `22px` Top Optical Rail) with the live Day Breakdown Donut (`viewBox="0 0 200 200"`, `176×176px`) separated by an open `1px #E2E2E2` hairline.
+  - **Tablet (`901–1040px` / `641–900px`):** Tightens to `60% / 40%`, then stacks cleanly to `1fr` with a 2-column horizontal Pie sub-grid (`164px` Donut left, breakdown and drivers right) under a `2px #1E40AF` top seam.
+  - **Mobile (`<= 640px`):** Preserves the Wave-9 `Chart-First` mobile flow (`viewBox` width `<= 400`, `>= 10.5px` effective SVG/HTML text, `touch-action: pan-y` scrub readout bar coupled live to the Pie below; `136px` side-by-side Donut at `390px`, centered `148px` stacked Donut at `<= 375px` with `0px` horizontal bleed).
+- **Coupled Interaction & `60fps` In-Place State Machine:**
+  - **Latest Complete UTC Day Default:** Opens on the latest finished 24h UTC day (`LATEST` / `AKTUELL`), strictly excluding today's partial UTC day.
+  - **Live Pointer Sync & Sticky Mouse-Leave:** Moving the pointer across daily bars morphs the spotlight band, Cobalt Optical Bridge rail, Donut arcs, source rows, `IOTA` burn ledger, and Top Protocols in-place (`< 0.4ms`, `requestAnimationFrame`-coalesced, zero `innerHTML` rebuild). Leaving the bar chart hides the floating tooltip while keeping the Pie **locked** (`LOCKED` / `FIXIERT`) on the last inspected day with a 1-click `Latest` (`Letzter Tag`) reset control.
+  - **Click-to-Pin:** Clicking any bar pins (`PINNED` / `ANGEHEFTET`) that date so readers can cross horizontally into the Pie panel to inspect slices or open project dossiers without overwriting the selected day.
+  - **Bidirectional Pie ↔ Bar Highlighting:** Focusing any Donut slice, breakdown row, or source filter chip sets `data-focus-source` for `O(1)` pure-CSS dimming of the other 3 bar layers (`opacity: 0.18`) and other 3 Donut slices (`opacity: 0.24`), radially popping the active slice `+5px` along its bisector while updating the Donut center KPI.
+  - **1-Click `All Paid TX` / `Organic (Excl. HFT)` Scale Liberation:** Rescales the Bar Y-axis to non-HFT paid volume, switches the Cumulative Gas Burn curve to Organic Gas Burn (strictly in `IOTA`), and expands the Linked Donut to 100% of Organic Paid TX.
+  - **Small-Slice Visual Honesty:** Applies a `4.5°` visual arc floor (`MIN_SLICE_DEG = 4.5`) for non-zero slices below `1.2%` (borrowing strictly from the dominant slice) and a `1.8px` baseline floor on stacked organic bars, while always reporting exact unfloored percentages paired with an explicit clarity caption.
+  - **Time-Lapse `▶ Replay` & Keyboard Stepping (`←` / `→` / `Home` / `End` / `Esc`):** Sweeps sequentially across `30D`, `90D`, `180D`, or `ALL` (`603` days), immediately pauses on any pointer, touch, keyboard, or lens/window interaction, and hides/disables cleanly under `prefers-reduced-motion: reduce`.
+  - **180D Top Protocols & Honest Shared-Rail Attribution:** Lists clickable daily protocol chips (`#project/<id>`) across the trailing 180 complete UTC days with strict non-double-counting rules: `iota_frameworks` gross rail totals are never summed alongside `real_world_projects` when residual `r.fw === 0`; `pyth-lazer` is explicitly labeled `co-invoked oracle` (never summed with REAL Markets); chips represent non-exclusive daily protocol touches (with a calm availability note on dates older than 180D), enriched with daily active human wallet counts (`human_activity.daily_30d`) and a subtle 30D human-activity context pill in `#hero-lens-bar`.
+  - **Desktop Readout-Bar Containment & Peer Touch-Scrub Preservation:** Restricts `.chart-readout-bar` to mobile/touch-only viewports so touchscreen desktop laptops (`> 640px` on Hero, `> 900px` globally) stay clutter-free, while preserving `@media (hover: hover) and (pointer: fine)` isolation, `.is-touch-scrub`, `.donut-slice.is-active`, and tightened `niceCeilingDiv3()` Y-axis ceilings.
+
+### 3. Refined Swiss Gallery 2.0 & Non-Negotiable Copy Guardrails
+
+- **Visual Restraint:** Pure `#FFFFFF` canvas, open `#EAEAEA` / `#E2E2E2` hairlines (zero closed card boxes, zero drop shadows), `0px` corner radius, `IBM Plex Sans` for UI labels + `IBM Plex Mono` (`tabular-nums`) strictly for numeric figures, `Courier Prime` for 0-fee consensus footnotes, and collision-guarded curved Swiss editorial ink peak callouts on desktop (`>= 900px`).
+- **Plain, Accessible Bilingual Copy (`heroCmd.*` in `web/i18n.js`):** 100% EN/DE key and `{placeholder}` parity using clear everyday phrasing (`Paid Transactions` / `Bezahlte Transaktionen`, `Automated Orderbook Updates`), strictly whole **`IOTA`** units (zero metric-prefixed multiples or sub-unit aliases), neutral **`[ HFT · FEE-PAYING ]`** framing (reserving `Consensus Noise (0 Fee)` strictly for zero-fee consensus messages), and zero desktop-only pointer wording across both EN and DE.

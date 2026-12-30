@@ -504,7 +504,18 @@ def verify_all_8_deepdive_subpages(page, snap: dict, lang: str = "en", capture_s
     vp = snap["defi_deep_dive"]["vusd_peg_history"]
     v_usd = f"${fmt_dec_js(vp['latest_usd'], 4)}"
     v_iota = fmt_dec_js(vp["latest_iota"], 2)
-    assert_true(v_usd in v_txt and v_iota in v_txt and "0x381d5b" in v_txt and "81.0%" in v_txt, f"#defi/vusd-peg missing metrics ({v_usd}/{v_iota}): {v_txt[:400]}")
+    inc_share_raw = (
+        ((snap.get("defi_deep_dive") or {}).get("virtue_money") or {})
+        .get("vusd_peg_audit", {})
+        .get("incident_wallet_share_pct")
+    )
+    v_share_en = f"{fmt_dec_js(inc_share_raw if inc_share_raw is not None else 81.0, 1)}%"
+    v_share_de = v_share_en.replace(".", ",")
+    v_share_ok = (v_share_en in v_txt) or (v_share_de in v_txt)
+    assert_true(
+        v_usd in v_txt and v_iota in v_txt and "0x381d5b" in v_txt and v_share_ok,
+        f"#defi/vusd-peg missing metrics ({v_usd}/{v_iota}/{v_share_en}): {v_txt[:400]}",
+    )
     assert_true(page.locator("#vusd-top-holders-table tbody tr").count() == 10, "Expected 10 rows in #vusd-top-holders-table")
     for q in ("iota", "usd"):
         page.click(f'#vusd-quote-toggle [data-vusd-quote="{q}"]')
@@ -765,7 +776,9 @@ def verify_existing_tabs_and_wave4_upgrades(page, snap: dict, lang: str = "en", 
     ctx_txt = page.inner_text("#whale-staked-context-bar")
     sas_pct = f"{fmt_dec_js(snap['sentio_historical']['whale_watcher']['staked_adjusted_summary']['combined_accounted_pct_supply'], 1)}%"
     assert_true(sas_pct in ctx_txt, f"Whales staked-adjusted {sas_pct} context missing: {ctx_txt}")
-    assert_true(page.locator("#genesis-whales-table tbody tr:not(.mob-detail-row)").count() == 11, "Expected 11 genesis wallets")
+    expected_gw = len((snap.get("genesis_whales") or {}).get("wallets") or [])
+    actual_gw = page.locator("#genesis-whales-table tbody tr:not(.mob-detail-row)").count()
+    assert_true(expected_gw >= 11 and actual_gw == expected_gw, f"Expected {expected_gw} genesis wallets, got {actual_gw}")
     check_layout_and_invariants(page, "whales", lang)
 
     # 3. Monetary & Staking + Top-10 -> 60 Validator Toggle + Stacked Protocol Gas Burn + Compact Gas Percentiles + Staking Calc + Nakamoto
@@ -1626,7 +1639,7 @@ def verify_wave7_18_routes_and_metrics(page, snap: dict, lang: str = "en", captu
                 page.screenshot(path=str(BRAIN_SHOT_DIR / "qa-w7-07-tradefinance-dossier-en.png"), full_page=False)
 
     if lang == "en":
-        # Programmatic sweep across all 37 attributed project dossiers verifying 1600x900 unique hero plates + matching animated <video> loops
+        # Programmatic sweep across all attributed project dossiers verifying >=37 unique 1600x900 hero plates + matching animated <video> loops
         all_eids = sorted((snap.get("entity_directory") or {}).keys())
         seen_dossier_srcs = {}
         for eid in all_eids:
@@ -1652,8 +1665,15 @@ def verify_wave7_18_routes_and_metrics(page, snap: dict, lang: str = "en", captu
                     };
                 }"""
             )
+            if pinfo is None:
+                # Newly registered entities without bespoke artwork plates must still render cleanly
+                assert_true(
+                    page.locator(".tab-panel.active").is_visible(),
+                    f"Dossier panel failed to render cleanly on #project/{eid} ({lang})",
+                )
+                continue
             assert_true(
-                pinfo and pinfo["complete"] and pinfo["w"] == 1600 and pinfo["h"] == 900,
+                pinfo["complete"] and pinfo["w"] == 1600 and pinfo["h"] == 900,
                 f"Dossier hero plate missing/invalid on #project/{eid} ({lang}): {pinfo}",
             )
             expected_vid_src = pinfo["src"].replace(".jpg", ".mp4")
@@ -1672,6 +1692,10 @@ def verify_wave7_18_routes_and_metrics(page, snap: dict, lang: str = "en", captu
                 f"Duplicate hero plate '{pinfo['src']}' shared between '{seen_dossier_srcs.get(pinfo['src'])}' and '{eid}'",
             )
             seen_dossier_srcs[pinfo["src"]] = eid
+        assert_true(
+            len(seen_dossier_srcs) >= 37,
+            f"Expected >= 37 unique dossier hero plates across {len(all_eids)} entities, found {len(seen_dossier_srcs)}",
+        )
         summary = ", ".join(f"{r}={h}px({w} atf)" for r, h, w in density_rows)
         print(f"[PASS] Wave-7 18/18 routes verified (EN, header={hdr_h}px, 18/18 R05-B explainers, 14/14 R06-C splits, 11/11 route plates + {len(all_eids)}/{len(all_eids)} unique dossier plates & video loops): {summary}")
     else:

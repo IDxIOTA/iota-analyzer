@@ -13,9 +13,9 @@
 #     remain exclusively in `registry/cex_wallets.yaml`.
 #   - All balances and deltas derived from this registry are strictly in whole `IOTA`.
 
-schema_version: "1.1.0"
+schema_version: "1.2.0"
 network: "iota-mainnet"
-verified_at_utc: "2026-12-22T18:15:00Z"
+verified_at_utc: "2026-12-29T20:35:00Z"
 
 categories:
   timelock_vesting:
@@ -80,11 +80,18 @@ wallets:
   # ============================================================================
 
   - id: "staker-kiln-top"
-    label: "Kiln Top Delegator"
+    label: "Kiln Top Delegator (Migrated to Luganodes Dec 17)"
     category: "large_staker"
     address: "0xb9010ce4f84bf7510cd2af07061643d54d384a9e839f92abf661365381b77900"
     verified_live: true
-    note: "Largest tracked single-validator delegator: 262.00M IOTA staked exclusively with Kiln plus active liquid IOTA balance."
+    note: "Historical Kiln single-validator whale: unstaked 262.00M IOTA (+854.4k rewards) from Kiln on 2026-12-17 and migrated 275.79M IOTA to successor wallet staker-luganodes-top (0x0c5c782f...)."
+
+  - id: "staker-luganodes-top"
+    label: "Luganodes Top Delegator (Migrated from Kiln)"
+    category: "large_staker"
+    address: "0x0c5c782f5bcbaa7d0d9c1e73da6f8bbb863846a61c3fb6c2a3b3d92b32423010"
+    verified_live: true
+    note: "Successor wallet to staker-kiln-top: received 275.79M IOTA on 2026-12-17 and delegated 265.00M IOTA to Luganodes on 2026-12-21 (+10.79M liquid), pushing Luganodes above IOTA's 10.00% voting-power cap (13.52% stake / 4.49 pp APY penalty)."
 
   - id: "staker-binance-validator-top"
     label: "Binance Validator Top Delegator"
@@ -124,3 +131,43 @@ wallets:
     address: "0x36149c837c7d35bb731b15a5a58ebc53984fffe90ddbc9e71dff0fb629342bae"
     verified_live: true
     note: "37.01M IOTA liquid Genesis allocation with zero outbound or inbound movements since May 5, 2025 Genesis."
+
+# ==============================================================================
+# VERIFIED 3-HOP CEX DISPOSITION & ROUTER DESTINATION TAGS (FORENSIC AUDIT)
+# ==============================================================================
+# Preserved outside `wallets` so existing balance/stake loops in fetch_snapshot.py
+# remain 100% backwards-compatible while enabling automated 3-hop disposition alerts.
+verified_cex_disposition_tags:
+  - id: "cex-dest-cluster-u1-aggregator"
+    label: "Cluster U1 Vesting Settlement Aggregator (486.73M IOTA)"
+    destination_exchange: "Cluster U1 (Unattributed Major CEX)"
+    router_address: "0x01942cf30146a393e173bce1e015c429e5fe27291f37b536826d650d4cd4ba64"
+    source_wallets:
+      - "timelock-vesting-1"
+      - "timelock-vesting-2"
+      - "foundation-ops-1"
+    cumulative_routed_iota: 486730000
+    verified_live: true
+    note: "3-hop vesting settlement aggregator receiving unlocked IOTA from Vault #1 (216.55M via 0x46f6f8c3... -> 0xdd86ca87...) and Vault #2 / IF Ops (172.60M via 0x43be1066... -> 0x309f424d...), settling into Cluster U1 rotated/active hot wallets (451.43M + 35.30M = 486.73M IOTA through Dec 23, 2026)."
+
+  - id: "cex-dest-gate-io-router"
+    label: "Gate.io Direct Vesting Settlement Router (12.50M IOTA)"
+    destination_exchange: "Gate.io"
+    router_address: "0xd2c501d49781476206768298450221bffa11b89d7ee77e260c6815befdea929a"
+    source_wallets:
+      - "timelock-vesting-2"
+      - "foundation-ops-1"
+    cumulative_routed_iota: 12500000
+    verified_live: true
+    note: "Verified 3-hop intermediary routing 12.50M IOTA (2 TXs on Nov 6 & Dec 4, 2026) directly into Gate.io #1."
+
+  - id: "cex-dest-cluster-u3-if-gate-sweep"
+    label: "Cluster U3 IF Gate 2-Hop Sweep (145,254 IOTA)"
+    destination_exchange: "Cluster U3 (Unattributed Exchange)"
+    router_address: "0x7a25a8936b5d85367a72de1aad12700e6b09e293ac386c248a4a01284d33cd24"
+    destination_address: "0x687bc09c267bc3eedd1abf3ed59850a3cc06e99ed6e4db02d9d0be40beadb423"
+    source_wallets:
+      - "iota-foundation-gate"
+    cumulative_routed_iota: 145254
+    verified_live: true
+    note: "2-hop post-claim sweep forwarding 145,237 IOTA from IOTA Foundation Gate payout into Exchange Cluster U3 (0x687bc09c...)."

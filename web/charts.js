@@ -97,8 +97,18 @@
     const exp = Math.floor(Math.log10(rawStep));
     const mag = Math.pow(10, exp);
     const norm = rawStep / mag;
-    const niceNorm = norm <= 1 ? 1 : norm <= 1.5 ? 1.5 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10;
-    return niceNorm * mag * 3;
+    const niceNorm =
+      norm <= 1 ? 1 :
+      norm <= 1.5 ? 1.5 :
+      norm <= 2 ? 2 :
+      norm <= 2.5 ? 2.5 :
+      norm <= 3 ? 3 :
+      norm <= 4 ? 4 :
+      norm <= 5 ? 5 :
+      norm <= 6 ? 6 :
+      norm <= 7.5 ? 7.5 :
+      norm <= 8 ? 8 : 10;
+    return Number((niceNorm * mag * 3).toPrecision(12));
   }
 
   function niceCeilingSteps(rawMax, steps) {
@@ -193,7 +203,7 @@
     }
     if (abs >= 1e9) return sign + trimDec(abs / 1e9, Math.min(2, maxDec)) + 'B IOTA';
     if (abs >= 1e6) return sign + trimDec(abs / 1e6, abs >= 100e6 ? 1 : Math.min(2, maxDec)) + 'M IOTA';
-    if (abs >= 1e3) return sign + trimDec(abs / 1e3, Math.min(1, maxDec)) + 'K IOTA';
+    if (abs >= 1e3) return sign + trimDec(abs / 1e3, abs >= 10e3 ? Math.min(1, maxDec) : Math.min(2, maxDec)) + 'K IOTA';
     if (abs < 1) {
       const dSub = o.maxDec != null ? o.maxDec : (abs < 0.001 ? 5 : 4);
       return sign + trimDec(abs, dSub) + ' IOTA';
@@ -3634,8 +3644,12 @@
       '<style>' +
         '.eco-stack-node { cursor: pointer; outline: none; }' +
         '.eco-stack-node .eco-node-bg { transition: fill 140ms ease, stroke 140ms ease; }' +
-        '.eco-stack-node:hover .eco-node-bg, .eco-stack-node:focus .eco-node-bg { fill: #F8FAFC; stroke: #1E40AF; stroke-width: 1.4; }' +
-        '.eco-stack-node:hover .eco-node-title, .eco-stack-node:focus .eco-node-title { fill: #1E40AF; }' +
+        '.eco-stack-node:focus .eco-node-bg { fill: #F8FAFC; stroke: #1E40AF; stroke-width: 1.4; }' +
+        '.eco-stack-node:focus .eco-node-title { fill: #1E40AF; }' +
+        '@media (hover: hover) and (pointer: fine) {' +
+          '.eco-stack-node:hover .eco-node-bg { fill: #F8FAFC; stroke: #1E40AF; stroke-width: 1.4; }' +
+          '.eco-stack-node:hover .eco-node-title { fill: #1E40AF; }' +
+        '}' +
       '</style>';
 
     // Subtle top architectural bar
@@ -9257,11 +9271,748 @@
   }
 
   /* ------------------------------------------------------------------------
-     12. Wave-7B Interactive Monolith Overview Hero Chart (Phase-4 R02-A / R03-C)
-         Wide panoramic gallery SVG (viewBox="0 0 1080 215", seamless #FFFFFF,
-         >= 10.5px readable mono/sans typography, color-matched <tspan> legends,
-         interactive .chart-hit.tip-trigger tooltips with weekday tags, EN & DE,
-         strictly IOTA units ONLY).
+     12A. Wave-10 Swiss Monolith Blue Palette, Coupled Donut Geometry &
+          Precomputed Activity Series Payload (Zero-Duplication 60fps Engine)
+     ------------------------------------------------------------------------ */
+  const HERO_BLUE_PALETTE = {
+    hft: '#5B91E8',
+    hftHi: '#3B76DF',
+    hftInk: '#1E4DB0',
+    defi: '#2563EB',
+    defiHi: '#1D4ED8',
+    defiInk: '#1D4ED8',
+    rwp: '#0C2356',
+    rwpHi: '#07173B',
+    rwpInk: '#0C2356',
+    fw: '#0284C7',
+    fwHi: '#0369A1',
+    fwInk: '#0369A1',
+    burn: '#07142E',
+    cobalt: '#1E40AF',
+    spotBand: '#EEF4FF',
+    spotRail: '#C7D9FA',
+    noise: '#CBD5E1',
+    noiseInk: '#475569',
+    track: '#F1F5F9',
+    emptyRing: '#E2E2E2',
+    donutOrder: ['hft', 'defi', 'rwp', 'fw'],
+    stackOrder: ['rwp', 'fw', 'defi', 'hft'],
+    sources: {
+      hft: { fill: '#5B91E8', hi: '#3B76DF', ink: '#1E4DB0' },
+      defi: { fill: '#2563EB', hi: '#1D4ED8', ink: '#1D4ED8' },
+      rwp: { fill: '#0C2356', hi: '#07173B', ink: '#0C2356' },
+      fw: { fill: '#0284C7', hi: '#0369A1', ink: '#0369A1' }
+    }
+  };
+
+  const HERO_DONUT_MIN_SLICE_DEG = 4.5;
+  const HERO_MON_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const HERO_MON_DE = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+
+  function fmtHeroDayShort(iso, showYear, isDe) {
+    if (!iso || String(iso).length < 10) return String(iso || '');
+    const s = String(iso).slice(0, 10);
+    const m = parseInt(s.slice(5, 7), 10) - 1;
+    const d = parseInt(s.slice(8, 10), 10);
+    const mon = (isDe ? HERO_MON_DE : HERO_MON_EN)[m] || s.slice(5, 7);
+    if (showYear) return mon + " '" + s.slice(2, 4);
+    return isDe ? (d + '. ' + mon) : (mon + ' ' + String(d).padStart(2, '0'));
+  }
+
+  function fmtHeroAxisNum(v) {
+    const abs = Math.abs(v || 0);
+    if (abs >= 1e6 && abs < 10e6) {
+      const m = abs / 1e6;
+      const frac10 = Math.abs(m * 10 - Math.round(m * 10));
+      if (frac10 > 0.05) {
+        return (v < 0 ? '-' : '') + m.toFixed(2).replace(/0$/, '') + 'M';
+      }
+    }
+    return fmtCompactAxis(v);
+  }
+
+  function resolveHeroSourceConfig(opts) {
+    const o = opts || {};
+    const scope = String(o.scope || 'all').trim().toLowerCase() === 'organic' ? 'organic' : 'all';
+    const rawEn = (o.enabled && typeof o.enabled === 'object') ? o.enabled : null;
+    const enabled = {
+      hft: scope === 'organic' ? false : (!rawEn || rawEn.hft !== false),
+      defi: !rawEn || rawEn.defi !== false,
+      rwp: !rawEn || rawEn.rwp !== false,
+      fw: !rawEn || rawEn.fw !== false
+    };
+    const allEnabled = enabled.hft && enabled.defi && enabled.rwp && enabled.fw;
+    const isOrganicScale = scope === 'organic' || !enabled.hft;
+    return { scope: scope, enabled: enabled, allEnabled: allEnabled, isOrganicScale: isOrganicScale };
+  }
+
+  function resolveHeroWindowSpec(opts, defaultKey, isDe) {
+    const rawW = (opts && opts.window != null) ? String(opts.window).trim().toLowerCase() : '';
+    const rawD = (opts && opts.windowDays != null) ? opts.windowDays : null;
+    let key = defaultKey;
+    if (rawW === '14d' || rawW === '14') key = '14d';
+    else if (rawW === '30d' || rawW === '30') key = '30d';
+    else if (rawW === '90d' || rawW === '90') key = '90d';
+    else if (rawW === '180d' || rawW === '180') key = '180d';
+    else if (rawW === 'all' || rawW === 'max' || rawW === 'all-time') key = 'all';
+    else if (rawD === 'all') key = 'all';
+    else if (Number.isFinite(Number(rawD)) && Number(rawD) > 0) {
+      const dn = Number(rawD);
+      key = dn <= 16 ? '14d' : dn <= 45 ? '30d' : dn <= 120 ? '90d' : dn <= 240 ? '180d' : 'all';
+    }
+    const daysMap = { '14d': 14, '30d': 30, '90d': 90, '180d': 180, 'all': null };
+    const enMap = { '14d': '14D', '30d': '30D', '90d': '90D', '180d': '180D', 'all': 'ALL-TIME' };
+    const deMap = { '14d': '14T', '30d': '30T', '90d': '90T', '180d': '180T', 'all': 'GESAMT' };
+    const shortEn = { '14d': '14D', '30d': '30D', '90d': '90D', '180d': '180D', 'all': 'ALL' };
+    const shortDe = { '14d': '14T', '30d': '30T', '90d': '90T', '180d': '180T', 'all': 'GESAMT' };
+    return {
+      key: key,
+      days: daysMap[key],
+      tag: isDe ? deMap[key] : enMap[key],
+      shortTag: isDe ? shortDe[key] : shortEn[key]
+    };
+  }
+
+  function computeHeroDonutArcs(valuesByKey, opts) {
+    const o = opts || {};
+    const cfg = resolveHeroSourceConfig(o);
+    const cx = o.cx != null ? Number(o.cx) : 100;
+    const cy = o.cy != null ? Number(o.cy) : 100;
+    const rOut = o.rOut != null ? Number(o.rOut) : 86;
+    const rIn = o.rIn != null ? Number(o.rIn) : 63;
+    const minSliceDeg = o.minSliceDeg != null ? Number(o.minSliceDeg) : HERO_DONUT_MIN_SLICE_DEG;
+    const popDist = o.popDist != null ? Number(o.popDist) : 5;
+    const vals = (valuesByKey && typeof valuesByKey === 'object') ? valuesByKey : {};
+    const order = HERO_BLUE_PALETTE.donutOrder;
+
+    function polar(r, ang) {
+      return [cx + r * Math.cos(ang), cy + r * Math.sin(ang)];
+    }
+
+    function arcPath(startAng, sweepRad) {
+      const endAng = startAng + sweepRad;
+      const largeArc = sweepRad > Math.PI ? 1 : 0;
+      const p1 = polar(rOut, startAng);
+      const p2 = polar(rOut, endAng);
+      const p3 = polar(rIn, endAng);
+      const p4 = polar(rIn, startAng);
+      return [
+        'M', p1[0].toFixed(2), p1[1].toFixed(2),
+        'A', rOut, rOut, 0, largeArc, 1, p2[0].toFixed(2), p2[1].toFixed(2),
+        'L', p3[0].toFixed(2), p3[1].toFixed(2),
+        'A', rIn, rIn, 0, largeArc, 0, p4[0].toFixed(2), p4[1].toFixed(2),
+        'Z'
+      ].join(' ');
+    }
+
+    const txByKey = {};
+    let total = 0;
+    const activeKeys = [];
+    order.forEach(function (key) {
+      const v = cfg.enabled[key] ? Math.max(0, Number(vals[key] || 0)) : 0;
+      txByKey[key] = v;
+      total += v;
+      if (v > 0) activeKeys.push(key);
+    });
+
+    const slices = [];
+    const byKey = {};
+
+    if (total <= 0 || !activeKeys.length) {
+      order.forEach(function (key) {
+        const pal = HERO_BLUE_PALETTE.sources[key];
+        const s = {
+          key: key,
+          tx: 0,
+          pct: 0,
+          deg: 0,
+          rawDeg: 0,
+          floored: false,
+          d: '',
+          midAngle: -Math.PI / 2,
+          popDx: 0,
+          popDy: 0,
+          visible: false,
+          fill: pal.fill,
+          hi: pal.hi,
+          ink: pal.ink
+        };
+        slices.push(s);
+        byKey[key] = s;
+      });
+      return {
+        total: 0,
+        anyFloored: false,
+        empty: true,
+        minSliceDeg: minSliceDeg,
+        cx: cx,
+        cy: cy,
+        rOut: rOut,
+        rIn: rIn,
+        slices: slices,
+        byKey: byKey
+      };
+    }
+
+    if (activeKeys.length === 1) {
+      const soloKey = activeKeys[0];
+      const startAng = -Math.PI / 2;
+      const sweepRad = (359.95 * Math.PI) / 180;
+      const soloPath = arcPath(startAng, sweepRad);
+      order.forEach(function (key) {
+        const pal = HERO_BLUE_PALETTE.sources[key];
+        const isSolo = key === soloKey;
+        const s = {
+          key: key,
+          tx: isSolo ? txByKey[key] : 0,
+          pct: isSolo ? 100 : 0,
+          deg: isSolo ? 359.95 : 0,
+          rawDeg: isSolo ? 360 : 0,
+          floored: false,
+          d: isSolo ? soloPath : '',
+          midAngle: isSolo ? (startAng + sweepRad / 2) : -Math.PI / 2,
+          popDx: 0,
+          popDy: 0,
+          visible: isSolo,
+          fill: pal.fill,
+          hi: pal.hi,
+          ink: pal.ink
+        };
+        slices.push(s);
+        byKey[key] = s;
+      });
+      return {
+        total: total,
+        anyFloored: false,
+        empty: false,
+        minSliceDeg: minSliceDeg,
+        cx: cx,
+        cy: cy,
+        rOut: rOut,
+        rIn: rIn,
+        slices: slices,
+        byKey: byKey
+      };
+    }
+
+    const rawDeg = {};
+    const visDeg = {};
+    const flooredMap = {};
+    let domKey = activeKeys[0];
+    let domRaw = -1;
+    let borrowed = 0;
+    let anyFloored = false;
+
+    activeKeys.forEach(function (key) {
+      const rd = (txByKey[key] / total) * 360;
+      rawDeg[key] = rd;
+      if (rd > domRaw) {
+        domRaw = rd;
+        domKey = key;
+      }
+      if (rd < minSliceDeg) {
+        visDeg[key] = minSliceDeg;
+        flooredMap[key] = true;
+        borrowed += (minSliceDeg - rd);
+        anyFloored = true;
+      } else {
+        visDeg[key] = rd;
+        flooredMap[key] = false;
+      }
+    });
+
+    if (borrowed > 0) {
+      if (visDeg[domKey] - borrowed >= minSliceDeg) {
+        visDeg[domKey] -= borrowed;
+      } else {
+        const donors = activeKeys.filter(function (k) { return !flooredMap[k] && visDeg[k] > minSliceDeg; });
+        const slack = donors.reduce(function (acc, k) { return acc + (visDeg[k] - minSliceDeg); }, 0);
+        if (slack > 0) {
+          donors.forEach(function (k) {
+            const share = (visDeg[k] - minSliceDeg) / slack;
+            visDeg[k] -= Math.min(visDeg[k] - minSliceDeg, borrowed * share);
+          });
+        }
+      }
+    }
+
+    let curAng = -Math.PI / 2;
+    order.forEach(function (key) {
+      const pal = HERO_BLUE_PALETTE.sources[key];
+      const v = txByKey[key];
+      const pct = (v / total) * 100;
+      if (v <= 0) {
+        const hiddenSlice = {
+          key: key,
+          tx: 0,
+          pct: 0,
+          deg: 0,
+          rawDeg: 0,
+          floored: false,
+          d: '',
+          midAngle: curAng,
+          popDx: 0,
+          popDy: 0,
+          visible: false,
+          fill: pal.fill,
+          hi: pal.hi,
+          ink: pal.ink
+        };
+        slices.push(hiddenSlice);
+        byKey[key] = hiddenSlice;
+        return;
+      }
+      const deg = visDeg[key];
+      const sweepRad = (deg * Math.PI) / 180;
+      const midAngle = curAng + sweepRad / 2;
+      const d = arcPath(curAng, sweepRad);
+      const popDx = Number((Math.cos(midAngle) * popDist).toFixed(2));
+      const popDy = Number((Math.sin(midAngle) * popDist).toFixed(2));
+      curAng += sweepRad;
+      const slice = {
+        key: key,
+        tx: v,
+        pct: pct,
+        deg: deg,
+        rawDeg: rawDeg[key],
+        floored: Boolean(flooredMap[key]),
+        d: d,
+        midAngle: midAngle,
+        popDx: popDx,
+        popDy: popDy,
+        visible: true,
+        fill: pal.fill,
+        hi: pal.hi,
+        ink: pal.ink
+      };
+      slices.push(slice);
+      byKey[key] = slice;
+    });
+
+    return {
+      total: total,
+      anyFloored: anyFloored,
+      empty: false,
+      minSliceDeg: minSliceDeg,
+      cx: cx,
+      cy: cy,
+      rOut: rOut,
+      rIn: rIn,
+      slices: slices,
+      byKey: byKey
+    };
+  }
+
+  function renderHeroDayPieSvg(dayData, opts) {
+    const o = opts || {};
+    const lang = o.lang || 'en';
+    const isDe = lang === 'de';
+    const cfg = resolveHeroSourceConfig(o);
+    const data = (dayData && typeof dayData === 'object') ? dayData : {};
+    const arcs = computeHeroDonutArcs(data, o);
+
+    const srcLabels = {
+      hft: 'HFT & Oracles',
+      defi: isDe ? 'DeFi, Bridge & Nativ' : 'DeFi, Bridge & Native',
+      rwp: isDe ? 'Real-World-Projekte' : 'Real-World Projects',
+      fw: 'IOTA Frameworks'
+    };
+
+    const kicker = o.kicker != null
+      ? String(o.kicker)
+      : (cfg.isOrganicScale ? (isDe ? 'ORGANISCH' : 'ORGANIC') : (isDe ? 'BEZAHL-TX' : 'PAID TX'));
+
+    let valText = '';
+    if (o.valText != null) {
+      valText = String(o.valText);
+    } else if (arcs.total <= 0) {
+      valText = '0 TX';
+    } else if (arcs.total >= 1e6) {
+      valText = (arcs.total / 1e6).toFixed(2) + 'M';
+    } else if (arcs.total >= 10000) {
+      valText = fmtCompactAxis(arcs.total);
+    } else {
+      valText = fmtInt(arcs.total);
+    }
+
+    let subText = '';
+    let subFill = o.subFill || '#1E40AF';
+    if (o.sub != null) {
+      subText = String(o.sub);
+    } else if (data.avg7DeltaPct != null && Number.isFinite(Number(data.avg7DeltaPct))) {
+      const d7 = Number(data.avg7DeltaPct);
+      const sign = d7 >= 0 ? '+' : '';
+      subText = sign + d7.toFixed(1) + '% ' + (isDe ? '7T' : '7D');
+      if (!o.subFill) subFill = d7 >= 0 ? '#1E40AF' : '#475569';
+    }
+
+    const focusAttr = o.focusSource ? (' data-focus-source="' + escAttr(o.focusSource) + '"') : '';
+    const ariaLabel = o.ariaLabel || (isDe
+      ? ('Tagesaufteilung bezahlter Transaktionen' + (data.d ? (' (' + data.d + ')') : ''))
+      : ('Daily Paid Transactions Breakdown' + (data.d ? (' (' + data.d + ')') : '')));
+
+    let slicesHtml = '';
+    arcs.slices.forEach(function (s) {
+      const pctDisp = s.pct > 0 && s.pct < 0.01 ? '<0.01%' : (s.pct.toFixed(2) + '%');
+      const sliceVal = fmtCompactAxis(s.tx) + ' TX (' + pctDisp + ')';
+      slicesHtml +=
+        '<path id="hero-pie-slice-' + escAttr(s.key) + '"' +
+          ' class="hero-pie-slice donut-slice"' +
+          ' data-source-key="' + escAttr(s.key) + '"' +
+          ' data-visible="' + (s.visible ? '1' : '0') + '"' +
+          ' data-tx="' + Math.round(s.tx) + '"' +
+          ' data-pct="' + s.pct.toFixed(2) + '"' +
+          ' data-slice-label="' + escAttr(srcLabels[s.key] || s.key) + '"' +
+          ' data-slice-val="' + escAttr(sliceVal) + '"' +
+          ' data-slice-pct="' + escAttr(pctDisp) + '"' +
+          ' data-pop-dx="' + s.popDx + '"' +
+          ' data-pop-dy="' + s.popDy + '"' +
+          ' d="' + escAttr(s.d) + '"' +
+          ' fill="' + s.fill + '"' +
+          ' stroke="#FFFFFF" stroke-width="1.5" stroke-linejoin="round"/>';
+    });
+
+    const trackStroke = arcs.empty ? HERO_BLUE_PALETTE.emptyRing : HERO_BLUE_PALETTE.track;
+
+    return (
+      '<svg class="hero-pie-svg chart-svg" viewBox="0 0 200 200" width="100%" role="img" aria-label="' + escAttr(ariaLabel) + '"' +
+        focusAttr +
+        ' data-any-floored="' + (arcs.anyFloored ? '1' : '0') + '"' +
+        ' data-empty="' + (arcs.empty ? '1' : '0') + '">' +
+        '<circle id="hero-pie-track" cx="100" cy="100" r="74.5" fill="none" stroke="' + trackStroke + '" stroke-width="23"/>' +
+        '<g class="hero-pie-slices">' + slicesHtml + '</g>' +
+        '<text id="hero-pie-center-kicker" x="100" y="78" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="14.5" font-weight="600" fill="#52525B" paint-order="stroke" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round">' + escText(kicker) + '</text>' +
+        '<text id="hero-pie-center-val" x="100" y="104" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="21" font-weight="600" fill="#000000" paint-order="stroke" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round">' + escText(valText) + '</text>' +
+        '<text id="hero-pie-center-sub" x="100" y="124" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="14.5" font-weight="500" fill="' + subFill + '" paint-order="stroke" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round">' + escText(subText) + '</text>' +
+      '</svg>'
+    );
+  }
+
+  function getHeroActivitySeries(snapshot, opts) {
+    const o = opts || {};
+    const lang = o.lang || 'en';
+    const isDe = lang === 'de';
+    const snap = (snapshot && typeof snapshot === 'object') ? snapshot : {};
+    const sh = snap.sentio_historical || {};
+    const partialDay = (sh.partial_today_utc && sh.partial_today_utc.date_utc) || '';
+    const hw = resolveHeroWindowSpec(o, '90d', isDe);
+    const cfg = resolveHeroSourceConfig(o);
+
+    const vp = getChartViewport(o, {
+      deskW: 900, deskH: 490, deskPadL: 56, deskPadR: 62, deskPadT: 54, deskPadB: 34, deskYSteps: 3,
+      mobH: 246, mobPadL: 8, mobPadR: 8, mobPadT: 58, mobPadB: 26, mobInsetY: true, mobHeader: true, dualY: true, mobYSteps: 3
+    });
+    const isMob = vp.mobile;
+    const W = vp.w;
+    const H = vp.h;
+    const padL = vp.padL;
+    const padR = vp.padR;
+    const padT = vp.padT;
+    const padB = vp.padB;
+    const plotW = vp.plotW;
+    const plotH = vp.plotH;
+    const baseY = padT + plotH;
+    const railY = isMob ? 27 : 33;
+    const steps = 3;
+
+    const allDays = (Array.isArray(sh.daily_activity_all) ? sh.daily_activity_all : []).filter(function (r) {
+      return r && r.d && (!partialDay || r.d !== partialDay);
+    });
+    const rows = (hw.days && allDays.length > hw.days) ? allDays.slice(-hw.days) : allDays;
+    const startIdxAll = Math.max(0, allDays.length - rows.length);
+    const n = rows.length;
+
+    function rowActiveTx(r) {
+      const rh = Math.max(0, Number(r.hft || 0));
+      const rd = Math.max(0, Number(r.defi || 0));
+      const rr = Math.max(0, Number(r.rwp || 0));
+      const rf = Math.max(0, Number(r.fw || 0));
+      if (cfg.allEnabled) return Math.max(rh + rd + rr + rf, Number(r.ptb || 0));
+      return (cfg.enabled.hft ? rh : 0) +
+        (cfg.enabled.defi ? rd : 0) +
+        (cfg.enabled.rwp ? rr : 0) +
+        (cfg.enabled.fw ? rf : 0);
+    }
+
+    if (!n) {
+      return {
+        windowKey: hw.key,
+        windowTag: hw.tag,
+        windowShortTag: hw.shortTag,
+        scope: cfg.scope,
+        isOrganicScale: cfg.isOrganicScale,
+        enabled: cfg.enabled,
+        allEnabled: cfg.allEnabled,
+        lang: lang,
+        mobile: isMob,
+        vp: vp,
+        w: W,
+        h: H,
+        padL: padL,
+        padR: padR,
+        padT: padT,
+        padB: padB,
+        plotW: plotW,
+        plotH: plotH,
+        plotB: baseY,
+        railY: railY,
+        slotW: plotW,
+        barW: 8,
+        spotBandW: 12,
+        pillW: isMob ? 62 : 74,
+        pillH: isMob ? 17 : 22,
+        pillY: railY - (isMob ? 8.5 : 11),
+        ySteps: steps,
+        maxY: 3,
+        maxBurn: 3,
+        selectedDayIdx: -1,
+        peakIdx: -1,
+        peakTx: 0,
+        totalTx: 0,
+        totalFullPtb: 0,
+        totalBurn: 0,
+        sums: { hft: 0, defi: 0, rwp: 0, fw: 0 },
+        pts: []
+      };
+    }
+
+    let cumGas = 0;
+    let fullCumGas = 0;
+    let sumHft = 0;
+    let sumDefi = 0;
+    let sumRwp = 0;
+    let sumFw = 0;
+    let sumActiveTx = 0;
+    let sumFullPtb = 0;
+    let peakIdx = 0;
+    let peakTx = -1;
+
+    const rawPts = rows.map(function (r, idx) {
+      const hft = Math.max(0, Number(r.hft || 0));
+      const defi = Math.max(0, Number(r.defi || 0));
+      const rwp = Math.max(0, Number(r.rwp || 0));
+      const fw = Math.max(0, Number(r.fw || 0));
+      const hftG = Math.max(0, Number(r.hft_g || 0));
+      const defiG = Math.max(0, Number(r.defi_g || 0));
+      const rwpG = Math.max(0, Number(r.rwp_g || 0));
+      const fwG = Math.max(0, Number(r.fw_g || 0));
+      const fullPtb = Math.max(hft + defi + rwp + fw, Number(r.ptb || 0));
+      const fullGas = Math.max(0, Number(r.gas || 0));
+      const sys = Math.max(0, Number(r.sys || 0));
+
+      const activeTx = rowActiveTx(r);
+      const activeGas = cfg.allEnabled
+        ? fullGas
+        : (cfg.enabled.hft ? hftG : 0) +
+          (cfg.enabled.defi ? defiG : 0) +
+          (cfg.enabled.rwp ? rwpG : 0) +
+          (cfg.enabled.fw ? fwG : 0);
+
+      cumGas += activeGas;
+      fullCumGas += fullGas;
+      sumHft += hft;
+      sumDefi += defi;
+      sumRwp += rwp;
+      sumFw += fw;
+      sumActiveTx += activeTx;
+      sumFullPtb += fullPtb;
+
+      if (activeTx > peakTx) {
+        peakTx = activeTx;
+        peakIdx = idx;
+      }
+
+      const gi = startIdxAll + idx;
+      let prevSum = 0;
+      let prevCnt = 0;
+      for (let k = Math.max(0, gi - 7); k < gi; k++) {
+        prevSum += rowActiveTx(allDays[k]);
+        prevCnt++;
+      }
+      const prevAvg = prevCnt > 0 ? (prevSum / prevCnt) : 0;
+      const avg7DeltaPct = prevAvg > 0 ? Number((((activeTx / prevAvg) - 1) * 100).toFixed(1)) : null;
+
+      return {
+        idx: idx,
+        d: r.d,
+        weekday: getWeekdayTag(r.d, lang),
+        labelShort: fmtHeroDayShort(r.d, false, isDe),
+        labelFull: formatDateWithWeekday(r.d, lang),
+        ptb: fullPtb,
+        activeTx: activeTx,
+        hft: hft,
+        defi: defi,
+        rwp: rwp,
+        fw: fw,
+        hft_g: hftG,
+        defi_g: defiG,
+        rwp_g: rwpG,
+        fw_g: fwG,
+        gas: activeGas,
+        fullGas: fullGas,
+        cumGas: cumGas,
+        fullCumGas: fullCumGas,
+        sys: sys,
+        avg7DeltaPct: avg7DeltaPct
+      };
+    });
+
+    const maxPlotTx = Math.max.apply(null, rawPts.map(function (p) { return p.activeTx; }).concat([cfg.isOrganicScale ? 30 : 900]));
+    const yMaxTx = niceCeilingDiv3(Math.max(maxPlotTx * 1.06, cfg.isOrganicScale ? 30 : 900));
+    const yMaxGas = niceCeilingDiv3(Math.max(cumGas * 1.08, 3));
+
+    const slotW = plotW / n;
+    const barW = isMob
+      ? (n <= 35 ? Math.max(4.5, Math.min(13, slotW * 0.68)) : n <= 100 ? Math.max(2.1, slotW * 0.74) : Math.max(1.0, slotW * 0.85))
+      : (n <= 35 ? Math.max(9, Math.min(20, slotW * 0.66))
+        : n <= 100 ? Math.max(4.5, Math.min(9.5, slotW * 0.72))
+        : n <= 200 ? Math.max(2.4, slotW * 0.76)
+        : Math.max(1.1, slotW * 0.86));
+
+    const spotBandW = Math.min(plotW, isMob ? Math.max(barW + 4, slotW + 1) : Math.max(barW + 7, slotW + 2));
+    const pillW = isMob ? 62 : 74;
+    const pillH = isMob ? 17 : 22;
+    const pillY = railY - pillH / 2;
+
+    function xPos(i) { return n === 1 ? padL + plotW / 2 : padL + (i + 0.5) * slotW; }
+    function yTx(v) { return padT + (1 - Math.max(0, v) / yMaxTx) * plotH; }
+    function yGas(v) { return padT + (1 - Math.max(0, v) / yMaxGas) * plotH; }
+
+    const minOrgH = cfg.isOrganicScale ? 1.0 : 1.8;
+
+    const pts = rawPts.map(function (p, i) {
+      const cx = xPos(i);
+      const totH = p.activeTx > 0 ? Math.max(1.2, baseY - yTx(p.activeTx)) : 0;
+      let hRwp = (cfg.enabled.rwp && p.rwp > 0) ? Math.max(minOrgH, (p.rwp / yMaxTx) * plotH) : 0;
+      let hFw = (cfg.enabled.fw && p.fw > 0) ? Math.max(minOrgH, (p.fw / yMaxTx) * plotH) : 0;
+      let hDefi = (cfg.enabled.defi && p.defi > 0) ? Math.max(minOrgH, (p.defi / yMaxTx) * plotH) : 0;
+      let hHft = 0;
+
+      if (totH <= 0) {
+        hRwp = 0;
+        hFw = 0;
+        hDefi = 0;
+        hHft = 0;
+      } else if (cfg.enabled.hft && p.hft > 0) {
+        const orgSum = hRwp + hFw + hDefi;
+        if (orgSum > totH) {
+          const sc = totH / orgSum;
+          hRwp *= sc;
+          hFw *= sc;
+          hDefi *= sc;
+        }
+        hHft = Math.max(0, totH - (hRwp + hFw + hDefi));
+      } else {
+        const orgSum = hRwp + hFw + hDefi;
+        if (orgSum > totH && orgSum > 0) {
+          const excess = orgSum - totH;
+          const heights = [
+            { k: 'rwp', h: hRwp },
+            { k: 'fw', h: hFw },
+            { k: 'defi', h: hDefi }
+          ].sort(function (a, b) { return b.h - a.h; });
+          if (heights[0].h - excess >= minOrgH) {
+            heights[0].h -= excess;
+            heights.forEach(function (item) {
+              if (item.k === 'rwp') hRwp = item.h;
+              else if (item.k === 'fw') hFw = item.h;
+              else hDefi = item.h;
+            });
+          } else {
+            const sc = totH / orgSum;
+            hRwp *= sc;
+            hFw *= sc;
+            hDefi *= sc;
+          }
+        }
+      }
+
+      let curY = baseY;
+      const segs = {};
+      if (hRwp > 0) {
+        curY -= hRwp;
+        segs.rwp = { y: Number(curY.toFixed(2)), h: Number(hRwp.toFixed(2)) };
+      }
+      if (hFw > 0) {
+        curY -= hFw;
+        segs.fw = { y: Number(curY.toFixed(2)), h: Number(hFw.toFixed(2)) };
+      }
+      if (hDefi > 0) {
+        curY -= hDefi;
+        segs.defi = { y: Number(curY.toFixed(2)), h: Number(hDefi.toFixed(2)) };
+      }
+      if (hHft > 0) {
+        curY -= hHft;
+        segs.hft = { y: Number(curY.toFixed(2)), h: Number(hHft.toFixed(2)) };
+      }
+
+      const barTopY = Number(Math.max(padT, curY).toFixed(2));
+      const burnY = Number(yGas(p.cumGas).toFixed(2));
+      const spotBandX = Number(Math.max(padL, Math.min(W - padR - spotBandW, cx - spotBandW / 2)).toFixed(2));
+      const pillX = Number(Math.max(padL, Math.min(W - padR - pillW, cx - pillW / 2)).toFixed(2));
+      const diamondY = Number(Math.max(railY + (isMob ? 11.5 : 14.5), barTopY - (isMob ? 5 : 6.5)).toFixed(2));
+
+      p.cx = Number(cx.toFixed(2));
+      p.slotW = Number(slotW.toFixed(3));
+      p.barW = Number(barW.toFixed(2));
+      p.barTopY = barTopY;
+      p.burnY = burnY;
+      p.spotBandX = spotBandX;
+      p.pillX = pillX;
+      p.diamondY = diamondY;
+      p.segs = segs;
+      return p;
+    });
+
+    const rawSel = o.selectedDayIdx != null ? Number(o.selectedDayIdx) : (n - 1);
+    const selIdx = Number.isFinite(rawSel) ? Math.max(0, Math.min(n - 1, Math.round(rawSel))) : (n - 1);
+
+    return {
+      windowKey: hw.key,
+      windowTag: hw.tag,
+      windowShortTag: hw.shortTag,
+      scope: cfg.scope,
+      isOrganicScale: cfg.isOrganicScale,
+      enabled: cfg.enabled,
+      allEnabled: cfg.allEnabled,
+      lang: lang,
+      mobile: isMob,
+      vp: vp,
+      w: W,
+      h: H,
+      padL: padL,
+      padR: padR,
+      padT: padT,
+      padB: padB,
+      plotW: plotW,
+      plotH: plotH,
+      plotB: baseY,
+      railY: railY,
+      slotW: Number(slotW.toFixed(3)),
+      barW: Number(barW.toFixed(2)),
+      spotBandW: Number(spotBandW.toFixed(2)),
+      pillW: pillW,
+      pillH: pillH,
+      pillY: Number(pillY.toFixed(1)),
+      ySteps: steps,
+      maxY: yMaxTx,
+      maxBurn: yMaxGas,
+      selectedDayIdx: selIdx,
+      peakIdx: peakIdx,
+      peakTx: peakTx,
+      totalTx: sumActiveTx,
+      totalFullPtb: sumFullPtb,
+      totalBurn: cumGas,
+      sums: { hft: sumHft, defi: sumDefi, rwp: sumRwp, fw: sumFw },
+      pts: pts
+    };
+  }
+
+  /* ------------------------------------------------------------------------
+     12. Wave-7B / Wave-10 Interactive Overview Hero Chart
+         'activity90d': Flagship Swiss Monolith Blue Stacked Bar + Optical
+         Spotlight & Bridge Instrument (desktop 900x440, mobile <=400x236).
+         Other 4 lenses: panoramic gallery SVG (1080x215 desktop, <=396 mobile).
          Supports BOTH (lens, snapshot, opts) and (containerEl, lens, snapshot, opts).
          5 live lenses:
            'activity90d' (default) | 'realworld' | 'monetary' | 'defi' | 'exchanges'
@@ -9441,182 +10192,295 @@
     }
 
     /* ======================================================================
-       LENS 1: 'activity90d' (DEFAULT — Phase-4 R03-C Winner; Wave-8 Multi-Horizon)
-       Stacked Fee-Paying Activity (excl. consensus noise) + Cumulative Gas Burn
-       Supports opts.window: '30d' | '90d' (default) | '180d' | 'all'
+       LENS 1: 'activity90d' (DEFAULT — Wave-10 Flagship Swiss Monolith Blue)
+       4-Layer Stacked Paid Activity + Cumulative Gas Burn + Optical Bridge
+       Supports opts.window ('30d'|'90d'|'180d'|'all'), opts.scope ('all'|'organic'),
+       opts.enabled ({hft,defi,rwp,fw}), opts.selectedDayIdx (0..n-1)
        ====================================================================== */
     if (lens === 'activity90d') {
-      const hw = resolveHeroWindow('90d');
-      const allDays = (Array.isArray(sh.daily_activity_all) ? sh.daily_activity_all : []).filter(function (r) {
-        return r && r.d && (!partialDay || r.d !== partialDay);
-      });
-      const rows = (hw.days && allDays.length > hw.days) ? allDays.slice(-hw.days) : allDays;
-      const titlePrefix = hw.key === 'all'
-        ? (isDe ? ('GESAMT (' + rows.length + 'T)') : ('ALL-TIME (' + rows.length + 'D)'))
-        : hw.tag;
-      const title = isDe
-        ? (titlePrefix + ' GEBÜHRENPFLICHTIGE AKTIVITÄT (OHNE KONSENS-RAUSCHEN) & GAS-BURN')
-        : (titlePrefix + ' FEE-PAYING ACTIVITY (EXCL. CONSENSUS NOISE) & GAS BURN');
-      if (!rows.length) return renderHeroEmpty(title);
-
-      let cumGas = 0;
-      let sumHft = 0;
-      let sumDefi = 0;
-      let sumRw = 0;
-      let peakIdx = 0;
-      let peakPtb = -1;
-      const pts = rows.map(function (r, idx) {
-        const hft = Math.max(0, Number(r.hft || 0));
-        const defi = Math.max(0, Number(r.defi || 0));
-        const rwp = Math.max(0, Number(r.rwp || 0));
-        const fw = Math.max(0, Number(r.fw || 0));
-        const rw = rwp + fw;
-        const ptb = Math.max(hft + defi + rw, Number(r.ptb || 0));
-        const gas = Math.max(0, Number(r.gas || 0));
-        cumGas += gas;
-        sumHft += hft;
-        sumDefi += defi;
-        sumRw += rw;
-        if (ptb > peakPtb) { peakPtb = ptb; peakIdx = idx; }
-        return { d: r.d, hft: hft, defi: defi, rwp: rwp, fw: fw, rw: rw, ptb: ptb, gas: gas, cumGas: cumGas };
-      });
-
-      const padL = isMob ? 8 : 56;
-      const padR = isMob ? 8 : 64;
-      const padT = isMob ? 36 : 42;
-      const padB = isMob ? 26 : 28;
-      const plotW = W - padL - padR;
-      const plotH = H - padT - padB;
-      const baseY = padT + plotH;
+      const series = getHeroActivitySeries(snap, Object.assign({}, opts, { lang: lang }));
+      const aW = series.w;
+      const aH = series.h;
+      const aMob = series.mobile;
+      const padL = series.padL;
+      const padR = series.padR;
+      const padT = series.padT;
+      const plotW = series.plotW;
+      const plotH = series.plotH;
+      const baseY = series.plotB;
+      const railY = series.railY;
+      const pts = series.pts;
       const n = pts.length;
 
-      const maxPtb = Math.max.apply(null, pts.map(function (p) { return p.ptb; }).concat([1000]));
-      const steps = heroVp.ySteps;
-      const yMaxTx = niceCeilingSteps(maxPtb * 1.12, steps);
-      const yMaxGas = niceCeilingSteps(Math.max(cumGas * 1.14, 100), steps);
-      const slotW = plotW / n;
-      const barW = isMob
-        ? (n <= 35 ? Math.max(4.5, Math.min(14, slotW * 0.68)) : n <= 100 ? Math.max(2, slotW * 0.76) : Math.max(1.1, slotW * 0.85))
-        : (n <= 35 ? Math.max(8, Math.min(20, slotW * 0.66))
-          : n <= 100 ? Math.max(4.5, Math.min(10, slotW * 0.72))
-          : n <= 200 ? Math.max(2.5, slotW * 0.76)
-          : Math.max(1.2, slotW * 0.85));
-      function xPos(i) { return n === 1 ? padL + plotW / 2 : padL + (i + 0.5) * slotW; }
-      function yTx(v) { return padT + (1 - Math.max(0, v) / yMaxTx) * plotH; }
-      function yGas(v) { return padT + (1 - Math.max(0, v) / yMaxGas) * plotH; }
+      const titlePrefix = series.windowKey === 'all'
+        ? (isDe ? ('GESAMT (' + n + 'T)') : ('ALL-TIME (' + n + 'D)'))
+        : series.windowTag;
+      const title = series.isOrganicScale
+        ? (isDe
+            ? (titlePrefix + ' · ORGANISCHE BEZAHL-TX (OHNE HFT)')
+            : (titlePrefix + ' · ORGANIC PAID TX (EXCL. HFT)'))
+        : (isDe
+            ? (titlePrefix + ' · BEZAHL-TX & GAS-BURN')
+            : (titlePrefix + ' · PAID TX & GAS BURN'));
+
+      if (!n) {
+        const emptyMsg = isDe
+          ? 'Keine verifizierten Mainnet-Daten für diese Hero-Ansicht verfügbar.'
+          : 'No verified Mainnet data available for this hero lens.';
+        const exL = aMob ? 8 : 16;
+        const emptySvg =
+          '<svg class="chart-svg hero-interactive-svg hero-lens-activity90d" viewBox="0 0 ' + aW + ' ' + aH + '" role="img" aria-label="' + escAttr(title) + '">' +
+            '<text x="' + exL + '" y="18" font-family="IBM Plex Mono, monospace" font-size="' + (aMob ? '11.5' : '15') + '" font-weight="600" fill="#111827">' + escText(title) + '</text>' +
+            '<line x1="' + exL + '" y1="36" x2="' + (aW - exL) + '" y2="36" stroke="#EAEAEA" stroke-width="1"/>' +
+            '<text x="' + (aW / 2).toFixed(1) + '" y="' + (aH / 2 + 4).toFixed(1) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="' + (aMob ? '11.5' : '14') + '" fill="#737373">' + escText(emptyMsg) + '</text>' +
+          '</svg>';
+        if (container) container.innerHTML = emptySvg;
+        return emptySvg;
+      }
+
+      const selIdx = series.selectedDayIdx;
+      const selPt = pts[selIdx];
+      const steps = series.ySteps;
+      const yMaxTx = series.maxY;
+      const yMaxGas = series.maxBurn;
+      const slotW = series.slotW;
+      const barW = series.barW;
+
+      function xPosA(i) { return pts[i].cx; }
+      function yTxA(v) { return padT + (1 - Math.max(0, v) / yMaxTx) * plotH; }
 
       let svg = '';
+
+      // 1. Top Header (emitted first so ALL-mode day count & {burn} IOTA badge always lead svg.textContent)
+      const burnBadge = series.isOrganicScale
+        ? (fmtIotaShort(series.totalBurn) + (isDe ? (' ORG. BURN (' + series.windowShortTag + ')') : (' ORGANIC BURN (' + series.windowShortTag + ')')))
+        : (fmtIotaShort(series.totalBurn) + (isDe ? (' VERBRANNT (' + series.windowShortTag + ')') : (' BURNED (' + series.windowShortTag + ')')));
+
+      svg += '<g class="hero-svg-header">';
+      if (aMob) {
+        const mobLeft = series.windowKey === 'all'
+          ? (isDe ? ('GESAMT (' + n + 'T)') : ('ALL (' + n + 'D)'))
+          : ((series.isOrganicScale ? (isDe ? 'ORGANISCH · ' : 'ORGANIC · ') : (isDe ? 'BEZAHL-TX · ' : 'PAID TX · ')) + series.windowShortTag);
+        svg += svgMobHeader(
+          series.vp,
+          mobLeft,
+          fmtIotaShort(series.totalBurn) + ' BURN',
+          { y: 13, fs: 11.5, leftFill: '#111827', rightFill: HERO_BLUE_PALETTE.cobalt }
+        );
+      } else {
+        svg += '<text x="' + padL + '" y="15" font-family="IBM Plex Mono, monospace" font-size="15" font-weight="600" fill="#111827">' + escText(title) + '</text>';
+        svg += '<text x="' + (aW - padR) + '" y="15" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="15" font-weight="600" fill="' + HERO_BLUE_PALETTE.cobalt + '">' + escText(burnBadge) + '</text>';
+      }
+      svg += '</g>';
+
+      // 2. Spotlight Background Band (strictly behind bars & gridlines; single <rect> moves in O(1))
+      svg +=
+        '<g id="hero-spot-band-layer" class="hero-spot-band-layer" pointer-events="none">' +
+          '<rect id="hero-spot-band" x="' + selPt.spotBandX.toFixed(2) + '" y="' + padT + '" width="' + series.spotBandW.toFixed(2) + '" height="' + plotH + '" fill="' + HERO_BLUE_PALETTE.spotBand + '" fill-opacity="0.92" stroke="' + HERO_BLUE_PALETTE.spotRail + '" stroke-width="0.9"/>' +
+        '</g>';
+
+      // 3. Horizontal Gridlines & Desktop Dual Y-Axes (mobile inset Y-labels deferred above bars)
+      let insetYSvg = '';
+      svg += '<g class="hero-grid-layer">';
       for (let t = 0; t <= steps; t++) {
         const vt = (yMaxTx / steps) * t;
         const vg = (yMaxGas / steps) * t;
-        const y = yTx(vt);
-        svg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#18181B' : (isMob ? '#E2E2E2' : '#ECECEC')) + '" stroke-width="1"/>';
-        if (heroVp.insetY) {
-          svg += svgInsetYLabel(padL + 2, y, fmtCompactAxis(vt), { anchor: 'start', fill: t === 0 ? '#111827' : '#52525B', fs: heroVp.fsAxis });
-          svg += svgInsetYLabel(W - padR - 2, y, fmtCompactAxis(vg), { anchor: 'end', fill: t === 0 ? '#111827' : '#1E40AF', fs: heroVp.fsAxis });
+        const y = yTxA(vt);
+        const stroke = t === 0 ? '#18181B' : (aMob ? '#E2E2E2' : '#EAEAEA');
+        const sw = t === 0 ? '1.2' : '1';
+        svg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (aW - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + stroke + '" stroke-width="' + sw + '"/>';
+        if (series.vp.insetY) {
+          insetYSvg += svgInsetYLabel(padL + 2, y, fmtHeroAxisNum(vt), { anchor: 'start', fill: t === 0 ? '#111827' : '#52525B', fs: 11.5 });
+          insetYSvg += svgInsetYLabel(aW - padR - 2, y, fmtHeroAxisNum(vg), { anchor: 'end', fill: t === 0 ? '#111827' : HERO_BLUE_PALETTE.cobalt, fs: 11.5 });
         } else {
-          svg += '<text x="' + (padL - 8) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="' + (t === 0 ? '#111827' : '#737373') + '">' + fmtCompactAxis(vt) + '</text>';
-          svg += '<text x="' + (W - padR + 8) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="' + (t === 0 ? '#111827' : '#1E40AF') + '">' + fmtCompactAxis(vg) + '</text>';
+          svg += '<text x="' + (padL - 8) + '" y="' + (y + 5).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="14.5" fill="' + (t === 0 ? '#111827' : '#52525B') + '">' + escText(fmtHeroAxisNum(vt)) + '</text>';
+          svg += '<text x="' + (aW - padR + 8) + '" y="' + (y + 5).toFixed(1) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="14.5" fill="' + (t === 0 ? '#111827' : HERO_BLUE_PALETTE.cobalt) + '">' + escText(fmtHeroAxisNum(vg)) + '</text>';
         }
       }
-
-      const burnBadge = fmtIotaShort(cumGas) + (isDe ? (' VERBRANNT (' + hw.shortTag + ')') : (' BURNED (' + hw.shortTag + ')'));
-      if (isMob) {
-        svg += svgMobHeader(
-          heroVp,
-          (isDe ? 'AKTIVITÄT · ' : 'ACTIVITY · ') + hw.shortTag,
-          fmtIotaShort(cumGas) + ' BURN',
-          { leftFill: '#111827', rightFill: '#1E40AF' }
-        );
-      } else {
-        svg += '<text x="' + padL + '" y="15" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="#111827">' + escText(title) + '</text>';
-        svg += '<text x="' + (W - padR) + '" y="15" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="#1E40AF">' + escText(burnBadge) + '</text>';
-        svg += '<text x="' + padL + '" y="32" font-family="IBM Plex Mono, monospace" font-size="10.5">' +
-          '<tspan fill="#B45309" font-weight="600">' + escText('■ HFT & Oracles (' + fmtCompactAxis(sumHft) + ')') + '</tspan>   ' +
-          '<tspan fill="#0F766E" font-weight="600">' + escText('■ DeFi & Bridge (' + fmtCompactAxis(sumDefi) + ')') + '</tspan>   ' +
-          '<tspan fill="#15803D" font-weight="600">' + escText((isDe ? '■ Realwirtschaft & Frameworks (' : '■ Real World & Frameworks (') + fmtCompactAxis(sumRw) + ')') + '</tspan>   ' +
-          '<tspan fill="#1E40AF" font-weight="600">' + escText(isDe ? '━ Kumulierter Gas-Burn (IOTA)' : '━ Cumulative Gas Burn (IOTA)') + '</tspan>' +
-        '</text>';
+      if (!aMob) {
+        svg += '<text x="' + (aW - padR + 8) + '" y="' + (padT + 22) + '" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="14" font-weight="600" fill="' + HERO_BLUE_PALETTE.cobalt + '" fill-opacity="0.82">IOTA</text>';
       }
+      svg += '</g>';
 
-      // Stacked bars: bottom Emerald (RW+FW), middle Teal (DeFi), top Amber (HFT)
+      // 4. Exact 4-Layer Static <g> Bar Grouping (Bottom -> Top: rwp -> fw -> defi -> hft)
+      const useBarSep = !aMob && barW >= 3.5;
+      const sepAttr = useBarSep ? ' stroke="#FFFFFF" stroke-width="0.5"' : '';
+      const layerHtml = { rwp: '', fw: '', defi: '', hft: '' };
+      const stackKeys = HERO_BLUE_PALETTE.stackOrder;
+
       pts.forEach(function (p, i) {
-        const cx = xPos(i);
-        const bx = cx - barW / 2;
-        const totH = Math.max(0, baseY - yTx(p.ptb));
-        if (totH <= 0) return;
-
-        let hRw = p.rw > 0 ? Math.max(n > 200 ? 1.5 : 2, (p.rw / yMaxTx) * plotH) : 0;
-        let hDefi = p.defi > 0 ? Math.max(1.2, (p.defi / yMaxTx) * plotH) : 0;
-        if (hRw + hDefi > totH) {
-          const scale = totH / (hRw + hDefi);
-          hRw *= scale;
-          hDefi *= scale;
-        }
-        const hHft = Math.max(0, totH - hRw - hDefi);
-
-        let curY = baseY;
-        if (hRw > 0) {
-          curY -= hRw;
-          svg += '<rect x="' + bx.toFixed(1) + '" y="' + curY.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + hRw.toFixed(1) + '" fill="#15803D" fill-opacity="0.92"/>';
-        }
-        if (hDefi > 0) {
-          curY -= hDefi;
-          svg += '<rect x="' + bx.toFixed(1) + '" y="' + curY.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + hDefi.toFixed(1) + '" fill="#0F766E" fill-opacity="0.86"/>';
-        }
-        if (hHft > 0) {
-          curY -= hHft;
-          svg += '<rect x="' + bx.toFixed(1) + '" y="' + curY.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + hHft.toFixed(1) + '" fill="#B45309" fill-opacity="0.68"/>';
-        }
+        const bx = (p.cx - barW / 2).toFixed(2);
+        const bwStr = barW.toFixed(2);
+        const isSel = i === selIdx;
+        stackKeys.forEach(function (key) {
+          const seg = p.segs[key];
+          if (!seg || seg.h <= 0) return;
+          const pal = HERO_BLUE_PALETTE.sources[key];
+          const cls = 'hero-bar-seg hero-bar-' + key + (isSel ? ' is-selected-bar' : '');
+          layerHtml[key] +=
+            '<rect class="' + cls + '" data-day-idx="' + i + '" data-source-key="' + key + '" x="' + bx + '" y="' + seg.y.toFixed(2) + '" width="' + bwStr + '" height="' + seg.h.toFixed(2) + '" fill="' + pal.fill + '" opacity="0.88"' + sepAttr + '/>';
+        });
       });
 
-      // Ascending Cobalt cumulative gas burn curve
-      const gasStr = pts.map(function (p, i) { return xPos(i).toFixed(1) + ',' + yGas(p.cumGas).toFixed(1); }).join(' ');
+      stackKeys.forEach(function (key) {
+        svg += '<g class="hero-layer hero-layer-' + key + '" data-source-key="' + key + '">' + layerHtml[key] + '</g>';
+      });
+
+      // 5. Cumulative Gas Burn Curve (#07142E 2.4px over 4.4px #FFFFFF halo) + Active Node (#hero-burn-dot)
+      const gasStr = pts.map(function (p) { return p.cx.toFixed(1) + ',' + p.burnY.toFixed(1); }).join(' ');
+      svg += '<g id="hero-burn-layer" class="hero-burn-layer" pointer-events="none">';
       if (n >= 2) {
-        svg += '<polyline fill="none" stroke="#FFFFFF" stroke-width="4.2" points="' + gasStr + '"/>';
-        svg += '<polyline fill="none" stroke="#1E40AF" stroke-width="' + swBoost(2.2, heroVp) + '" points="' + gasStr + '"/>';
+        svg += '<polyline id="hero-burn-halo" class="hero-burn-curve" fill="none" stroke="#FFFFFF" stroke-width="4.4" stroke-linejoin="round" stroke-linecap="round" points="' + gasStr + '"/>';
+        svg += '<polyline id="hero-burn-path" class="hero-burn-curve" fill="none" stroke="' + HERO_BLUE_PALETTE.burn + '" stroke-width="' + swBoost(2.4, series.vp) + '" stroke-linejoin="round" stroke-linecap="round" points="' + gasStr + '"/>';
       }
-      const lastPt = pts[n - 1];
-      svg += '<rect x="' + (xPos(n - 1) - 3.5).toFixed(1) + '" y="' + (yGas(lastPt.cumGas) - 3.5).toFixed(1) + '" width="7" height="7" fill="#1E40AF" stroke="#FFFFFF" stroke-width="1.2"/>';
+      svg += '<rect id="hero-burn-dot" x="' + (selPt.cx - 3.5).toFixed(1) + '" y="' + (selPt.burnY - 3.5).toFixed(1) + '" width="7" height="7" fill="' + HERO_BLUE_PALETTE.cobalt + '" stroke="#FFFFFF" stroke-width="1.5"/>';
+      svg += '</g>';
 
+      // 5B. Mobile Inset Y-Labels painted ABOVE bars & burn curve with crisp white stroke halo
+      if (insetYSvg) {
+        svg += '<g class="hero-inset-y-layer" pointer-events="none">' + insetYSvg + '</g>';
+      }
+
+      // 6. Subtle Curved Swiss Editorial Ink Annotation (Desktop >= 900px, collision-guarded)
+      if (!aMob && n >= 5 && series.peakTx > 0) {
+        const pk = pts[series.peakIdx];
+        const onRightHalf = pk.cx > (padL + plotW * 0.55);
+        const pkLabel = series.isOrganicScale
+          ? ((isDe ? 'Organik-Spitze: ' : 'Organic peak: ') + fmtHeroAxisNum(pk.activeTx) + ' (' + pk.labelShort + ')')
+          : ((isDe ? 'Spitze: ' : 'Peak: ') + fmtHeroAxisNum(pk.activeTx) + ' (' + pk.labelShort + ')');
+        const tipX = onRightHalf
+          ? Math.max(padL + 12, pk.cx - barW / 2 - 5)
+          : Math.min(aW - padR - 12, pk.cx + barW / 2 + 5);
+        const tipY = Math.max(padT + 14, Math.min(baseY - 26, pk.barTopY + 12));
+        const lblX = onRightHalf
+          ? Math.max(padL + 190, tipX - 66)
+          : Math.min(aW - padR - 190, tipX + 62);
+        const lblY = Math.max(padT + 26, Math.min(padT + 84, tipY + 4));
+        const ctrlX = (lblX + tipX) / 2;
+        const ctrlY = Math.max(padT + 8, Math.min(lblY, tipY) - 16);
+        const startX = onRightHalf ? (lblX + 6) : (lblX - 6);
+        const startY = lblY - 4;
+        const anchor = onRightHalf ? 'end' : 'start';
+        svg +=
+          '<g id="hero-ink-callout" class="hero-ink-callout" data-peak-idx="' + series.peakIdx + '" data-peak-cx="' + pk.cx.toFixed(1) + '" pointer-events="none">' +
+            '<path d="M ' + startX.toFixed(1) + ' ' + startY.toFixed(1) + ' Q ' + ctrlX.toFixed(1) + ' ' + ctrlY.toFixed(1) + ' ' + tipX.toFixed(1) + ' ' + tipY.toFixed(1) + '" fill="none" stroke="#525252" stroke-width="1.15" stroke-linecap="round"/>' +
+            '<circle cx="' + tipX.toFixed(1) + '" cy="' + tipY.toFixed(1) + '" r="2.2" fill="#FFFFFF" stroke="#525252" stroke-width="1.15"/>' +
+            '<text x="' + lblX.toFixed(1) + '" y="' + lblY.toFixed(1) + '" text-anchor="' + anchor + '" font-family="IBM Plex Sans, sans-serif" font-size="14" font-weight="500" fill="#525252" paint-order="stroke" stroke="#FFFFFF" stroke-width="3.5" stroke-linejoin="round">' + escText(pkLabel) + '</text>' +
+          '</g>';
+      }
+
+      // 7. Dedicated Foreground #hero-active-spotlight Layer (STRICTLY SEPARATE from .chart-hit.is-active!)
+      const pillW = series.pillW;
+      const pillH = series.pillH;
+      const pillY = series.pillY;
+      const pillBottomY = pillY + pillH;
+      const stemY1 = Math.min(baseY, Math.max(pillBottomY, selPt.diamondY));
+      const dR = aMob ? 3.8 : 4.5;
+      const dPts = [
+        selPt.cx.toFixed(1) + ',' + (selPt.diamondY - dR).toFixed(1),
+        (selPt.cx + dR).toFixed(1) + ',' + selPt.diamondY.toFixed(1),
+        selPt.cx.toFixed(1) + ',' + (selPt.diamondY + dR).toFixed(1),
+        (selPt.cx - dR).toFixed(1) + ',' + selPt.diamondY.toFixed(1)
+      ].join(' ');
+      const pillRightX = selPt.pillX + pillW;
+
+      svg += '<g id="hero-active-spotlight" class="hero-active-spotlight" pointer-events="none">';
+      svg += '<line id="hero-spot-cap" x1="' + (selPt.cx - barW / 2).toFixed(1) + '" y1="' + selPt.barTopY.toFixed(1) + '" x2="' + (selPt.cx + barW / 2).toFixed(1) + '" y2="' + selPt.barTopY.toFixed(1) + '" stroke="' + HERO_BLUE_PALETTE.burn + '" stroke-width="1.5"/>';
+      svg += '<line id="hero-spot-stem" x1="' + selPt.cx.toFixed(1) + '" y1="' + stemY1.toFixed(1) + '" x2="' + selPt.cx.toFixed(1) + '" y2="' + pillBottomY.toFixed(1) + '" stroke="' + HERO_BLUE_PALETTE.cobalt + '" stroke-width="1.25" stroke-dasharray="3 2.5"/>';
+      svg += '<polygon id="hero-spot-diamond" points="' + dPts + '" fill="' + HERO_BLUE_PALETTE.cobalt + '" stroke="#FFFFFF" stroke-width="1.2"/>';
+      if (!aMob) {
+        svg += '<line id="hero-bridge-line" x1="' + pillRightX.toFixed(1) + '" y1="' + railY + '" x2="' + (aW - 6).toFixed(1) + '" y2="' + railY + '" stroke="' + HERO_BLUE_PALETTE.cobalt + '" stroke-width="1.6"/>';
+        svg += '<polygon id="hero-bridge-arrow" points="' + (aW - 7) + ',' + (railY - 4) + ' ' + aW + ',' + railY + ' ' + (aW - 7) + ',' + (railY + 4) + '" fill="' + HERO_BLUE_PALETTE.cobalt + '"/>';
+      }
+      svg +=
+        '<g id="hero-spot-pill" transform="translate(' + selPt.pillX.toFixed(1) + ', ' + pillY.toFixed(1) + ')">' +
+          '<rect id="hero-spot-pill-rect" x="0" y="0" width="' + pillW + '" height="' + pillH + '" fill="' + HERO_BLUE_PALETTE.cobalt + '"/>' +
+          '<text id="hero-spot-pill-text" x="' + (pillW / 2).toFixed(1) + '" y="' + (aMob ? '12.5' : '15.5') + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="' + (aMob ? '11.5' : '14') + '" font-weight="600" fill="#FFFFFF">' + escText(selPt.labelShort) + '</text>' +
+        '</g>';
+      svg += '</g>';
+
+      // 8. X-Axis Ticks (0 overlaps across 30D/90D/180D/ALL in EN & DE)
       const showYr = n > 190;
-      const actTicks = isMob ? pickMobileXTicks(n, xPos, heroVp, 76) : pickSpacedTicks(n, xPos, 108);
+      const actTicks = aMob ? pickMobileXTicks(n, xPosA, series.vp, 78) : pickSpacedTicks(n, xPosA, 118);
+      svg += '<g class="hero-xaxis-layer">';
       actTicks.forEach(function (i) {
-        const cx = xPos(i);
-        svg += '<line x1="' + cx.toFixed(1) + '" y1="' + baseY + '" x2="' + cx.toFixed(1) + '" y2="' + (baseY + 4) + '" stroke="#18181B" stroke-width="1"/>';
-        if (isMob) {
-          svg += svgEdgeSafeXTick(cx, H - 8, fmtDayShort(pts[i].d, showYr), heroVp, { fill: '#52525B' });
+        const cx = xPosA(i);
+        svg += '<line x1="' + cx.toFixed(1) + '" y1="' + baseY + '" x2="' + cx.toFixed(1) + '" y2="' + (baseY + 4.5) + '" stroke="#18181B" stroke-width="1"/>';
+        if (aMob) {
+          svg += svgEdgeSafeXTick(cx, aH - 8, fmtHeroDayShort(pts[i].d, showYr, isDe), series.vp, { fill: '#52525B', fs: 11.5 });
         } else {
-          svg += '<text x="' + cx.toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#525252">' + escText(fmtDayShort(pts[i].d, showYr)) + '</text>';
+          svg += '<text x="' + cx.toFixed(1) + '" y="' + (aH - 9) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="14.5" fill="#52525B">' + escText(fmtHeroDayShort(pts[i].d, showYr, isDe)) + '</text>';
         }
       });
+      svg += '</g>';
 
-      const hitIdxs = buildHitIndices(n, 96, peakIdx);
-      const cumBurnRowLbl = isDe ? (hw.shortTag + ' Kumulierter Burn') : (hw.shortTag + ' Cumulative Burn');
-      hitIdxs.forEach(function (i, pos) {
-        const p = pts[i];
-        const cx = xPos(i);
-        const rx = pos === 0 ? padL : (xPos(hitIdxs[pos - 1]) + cx) / 2;
-        const rxEnd = pos === hitIdxs.length - 1 ? (W - padR) : (cx + xPos(hitIdxs[pos + 1])) / 2;
-        const rw = Math.max(2, rxEnd - rx);
-        const gy = yGas(p.cumGas);
+      // 9. Exact n .chart-hit.tip-trigger Hit Zones (90 in 90d!) with weekday + IOTA burn
+      const cumBurnRowLbl = series.isOrganicScale
+        ? (isDe ? (series.windowShortTag + ' Org. Gas-Burn (Kum.)') : (series.windowShortTag + ' Organic Burn (Cum.)'))
+        : (isDe ? (series.windowShortTag + ' Kumulierter Burn') : (series.windowShortTag + ' Cumulative Burn'));
+      const totalRowLbl = series.isOrganicScale
+        ? (isDe ? 'Organische Bezahl-TX (Tag)' : 'Organic Paid TX (Day)')
+        : (isDe ? 'Bezahlte Transaktionen (Tag)' : 'Paid Transactions (Day)');
+      const dayBurnLbl = series.isOrganicScale
+        ? (isDe ? 'Organischer Tages-Burn' : 'Organic Day Burn')
+        : (isDe ? 'Tages-Gas-Burn' : 'Day Gas Burn');
+
+      svg += '<g class="hero-hits-layer">';
+      pts.forEach(function (p, i) {
+        const rx = padL + i * slotW;
+        const rw = Math.max(1.2, slotW);
         const tipRows = [
-          [isDe ? 'Gebührenpflichtige TX (Tag)' : 'Fee-Paying TXs (Day)', fmtInt(p.ptb) + ' TX', '#000000'],
-          ['HFT Perps & Oracles', fmtInt(p.hft) + ' TX', '#B45309'],
-          ['DeFi, Bridges & Native', fmtInt(p.defi) + ' TX', '#0F766E'],
-          [isDe ? 'Realwirtschaft + Frameworks' : 'Real World + Frameworks', fmtInt(p.rw) + ' TX', '#15803D'],
-          ['---', '', ''],
-          [isDe ? 'Tages-Gas-Burn' : 'Daily Gas Burned', fmtIotaExact(p.gas, 2), '#B45309'],
-          [cumBurnRowLbl, fmtIotaExact(p.cumGas, 1), '#1E40AF']
+          [totalRowLbl, fmtInt(p.activeTx) + ' TX', HERO_BLUE_PALETTE.burn]
         ];
+        if (series.enabled.hft) {
+          tipRows.push(['HFT & Oracles', fmtInt(p.hft) + ' TX', HERO_BLUE_PALETTE.hftInk]);
+        }
+        if (series.enabled.defi) {
+          tipRows.push([isDe ? 'DeFi, Bridge & Nativ' : 'DeFi, Bridge & Native', fmtInt(p.defi) + ' TX', HERO_BLUE_PALETTE.defiInk]);
+        }
+        if (series.enabled.rwp) {
+          tipRows.push([isDe ? 'Real-World-Projekte' : 'Real-World Projects', fmtInt(p.rwp) + ' TX', HERO_BLUE_PALETTE.rwpInk]);
+        }
+        if (series.enabled.fw && (p.fw > 0 || series.sums.fw > 0)) {
+          tipRows.push(['IOTA Frameworks', fmtInt(p.fw) + ' TX', HERO_BLUE_PALETTE.fwInk]);
+        }
+        tipRows.push(['---', '', '']);
+        tipRows.push([dayBurnLbl, fmtIotaExact(p.gas, 2), HERO_BLUE_PALETTE.burn]);
+        tipRows.push([cumBurnRowLbl, fmtIotaExact(p.cumGas, 1), HERO_BLUE_PALETTE.cobalt]);
+
         svg +=
-          '<g class="chart-hit tip-trigger" data-cx="' + cx.toFixed(1) + '" data-tip-title="' + escAttr(formatDateWithWeekday(p.d, lang)) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
-            '<rect x="' + rx.toFixed(1) + '" y="' + padT + '" width="' + rw.toFixed(1) + '" height="' + plotH + '" fill="transparent"/>' +
-            '<line class="chart-cursor-line" x1="' + cx.toFixed(1) + '" y1="' + padT + '" x2="' + cx.toFixed(1) + '" y2="' + baseY + '" stroke="#000000" stroke-width="1" stroke-dasharray="2 2"/>' +
-            '<rect class="chart-cursor-line" x="' + (cx - 3.2).toFixed(1) + '" y="' + (gy - 3.2).toFixed(1) + '" width="6.4" height="6.4" fill="#1E40AF" stroke="#FFFFFF" stroke-width="1"/>' +
+          '<g class="chart-hit tip-trigger" data-day-idx="' + i + '" data-cx="' + p.cx.toFixed(1) + '" data-tip-title="' + escAttr(p.labelFull) + '" data-tip-rows="' + escAttr(JSON.stringify(tipRows)) + '">' +
+            '<rect x="' + rx.toFixed(2) + '" y="' + padT + '" width="' + rw.toFixed(2) + '" height="' + plotH + '" fill="transparent"/>' +
+            '<line class="chart-cursor-line" x1="' + p.cx.toFixed(1) + '" y1="' + padT + '" x2="' + p.cx.toFixed(1) + '" y2="' + baseY + '" stroke="' + HERO_BLUE_PALETTE.cobalt + '" stroke-width="1" stroke-dasharray="2 2"/>' +
+            '<rect class="chart-cursor-line" x="' + (p.cx - 3.2).toFixed(1) + '" y="' + (p.burnY - 3.2).toFixed(1) + '" width="6.4" height="6.4" fill="' + HERO_BLUE_PALETTE.cobalt + '" stroke="#FFFFFF" stroke-width="1.2"/>' +
           '</g>';
       });
-      return wrapHeroSvg(svg, title);
+      svg += '</g>';
+
+      const focusAttr = (opts && opts.focusSource) ? (' data-focus-source="' + escAttr(opts.focusSource) + '"') : '';
+      const outSvg =
+        '<svg class="chart-svg hero-interactive-svg hero-lens-activity90d"' +
+          ' viewBox="0 0 ' + aW + ' ' + aH + '"' +
+          ' role="img" aria-label="' + escAttr(title) + '"' +
+          focusAttr +
+          ' data-window="' + escAttr(series.windowKey) + '"' +
+          ' data-scope="' + escAttr(series.scope) + '"' +
+          ' data-selected-day="' + selIdx + '"' +
+          ' data-rail-y="' + railY + '"' +
+          ' data-pad-l="' + padL + '"' +
+          ' data-pad-r="' + padR + '"' +
+          ' data-pad-t="' + padT + '"' +
+          ' data-plot-b="' + baseY + '"' +
+          ' data-w="' + aW + '"' +
+          ' data-h="' + aH + '"' +
+          ' data-slot-w="' + series.slotW + '"' +
+          ' data-bar-w="' + series.barW + '"' +
+          ' data-max-y="' + yMaxTx + '"' +
+          ' data-max-burn="' + yMaxGas + '">' +
+          svg +
+        '</svg>';
+      if (container) container.innerHTML = outSvg;
+      return outSvg;
     }
 
     /* ======================================================================
@@ -10637,6 +11501,10 @@
     renderGasPercentilesChart: renderGasPercentilesChart,
     renderFrameworksStackedChart: renderFrameworksStackedChart,
     renderSalusTradeTimelineChart: renderSalusTradeTimelineChart,
+    HERO_BLUE_PALETTE: HERO_BLUE_PALETTE,
+    computeHeroDonutArcs: computeHeroDonutArcs,
+    renderHeroDayPieSvg: renderHeroDayPieSvg,
+    getHeroActivitySeries: getHeroActivitySeries,
     renderCompactHeroChart: renderCompactHeroChart,
     renderHeroInteractiveChart: renderHeroInteractiveChart,
     renderHeroTelemetrySparkline: renderHeroTelemetrySparkline,

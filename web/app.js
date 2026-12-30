@@ -132,11 +132,29 @@
       monetary: '90d',
       exchanges: '90d'
     },
+    heroActivity: {
+      scope: 'all',
+      enabled: { hft: true, defi: true, rwp: true, fw: true },
+      selectedDayIdx: null,
+      isPinned: false,
+      hoveredSource: null,
+      isReplaying: false,
+      replayTimer: null
+    },
+    heroSeriesCache: null,
     chartBp: (window.IOTACharts && typeof window.IOTACharts.getChartBp === 'function')
       ? window.IOTACharts.getChartBp()
       : (window.innerWidth <= 640 ? 'mob' : window.innerWidth <= 900 ? 'mid' : 'desk'),
     chartWidthBucket: Math.round(window.innerWidth / 48)
   };
+
+  let _heroDayRafId = null;
+  let _heroPendingDayIdx = null;
+  let _heroDriversCacheKey = '';
+  let _heroEntity180Index = null;
+  let _heroEntity180SnapRef = null;
+  let _heroHumanDailyMap = null;
+  let _heroHumanSnapRef = null;
 
   const DONUT_PALETTE = [
     '#15803D', '#1E40AF', '#0F766E', '#B45309', '#334155',
@@ -957,7 +975,13 @@
   function isMobileOrTouchContext(evt) {
     if (window.innerWidth <= 640) return true;
     if (evt && (evt.pointerType === 'touch' || evt.pointerType === 'pen')) return true;
-    if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) return true;
+    if (
+      window.innerWidth <= 900 &&
+      window.matchMedia &&
+      window.matchMedia('(hover: none) and (pointer: coarse)').matches
+    ) {
+      return true;
+    }
     return false;
   }
 
@@ -997,6 +1021,7 @@
     if (!scope || !scope.querySelectorAll) return;
     const svgs = scope.querySelectorAll('svg.chart-svg, .donut-svg-wrap > svg');
     svgs.forEach(function (svg) {
+      if (svg.closest && svg.closest('.hero-pie-pane')) return;
       if (!svg.querySelector('.chart-hit, .donut-slice')) return;
       const existing = findReadoutBarForSvg(svg);
       if (existing) {
@@ -1023,6 +1048,7 @@
       svg.querySelectorAll('.chart-hit.is-active, .donut-slice.is-active').forEach(function (el) {
         el.classList.remove('is-active');
       });
+      svg.classList.remove('is-touch-scrub');
       delete svg.dataset.previewEntityId;
     }
   }
@@ -1101,26 +1127,28 @@
     let hasCx = false;
     let hasCy = false;
     for (let i = 0; i < hits.length; i++) {
-      if (hits[i].hasAttribute('data-cx')) { hasCx = true; break; }
-      if (hits[i].hasAttribute('data-cy')) { hasCy = true; break; }
+      if (hits[i].hasAttribute('data-cx')) hasCx = true;
+      if (hits[i].hasAttribute('data-cy')) hasCy = true;
+      if (hasCx && hasCy) break;
     }
+    const isMixed = hasCx && hasCy;
 
     let best = null;
     let bestDist = Infinity;
     for (let i = 0; i < hits.length; i++) {
       const h = hits[i];
       let d = Infinity;
-      if (hasCx && h.hasAttribute('data-cx')) {
+      if (!isMixed && hasCx && h.hasAttribute('data-cx')) {
         const cx = parseFloat(h.getAttribute('data-cx'));
         if (!Number.isNaN(cx)) d = Math.abs(cx - svgX);
-      } else if (hasCy && h.hasAttribute('data-cy')) {
+      } else if (!isMixed && hasCy && h.hasAttribute('data-cy')) {
         const cy = parseFloat(h.getAttribute('data-cy'));
         if (!Number.isNaN(cy)) d = Math.abs(cy - svgY);
       } else {
         const hr = h.getBoundingClientRect();
-        const hx = hr.left + hr.width / 2;
-        const hy = hr.top + hr.height / 2;
-        d = Math.hypot(hx - clientX, hy - clientY);
+        const clampedX = Math.max(hr.left, Math.min(clientX, hr.right));
+        const clampedY = Math.max(hr.top, Math.min(clientY, hr.bottom));
+        d = Math.hypot(clampedX - clientX, clampedY - clientY);
       }
       if (d < bestDist) {
         bestDist = d;
@@ -1130,15 +1158,42 @@
     return best;
   }
 
+  function clearOtherActiveCharts(currentSvg) {
+    const stage = document.querySelector('.stage');
+    if (!stage) return;
+    stage.querySelectorAll('svg.chart-svg, .donut-svg-wrap > svg, svg.uptime-barcode-svg').forEach(function (otherSvg) {
+      if (otherSvg === currentSvg) return;
+      if (otherSvg.querySelector('.chart-hit.is-active, .donut-slice.is-active')) {
+        resetReadoutBar(findReadoutBarForSvg(otherSvg), otherSvg);
+      } else {
+        otherSvg.classList.remove('is-touch-scrub');
+      }
+    });
+  }
+
   function activateChartHitAtPoint(svg, clientX, clientY) {
     const hit = findNearestChartHit(svg, clientX, clientY);
     if (!hit) return;
+    clearOtherActiveCharts(svg);
+    svg.classList.add('is-touch-scrub');
     svg.querySelectorAll('.chart-hit.is-active').forEach(function (el) {
       if (el !== hit) el.classList.remove('is-active');
     });
     hit.classList.add('is-active');
     const bar = findReadoutBarForSvg(svg);
     if (bar) populateReadoutBar(bar, hit);
+    if (
+      svg.classList &&
+      svg.classList.contains('hero-lens-activity90d') &&
+      hit.hasAttribute('data-day-idx')
+    ) {
+      const dIdx = parseInt(hit.getAttribute('data-day-idx'), 10);
+      if (!Number.isNaN(dIdx)) {
+        stopHeroReplay(false);
+        STATE.heroActivity.isPinned = false;
+        updateHeroDayInPlace(dIdx);
+      }
+    }
     hideTooltip();
   }
 
@@ -1151,7 +1206,7 @@
     stage.addEventListener('pointerdown', function (e) {
       LAST_POINTER_WAS_TOUCH = (e.pointerType === 'touch' || e.pointerType === 'pen');
       if (e.target.closest('.crb-clear, .crb-action')) return;
-      const svg = e.target.closest('svg.chart-svg, .donut-svg-wrap > svg');
+      const svg = e.target.closest('svg.chart-svg, .donut-svg-wrap > svg, svg.uptime-barcode-svg');
       if (!svg) return;
       if (!isMobileOrTouchContext(e)) return;
       if (svg.querySelector('.donut-slice')) return;
@@ -1165,7 +1220,6 @@
         locked: false,
         aborted: false
       };
-      activateChartHitAtPoint(svg, e.clientX, e.clientY);
     }, { passive: true });
 
     stage.addEventListener('pointermove', function (e) {
@@ -1179,6 +1233,8 @@
         }
         if (dx >= 6 && dx > dy) {
           scrub.locked = true;
+          scrub.svg.classList.add('is-touch-scrub');
+          if (window.IotaSw2 && typeof window.IotaSw2.closeGlossary === 'function') window.IotaSw2.closeGlossary();
         } else {
           return;
         }
@@ -1189,14 +1245,21 @@
       }
     }, { passive: false });
 
-    function endScrub(e) {
+    stage.addEventListener('pointerup', function (e) {
+      if (!scrub || scrub.pointerId !== e.pointerId) return;
+      const finished = scrub;
+      scrub = null;
+      if (!finished.locked && !finished.aborted) {
+        if (window.IotaSw2 && typeof window.IotaSw2.closeGlossary === 'function') window.IotaSw2.closeGlossary();
+        activateChartHitAtPoint(finished.svg, e.clientX, e.clientY);
+      }
+    }, { passive: true });
+
+    stage.addEventListener('pointercancel', function (e) {
       if (scrub && (!e || scrub.pointerId === e.pointerId)) {
         scrub = null;
       }
-    }
-
-    stage.addEventListener('pointerup', endScrub, { passive: true });
-    stage.addEventListener('pointercancel', endScrub, { passive: true });
+    }, { passive: true });
   }
 
   /* ------------------------------------------------------------------------
@@ -2015,15 +2078,550 @@
     return String(winKey || '').toUpperCase();
   }
 
-  function renderHeroChartSafe(lens, winKey) {
-    const fn = (window.IOTA_CHARTS && typeof window.IOTA_CHARTS.renderHeroInteractiveChart === 'function')
-      ? window.IOTA_CHARTS.renderHeroInteractiveChart
-      : (window.IotaCharts && typeof window.IotaCharts.renderHeroInteractiveChart === 'function')
-        ? window.IotaCharts.renderHeroInteractiveChart
-        : null;
+  function getChartsApi() {
+    return window.IOTACharts || window.IOTA_CHARTS || window.IotaCharts || null;
+  }
+
+  function fmtHeroBurnCompact(val) {
+    const charts = getChartsApi();
+    if (charts && typeof charts.fmtIotaCompact === 'function') {
+      return charts.fmtIotaCompact(val);
+    }
+    return fmtCompactIota(val, false);
+  }
+
+  function fmtHeroDayBurn(val) {
+    const n = Number(val || 0);
+    if (!Number.isFinite(n) || n <= 0) return '0 IOTA';
+    if (n >= 10000) return fmtInt(n) + ' IOTA';
+    if (n >= 10) return fmtDec(n, 1) + ' IOTA';
+    if (n >= 0.1) return fmtDec(n, 2) + ' IOTA';
+    return fmtDec(n, 3) + ' IOTA';
+  }
+
+  function fmtHeroPieCenterVal(total) {
+    const n = Math.max(0, Number(total || 0));
+    if (n <= 0) return '0 TX';
+    if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M';
+    if (n >= 10000) {
+      if (n >= 1e9) return (n / 1e9).toFixed(2) + 'B';
+      return (n / 1e3).toFixed(1).replace(/\.0$/, '') + 'K';
+    }
+    return fmtInt(n);
+  }
+
+  function fmtHeroPct(pct, tx) {
+    const v = Number(pct || 0);
+    if (Number(tx || 0) <= 0 || v <= 0) return '0.0%';
+    if (v < 0.01) return '<0.01%';
+    if (v < 1) return v.toFixed(2) + '%';
+    if (v >= 99.95 && v < 100) return '99.9%';
+    return v.toFixed(1) + '%';
+  }
+
+  function getHeroSourceLabel(key) {
+    if (key === 'hft') return t('heroCmd.srcHft');
+    if (key === 'defi') return t('heroCmd.srcDefi');
+    if (key === 'rwp') return t('heroCmd.srcRwp');
+    if (key === 'fw') return t('heroCmd.srcFw');
+    return String(key || '');
+  }
+
+  function getHeroSourceCenterLabel(key) {
+    const isDe = STATE.lang === 'de';
+    if (key === 'hft') return 'HFT';
+    if (key === 'defi') return isDe ? 'DEFI & L1' : 'DEFI & L1';
+    if (key === 'rwp') return 'REAL WORLD';
+    if (key === 'fw') return 'FRAMEWORKS';
+    return String(key || '').toUpperCase();
+  }
+
+  function ensureHero180Caches() {
+    if (!STATE.data) return;
+    if (_heroEntity180SnapRef !== STATE.data) {
+      _heroEntity180SnapRef = STATE.data;
+      const ea = (STATE.data.sentio_historical && STATE.data.sentio_historical.entity_attribution) || {};
+      const dates = Array.isArray(ea.daily_series_dates_utc) ? ea.daily_series_dates_utc : [];
+      const dateToIdx = {};
+      for (let i = 0; i < dates.length; i++) {
+        if (dates[i]) dateToIdx[dates[i]] = i;
+      }
+      const entities = [];
+      const groupDefs = [
+        { key: 'hft_fee_paying', bucket: 'hft' },
+        { key: 'defi_bridge_infra', bucket: 'defi' },
+        { key: 'real_world_projects', bucket: 'rwp' }
+      ];
+      groupDefs.forEach(function (gd) {
+        (ea[gd.key] || []).forEach(function (e) {
+          if (!e || !e.id) return;
+          if (!Array.isArray(e.daily_series) || e.daily_series.length !== 180) return;
+          entities.push({
+            id: e.id,
+            name: e.name || e.id,
+            bucket: gd.bucket,
+            isCoInvoked: e.id === 'pyth-lazer',
+            series: e.daily_series
+          });
+        });
+      });
+      _heroEntity180Index = { dateToIdx: dateToIdx, entities: entities };
+    }
+    if (_heroHumanSnapRef !== STATE.data) {
+      _heroHumanSnapRef = STATE.data;
+      const map = {};
+      const ha = STATE.data.human_activity || {};
+      const d30 = Array.isArray(ha.daily_30d) ? ha.daily_30d : [];
+      d30.forEach(function (row) {
+        if (row && row.d) {
+          map[row.d] = Math.max(0, Number(row.dau_human_core || 0));
+        }
+      });
+      _heroHumanDailyMap = map;
+    }
+  }
+
+  function getHeroTopDriversForDay(pt, series) {
+    ensureHero180Caches();
+    const dateStr = pt && pt.d ? String(pt.d) : '';
+    const humanWallets = (_heroHumanDailyMap && dateStr && _heroHumanDailyMap[dateStr] > 0)
+      ? _heroHumanDailyMap[dateStr]
+      : 0;
+    if (!_heroEntity180Index || !dateStr || !Object.prototype.hasOwnProperty.call(_heroEntity180Index.dateToIdx, dateStr)) {
+      return { available: false, drivers: [], humanWallets: humanWallets };
+    }
+    const idx180 = _heroEntity180Index.dateToIdx[dateStr];
+    const scope = series ? series.scope : STATE.heroActivity.scope;
+    const enabled = (series && series.enabled) ? series.enabled : STATE.heroActivity.enabled;
+    const hits = [];
+    const list = _heroEntity180Index.entities;
+    for (let i = 0; i < list.length; i++) {
+      const ent = list[i];
+      if (ent.bucket === 'hft' && (scope === 'organic' || !enabled.hft)) continue;
+      if (ent.bucket === 'defi' && !enabled.defi) continue;
+      if (ent.bucket === 'rwp' && !enabled.rwp) continue;
+      const val = Number(ent.series[idx180] || 0);
+      if (val > 0) {
+        hits.push({
+          id: ent.id,
+          name: ent.name,
+          bucket: ent.bucket,
+          isCoInvoked: ent.isCoInvoked,
+          tx: val
+        });
+      }
+    }
+    hits.sort(function (a, b) { return b.tx - a.tx; });
+    return { available: true, drivers: hits.slice(0, 4), humanWallets: humanWallets };
+  }
+
+  function buildHeroDriversInnerHtml(pt, series) {
+    if (!pt) return '';
+    const res = getHeroTopDriversForDay(pt, series);
+    const headHtml =
+      '<div class="hero-pie-drivers-head">' +
+        '<span>' + escHtml(t('heroCmd.topDrivers', { date: pt.labelShort || pt.d })) + '</span>' +
+      '</div>';
+    let bodyHtml = '';
+    if (!res.available) {
+      bodyHtml = '<div class="hero-pie-drivers-note">' + escHtml(t('heroCmd.topDriversNote')) + '</div>';
+    } else if (!res.drivers.length) {
+      bodyHtml = '<div class="hero-pie-drivers-note">' + escHtml(t('heroCmd.allSourcesHiddenHint')) + '</div>';
+    } else {
+      bodyHtml =
+        '<div class="hero-pie-drivers-list">' +
+          res.drivers.map(function (drv) {
+            return (
+              '<a class="hero-driver-chip" href="#project/' + escHtml(encodeURIComponent(drv.id)) + '" data-entity-id="' + escHtml(drv.id) + '">' +
+                '<span class="hero-driver-name">' + escHtml(drv.name) + '</span>' +
+                '<span class="hero-driver-val">' + escHtml(fmtCompactCount(drv.tx)) + '</span>' +
+                (drv.isCoInvoked ? '<span class="hero-driver-meta">(' + escHtml(t('heroCmd.coInvoked')) + ')</span>' : '') +
+              '</a>'
+            );
+          }).join('') +
+        '</div>';
+    }
+    const humanTagHtml = res.humanWallets > 0
+      ? '<div class="hero-human-day-tag">' + escHtml(t('heroCmd.humanWalletsDay', { n: fmtInt(res.humanWallets) })) + '</div>'
+      : '';
+    return headHtml + bodyHtml + humanTagHtml;
+  }
+
+  function syncHeroReplayButtonUi() {
+    const btn = document.getElementById('btn-hero-replay');
+    if (!btn) return;
+    const playing = Boolean(STATE.heroActivity.isReplaying);
+    const lbl = playing ? t('heroCmd.pause') : t('heroCmd.replay');
+    btn.classList.toggle('is-playing', playing);
+    btn.setAttribute('aria-pressed', playing ? 'true' : 'false');
+    btn.setAttribute('aria-label', lbl);
+    btn.setAttribute('title', lbl);
+    const ico = btn.querySelector('.hero-replay-ico');
+    const txt = btn.querySelector('.hero-replay-lbl');
+    if (ico) ico.textContent = playing ? '❚❚' : '▶';
+    if (txt) txt.textContent = lbl;
+  }
+
+  function stopHeroReplay(updateUi) {
+    if (STATE.heroActivity.replayTimer) {
+      clearInterval(STATE.heroActivity.replayTimer);
+      STATE.heroActivity.replayTimer = null;
+    }
+    const wasPlaying = Boolean(STATE.heroActivity.isReplaying);
+    STATE.heroActivity.isReplaying = false;
+    if (updateUi) {
+      syncHeroReplayButtonUi();
+      if (wasPlaying && STATE.heroSeriesCache && STATE.heroActivity.selectedDayIdx != null) {
+        updateHeroDayInPlace(STATE.heroActivity.selectedDayIdx);
+      }
+    }
+  }
+
+  function startHeroReplay() {
+    if (prefersReducedMotion()) return;
+    if (STATE.heroActivity.isReplaying) {
+      stopHeroReplay(true);
+      return;
+    }
+    const s = STATE.heroSeriesCache;
+    if (!s || !s.pts || s.pts.length < 2) return;
+    const n = s.pts.length;
+    STATE.heroActivity.isPinned = false;
+    setHeroFocusSource(null);
+    hideTooltip();
+
+    let cur = STATE.heroActivity.selectedDayIdx;
+    if (cur == null || cur >= n - 1 || cur < 0) {
+      cur = 0;
+    }
+    STATE.heroActivity.isReplaying = true;
+    syncHeroReplayButtonUi();
+    updateHeroDayInPlace(cur);
+
+    const winKey = s.windowKey || '90d';
+    const step = winKey === 'all' ? 2 : 1;
+    const intervalMs = winKey === 'all' ? 35 : winKey === '180d' ? 45 : 85;
+
+    STATE.heroActivity.replayTimer = setInterval(function () {
+      const liveS = STATE.heroSeriesCache;
+      if (!liveS || !liveS.pts || !liveS.pts.length || STATE.heroLens !== 'activity90d' || STATE.activeTab !== 'overview' || STATE.realMarketsOpen || STATE.activeDeepDive) {
+        stopHeroReplay(false);
+        return;
+      }
+      const totalN = liveS.pts.length;
+      const curIdx = STATE.heroActivity.selectedDayIdx != null ? STATE.heroActivity.selectedDayIdx : 0;
+      const nextIdx = Math.min(totalN - 1, curIdx + step);
+      if (nextIdx >= totalN - 1) {
+        stopHeroReplay(false);
+        syncHeroReplayButtonUi();
+        updateHeroDayInPlace(totalN - 1);
+      } else {
+        updateHeroDayInPlace(nextIdx);
+      }
+    }, intervalMs);
+  }
+
+  function updateHeroPieCenterKpi(pt, arcs, series, focusKey) {
+    const kickerEl = document.getElementById('hero-pie-center-kicker');
+    const valEl = document.getElementById('hero-pie-center-val');
+    const subEl = document.getElementById('hero-pie-center-sub');
+    if (!kickerEl || !valEl || !subEl || !pt) return;
+
+    const charts = getChartsApi();
+    const pal = (charts && charts.HERO_BLUE_PALETTE) || {};
+    const isDe = STATE.lang === 'de';
+    const validFocus = focusKey && series && series.enabled && series.enabled[focusKey];
+
+    if (validFocus) {
+      const sl = arcs && arcs.byKey ? arcs.byKey[focusKey] : null;
+      const srcTx = sl ? sl.tx : Number(pt[focusKey] || 0);
+      const srcPct = sl ? sl.pct : 0;
+      const srcGas = Number(pt[focusKey + '_g'] || 0);
+      const inkHex = (pal.sources && pal.sources[focusKey] && pal.sources[focusKey].ink) || '#1E40AF';
+      kickerEl.textContent = getHeroSourceCenterLabel(focusKey);
+      valEl.textContent = fmtHeroPieCenterVal(srcTx);
+      subEl.textContent = fmtHeroPct(srcPct, srcTx) + ' · ' + fmtHeroBurnCompact(srcGas);
+      subEl.setAttribute('fill', inkHex);
+      return;
+    }
+
+    const isOrg = series ? series.isOrganicScale : (STATE.heroActivity.scope === 'organic');
+    kickerEl.textContent = isOrg ? t('heroCmd.centerOrgLbl') : t('heroCmd.centerTotalLbl');
+    valEl.textContent = fmtHeroPieCenterVal(arcs ? arcs.total : pt.activeTx);
+    if (pt.avg7DeltaPct != null && Number.isFinite(Number(pt.avg7DeltaPct))) {
+      const d7 = Number(pt.avg7DeltaPct);
+      const sign = d7 >= 0 ? '+' : '';
+      subEl.textContent = sign + d7.toFixed(1) + '% ' + (isDe ? '7T' : '7D');
+      subEl.setAttribute('fill', d7 >= 0 ? '#1E40AF' : '#475569');
+    } else {
+      subEl.textContent = '';
+    }
+  }
+
+  function setHeroFocusSource(sourceKey) {
+    const s = STATE.heroSeriesCache;
+    const nextKey = (sourceKey && s && s.enabled && s.enabled[sourceKey]) ? sourceKey : null;
+    STATE.heroActivity.hoveredSource = nextKey;
+
+    const barSvg = document.querySelector('#hero-live-chart-svg svg.hero-lens-activity90d');
+    const pieSvg = document.querySelector('#hero-pie-svg-wrap svg.hero-pie-svg');
+    if (barSvg) {
+      if (nextKey) barSvg.setAttribute('data-focus-source', nextKey);
+      else barSvg.removeAttribute('data-focus-source');
+    }
+    if (pieSvg) {
+      if (nextKey) pieSvg.setAttribute('data-focus-source', nextKey);
+      else pieSvg.removeAttribute('data-focus-source');
+      pieSvg.querySelectorAll('.hero-pie-slice[data-source-key]').forEach(function (slEl) {
+        const k = slEl.getAttribute('data-source-key');
+        const vis = slEl.getAttribute('data-visible') === '1';
+        if (nextKey && k === nextKey && vis) {
+          const dx = slEl.getAttribute('data-pop-dx') || '0';
+          const dy = slEl.getAttribute('data-pop-dy') || '0';
+          slEl.style.transform = 'translate(' + dx + 'px, ' + dy + 'px)';
+        } else {
+          slEl.style.transform = '';
+        }
+        if (!nextKey) slEl.classList.remove('is-active');
+      });
+    }
+
+    document.querySelectorAll('#hero-source-filter-bar .hero-src-chip[data-source-key]').forEach(function (chip) {
+      chip.classList.toggle('is-focused', Boolean(nextKey && chip.getAttribute('data-source-key') === nextKey));
+    });
+    document.querySelectorAll('#hero-pie-rows .hero-pie-row[data-source-key]').forEach(function (row) {
+      row.classList.toggle('is-focused', Boolean(nextKey && row.getAttribute('data-source-key') === nextKey));
+    });
+
+    if (s && s.pts && s.pts.length) {
+      const idx = STATE.heroActivity.selectedDayIdx != null ? STATE.heroActivity.selectedDayIdx : (s.pts.length - 1);
+      const pt = s.pts[Math.max(0, Math.min(s.pts.length - 1, idx))];
+      const charts = getChartsApi();
+      if (pt && charts && typeof charts.computeHeroDonutArcs === 'function') {
+        const arcs = charts.computeHeroDonutArcs(pt, { scope: s.scope, enabled: s.enabled });
+        updateHeroPieCenterKpi(pt, arcs, s, nextKey);
+      }
+    }
+  }
+
+  function updateHeroDayInPlace(idx) {
+    const s = STATE.heroSeriesCache;
+    if (!s || !s.pts || !s.pts.length) return;
+    const n = s.pts.length;
+    const clamped = Math.max(0, Math.min(n - 1, Math.round(Number(idx))));
+    const prevIdx = STATE.heroActivity.selectedDayIdx;
+    STATE.heroActivity.selectedDayIdx = clamped;
+    const pt = s.pts[clamped];
+    if (!pt) return;
+
+    const barSvg = document.querySelector('#hero-live-chart-svg svg.hero-lens-activity90d');
+    if (barSvg) {
+      barSvg.setAttribute('data-selected-day', String(clamped));
+      if (prevIdx != null && prevIdx !== clamped) {
+        barSvg.querySelectorAll('.hero-bar-seg[data-day-idx="' + prevIdx + '"]').forEach(function (r) {
+          r.classList.remove('is-selected-bar');
+        });
+      }
+      barSvg.querySelectorAll('.hero-bar-seg[data-day-idx="' + clamped + '"]').forEach(function (r) {
+        r.classList.add('is-selected-bar');
+      });
+
+      const spotBand = barSvg.querySelector('#hero-spot-band');
+      if (spotBand) spotBand.setAttribute('x', pt.spotBandX.toFixed(2));
+
+      const spotCap = barSvg.querySelector('#hero-spot-cap');
+      if (spotCap) {
+        spotCap.setAttribute('x1', (pt.cx - s.barW / 2).toFixed(1));
+        spotCap.setAttribute('y1', pt.barTopY.toFixed(1));
+        spotCap.setAttribute('x2', (pt.cx + s.barW / 2).toFixed(1));
+        spotCap.setAttribute('y2', pt.barTopY.toFixed(1));
+      }
+
+      const pillBottomY = s.pillY + s.pillH;
+      const stemY1 = Math.min(s.plotB, Math.max(pillBottomY, pt.diamondY));
+      const spotStem = barSvg.querySelector('#hero-spot-stem');
+      if (spotStem) {
+        spotStem.setAttribute('x1', pt.cx.toFixed(1));
+        spotStem.setAttribute('y1', stemY1.toFixed(1));
+        spotStem.setAttribute('x2', pt.cx.toFixed(1));
+        spotStem.setAttribute('y2', pillBottomY.toFixed(1));
+      }
+
+      const spotDiamond = barSvg.querySelector('#hero-spot-diamond');
+      if (spotDiamond) {
+        const dR = s.mobile ? 3.8 : 4.5;
+        const dPts = [
+          pt.cx.toFixed(1) + ',' + (pt.diamondY - dR).toFixed(1),
+          (pt.cx + dR).toFixed(1) + ',' + pt.diamondY.toFixed(1),
+          pt.cx.toFixed(1) + ',' + (pt.diamondY + dR).toFixed(1),
+          (pt.cx - dR).toFixed(1) + ',' + pt.diamondY.toFixed(1)
+        ].join(' ');
+        spotDiamond.setAttribute('points', dPts);
+      }
+
+      const spotPill = barSvg.querySelector('#hero-spot-pill');
+      if (spotPill) {
+        spotPill.setAttribute('transform', 'translate(' + pt.pillX.toFixed(1) + ', ' + s.pillY.toFixed(1) + ')');
+      }
+      const spotPillText = barSvg.querySelector('#hero-spot-pill-text');
+      if (spotPillText) spotPillText.textContent = pt.labelShort;
+
+      const bridgeLine = barSvg.querySelector('#hero-bridge-line');
+      if (bridgeLine) {
+        const x1Bridge = Math.min(s.w - 7, pt.pillX + s.pillW);
+        bridgeLine.setAttribute('x1', x1Bridge.toFixed(1));
+      }
+
+      const burnDot = barSvg.querySelector('#hero-burn-dot');
+      if (burnDot) {
+        burnDot.setAttribute('x', (pt.cx - 3.5).toFixed(1));
+        burnDot.setAttribute('y', (pt.burnY - 3.5).toFixed(1));
+      }
+
+      const inkCallout = barSvg.querySelector('#hero-ink-callout');
+      if (inkCallout) {
+        const peakCx = parseFloat(inkCallout.getAttribute('data-peak-cx') || '-9999');
+        inkCallout.style.opacity = Math.abs(pt.cx - peakCx) < 70 ? '0.16' : '';
+      }
+    }
+
+    const charts = getChartsApi();
+    const pal = (charts && charts.HERO_BLUE_PALETTE) || {};
+    const arcs = (charts && typeof charts.computeHeroDonutArcs === 'function')
+      ? charts.computeHeroDonutArcs(pt, { scope: s.scope, enabled: s.enabled })
+      : null;
+
+    if (arcs) {
+      const pieSvg = document.querySelector('#hero-pie-svg-wrap svg.hero-pie-svg');
+      if (pieSvg) {
+        pieSvg.setAttribute('data-any-floored', arcs.anyFloored ? '1' : '0');
+        pieSvg.setAttribute('data-empty', arcs.empty ? '1' : '0');
+        const trackEl = pieSvg.querySelector('#hero-pie-track');
+        if (trackEl) {
+          trackEl.setAttribute('stroke', arcs.empty ? (pal.emptyRing || '#E2E2E2') : (pal.track || '#F1F5F9'));
+        }
+        arcs.slices.forEach(function (sl) {
+          const pathEl = pieSvg.querySelector('#hero-pie-slice-' + sl.key);
+          if (!pathEl) return;
+          const pctStr = fmtHeroPct(sl.pct, sl.tx);
+          pathEl.setAttribute('d', sl.d);
+          pathEl.setAttribute('data-visible', sl.visible ? '1' : '0');
+          pathEl.setAttribute('data-tx', String(Math.round(sl.tx)));
+          pathEl.setAttribute('data-pct', sl.pct.toFixed(2));
+          pathEl.setAttribute('data-slice-val', fmtCompactCount(sl.tx) + ' TX (' + pctStr + ')');
+          pathEl.setAttribute('data-slice-pct', pctStr);
+          pathEl.setAttribute('data-pop-dx', String(sl.popDx));
+          pathEl.setAttribute('data-pop-dy', String(sl.popDy));
+          if (STATE.heroActivity.hoveredSource === sl.key && sl.visible) {
+            pathEl.style.transform = 'translate(' + sl.popDx + 'px, ' + sl.popDy + 'px)';
+          } else {
+            pathEl.style.transform = '';
+          }
+        });
+      }
+      const smallNote = document.getElementById('hero-pie-small-note');
+      if (smallNote) smallNote.hidden = !arcs.anyFloored;
+
+      updateHeroPieCenterKpi(pt, arcs, s, STATE.heroActivity.hoveredSource);
+
+      const rowsWrap = document.getElementById('hero-pie-rows');
+      if (rowsWrap) {
+        ['hft', 'defi', 'rwp', 'fw'].forEach(function (key) {
+          const row = rowsWrap.querySelector('.hero-pie-row[data-source-key="' + key + '"]');
+          if (!row) return;
+          const isEn = Boolean(s.enabled[key]);
+          const sl = arcs.byKey[key];
+          const txVal = isEn ? Number(pt[key] || 0) : 0;
+          const pctVal = (isEn && sl) ? sl.pct : 0;
+          row.classList.toggle('is-off', !isEn);
+          const vEl = row.querySelector('.hero-pie-row-val');
+          const pEl = row.querySelector('.hero-pie-row-pct');
+          const bEl = row.querySelector('.hero-pie-row-bar');
+          if (vEl) vEl.textContent = isEn ? fmtInt(txVal) : '—';
+          if (pEl) pEl.textContent = isEn ? fmtHeroPct(pctVal, txVal) : '—';
+          if (bEl) {
+            const wPct = isEn ? Math.min(100, Math.max(txVal > 0 ? 1.5 : 0, pctVal)) : 0;
+            bEl.style.width = wPct.toFixed(2) + '%';
+          }
+        });
+      }
+    }
+
+    const dateEl = document.getElementById('hero-pie-date');
+    if (dateEl) dateEl.textContent = pt.d + ' · ' + pt.weekday;
+
+    const badgeEl = document.getElementById('hero-pie-state-badge');
+    const isLatest = clamped === n - 1;
+    let badgeState = 'latest';
+    let badgeText = t('heroCmd.stateLatest');
+    if (STATE.heroActivity.isReplaying) {
+      badgeState = 'replay';
+      badgeText = t('heroCmd.stateReplay');
+    } else if (STATE.heroActivity.isPinned) {
+      badgeState = 'pinned';
+      badgeText = t('heroCmd.statePinned');
+    } else if (!isLatest) {
+      badgeState = 'locked';
+      badgeText = t('heroCmd.stateLocked');
+    }
+    if (badgeEl) {
+      badgeEl.textContent = badgeText;
+      badgeEl.setAttribute('data-state', badgeState);
+      badgeEl.classList.toggle('is-locked', badgeState === 'locked');
+      badgeEl.classList.toggle('is-pinned', badgeState === 'pinned');
+      badgeEl.classList.toggle('is-replay', badgeState === 'replay');
+    }
+
+    const resetBtn = document.getElementById('btn-hero-day-reset');
+    if (resetBtn) resetBtn.hidden = isLatest && !STATE.heroActivity.isPinned && !STATE.heroActivity.isReplaying;
+
+    const prevBtn = document.getElementById('btn-hero-day-prev');
+    if (prevBtn) prevBtn.disabled = clamped <= 0;
+
+    const nextBtn = document.getElementById('btn-hero-day-next');
+    if (nextBtn) nextBtn.disabled = clamped >= n - 1;
+
+    const dayBurnEl = document.getElementById('hero-pie-day-burn');
+    if (dayBurnEl) dayBurnEl.textContent = fmtHeroDayBurn(pt.gas);
+
+    const cumBurnEl = document.getElementById('hero-pie-cum-burn');
+    if (cumBurnEl) cumBurnEl.textContent = fmtHeroDayBurn(pt.cumGas);
+
+    const noiseEl = document.getElementById('hero-pie-noise-foot');
+    if (noiseEl) noiseEl.textContent = t('heroCmd.noiseFootnote', { n: fmtInt(pt.sys) });
+
+    const drvKey = pt.d + '|' + s.scope + '|' + (s.enabled.hft ? 1 : 0) + (s.enabled.defi ? 1 : 0) + (s.enabled.rwp ? 1 : 0) + (s.enabled.fw ? 1 : 0) + '|' + STATE.lang;
+    if (drvKey !== _heroDriversCacheKey) {
+      _heroDriversCacheKey = drvKey;
+      const drvEl = document.getElementById('hero-pie-drivers');
+      if (drvEl) drvEl.innerHTML = buildHeroDriversInnerHtml(pt, s);
+    }
+  }
+
+  function scheduleHeroDayUpdate(idx) {
+    _heroPendingDayIdx = idx;
+    if (_heroDayRafId != null) return;
+    const raf = typeof window.requestAnimationFrame === 'function'
+      ? window.requestAnimationFrame
+      : function (cb) { return setTimeout(cb, 0); };
+    _heroDayRafId = raf(function () {
+      _heroDayRafId = null;
+      if (_heroPendingDayIdx != null) {
+        const next = _heroPendingDayIdx;
+        _heroPendingDayIdx = null;
+        updateHeroDayInPlace(next);
+      }
+    });
+  }
+
+  function renderHeroChartSafe(lens, winKey, extraOpts) {
+    const charts = getChartsApi();
+    const fn = (charts && typeof charts.renderHeroInteractiveChart === 'function')
+      ? charts.renderHeroInteractiveChart
+      : null;
     if (fn && STATE.data) {
       try {
-        const opts = { lang: STATE.lang };
+        const opts = Object.assign({ lang: STATE.lang }, extraOpts || {});
         if (winKey) opts.window = winKey;
         const svg = fn(lens, STATE.data, opts);
         if (svg) return svg;
@@ -2033,11 +2631,10 @@
   }
 
   function renderHeroSparkSafe(kind) {
-    const fn = (window.IOTA_CHARTS && typeof window.IOTA_CHARTS.renderHeroTelemetrySparkline === 'function')
-      ? window.IOTA_CHARTS.renderHeroTelemetrySparkline
-      : (window.IotaCharts && typeof window.IotaCharts.renderHeroTelemetrySparkline === 'function')
-        ? window.IotaCharts.renderHeroTelemetrySparkline
-        : null;
+    const charts = getChartsApi();
+    const fn = (charts && typeof charts.renderHeroTelemetrySparkline === 'function')
+      ? charts.renderHeroTelemetrySparkline
+      : null;
     if (!fn || !STATE.data) return '';
     try {
       return fn(kind, STATE.data) || '';
@@ -2075,20 +2672,208 @@
     const defi = STATE.data.defi_and_bridges || {};
     const cexCust = STATE.data.exchange_custody || {};
 
+    if (activeLens === 'activity90d') {
+      const charts = getChartsApi();
+      const ha = STATE.heroActivity;
+      const series = (charts && typeof charts.getHeroActivitySeries === 'function')
+        ? charts.getHeroActivitySeries(STATE.data, {
+            window: activeWin,
+            scope: ha.scope,
+            enabled: ha.enabled,
+            lang: STATE.lang,
+            selectedDayIdx: ha.selectedDayIdx
+          })
+        : null;
+      STATE.heroSeriesCache = series;
+      _heroDriversCacheKey = '';
+
+      const n = series && series.pts ? series.pts.length : 0;
+      const selIdx = series && series.selectedDayIdx >= 0 ? series.selectedDayIdx : Math.max(0, n - 1);
+      if (n > 0) ha.selectedDayIdx = selIdx;
+      const selPt = (series && series.pts && series.pts[selIdx]) || null;
+
+      const burnCompact = fmtHeroBurnCompact(series ? series.totalBurn : 0);
+      const kicker = (series && series.isOrganicScale)
+        ? t('heroCmd.kickerOrganic', { win: winTag })
+        : t('heroCmd.kickerAll', { win: winTag });
+      const statLine = t('heroCmd.statLine', {
+        tx: fmtCompactCount(series ? series.totalTx : 0),
+        burn: burnCompact,
+        win: winTag
+      });
+      const ctaLabel = t('w7.w7b.dockAct90Cta');
+      const winOptions = ['30d', '90d', '180d', 'all'];
+      const winToggleHtml =
+        '<div class="seg-toggle seg-toggle-sm hero-dock-win-toggle" role="group" aria-label="Hero chart horizon" id="hero-window-toggle">' +
+          winOptions.map(function (wOpt) {
+            return '<button type="button" class="seg-btn ' + (activeWin === wOpt ? 'active' : '') + '" data-hero-window="' + wOpt + '">' + escHtml(fmtWinBadgeLocalized(wOpt)) + '</button>';
+          }).join('') +
+        '</div>';
+
+      const reduced = prefersReducedMotion();
+      const isPlaying = Boolean(ha.isReplaying && !reduced);
+      const replayLbl = isPlaying ? t('heroCmd.pause') : t('heroCmd.replay');
+      const replayBtnHtml =
+        '<button type="button" class="hero-replay-btn' + (isPlaying ? ' is-playing' : '') + '" id="btn-hero-replay" aria-pressed="' + (isPlaying ? 'true' : 'false') + '" aria-label="' + escHtml(replayLbl) + '" title="' + escHtml(replayLbl) + '"' + (reduced ? ' disabled aria-disabled="true"' : '') + '>' +
+          '<span class="hero-replay-ico" aria-hidden="true">' + (isPlaying ? '❚❚' : '▶') + '</span>' +
+          '<span class="hero-replay-lbl nav-lbl-desk">' + escHtml(replayLbl) + '</span>' +
+        '</button>';
+
+      const scopeToggleHtml =
+        '<div class="seg-toggle seg-toggle-sm hero-scope-toggle" role="group" aria-label="Transaction scope" id="hero-scope-toggle">' +
+          '<button type="button" class="seg-btn ' + (ha.scope !== 'organic' ? 'active' : '') + '" data-hero-scope="all">' +
+            '<span class="nav-lbl-desk">' + escHtml(t('heroCmd.scopeAll')) + '</span>' +
+            '<span class="nav-lbl-mob">' + escHtml(t('heroCmd.scopeAllMob')) + '</span>' +
+          '</button>' +
+          '<button type="button" class="seg-btn ' + (ha.scope === 'organic' ? 'active' : '') + '" data-hero-scope="organic">' +
+            '<span class="nav-lbl-desk">' + escHtml(t('heroCmd.scopeOrganic')) + '</span>' +
+            '<span class="nav-lbl-mob">' + escHtml(t('heroCmd.scopeOrganicMob')) + '</span>' +
+          '</button>' +
+        '</div>';
+
+      const effEn = (series && series.enabled) ? series.enabled : ha.enabled;
+      const srcOrder = ['hft', 'defi', 'rwp', 'fw'];
+      const chipsHtml = srcOrder.map(function (key) {
+        const isOn = Boolean(effEn[key]);
+        const isFoc = Boolean(ha.hoveredSource === key && isOn);
+        return (
+          '<button type="button" class="hero-src-chip' + (isOn ? '' : ' is-off') + (isFoc ? ' is-focused' : '') + '" data-source-key="' + key + '" aria-pressed="' + (isOn ? 'true' : 'false') + '">' +
+            '<span class="hero-src-swatch" data-source-key="' + key + '" aria-hidden="true"></span>' +
+            '<span class="hero-src-chip-lbl">' + escHtml(getHeroSourceLabel(key)) + '</span>' +
+            (key === 'hft' ? '<span class="hero-src-badge">' + escHtml(t('heroCmd.srcHftBadge')) + '</span>' : '') +
+          '</button>'
+        );
+      }).join('');
+
+      const barSvgHtml = renderHeroChartSafe('activity90d', activeWin, {
+        scope: ha.scope,
+        enabled: ha.enabled,
+        selectedDayIdx: selIdx,
+        focusSource: ha.hoveredSource
+      });
+
+      const arcs = (selPt && charts && typeof charts.computeHeroDonutArcs === 'function')
+        ? charts.computeHeroDonutArcs(selPt, { scope: ha.scope, enabled: ha.enabled })
+        : null;
+      const pieSvgHtml = (selPt && charts && typeof charts.renderHeroDayPieSvg === 'function')
+        ? charts.renderHeroDayPieSvg(selPt, {
+            scope: ha.scope,
+            enabled: ha.enabled,
+            lang: STATE.lang,
+            kicker: (series && series.isOrganicScale) ? t('heroCmd.centerOrgLbl') : t('heroCmd.centerTotalLbl'),
+            focusSource: ha.hoveredSource
+          })
+        : '';
+
+      const isLatest = n <= 0 || selIdx === n - 1;
+      let badgeState = 'latest';
+      let badgeText = t('heroCmd.stateLatest');
+      if (isPlaying) {
+        badgeState = 'replay';
+        badgeText = t('heroCmd.stateReplay');
+      } else if (ha.isPinned) {
+        badgeState = 'pinned';
+        badgeText = t('heroCmd.statePinned');
+      } else if (!isLatest) {
+        badgeState = 'locked';
+        badgeText = t('heroCmd.stateLocked');
+      }
+      const badgeCls = 'hero-pie-state-badge' +
+        (badgeState === 'locked' ? ' is-locked' : badgeState === 'pinned' ? ' is-pinned' : badgeState === 'replay' ? ' is-replay' : '');
+
+      const pieRowsHtml = srcOrder.map(function (key) {
+        const isOn = Boolean(effEn[key]);
+        const isFoc = Boolean(ha.hoveredSource === key && isOn);
+        const txVal = (selPt && isOn) ? Number(selPt[key] || 0) : 0;
+        const sl = (arcs && arcs.byKey) ? arcs.byKey[key] : null;
+        const pctVal = (isOn && sl) ? sl.pct : 0;
+        const barW = isOn ? Math.min(100, Math.max(txVal > 0 ? 1.5 : 0, pctVal)) : 0;
+        return (
+          '<button type="button" class="hero-pie-row' + (isOn ? '' : ' is-off') + (isFoc ? ' is-focused' : '') + '" data-source-key="' + key + '">' +
+            '<span class="hero-pie-row-main">' +
+              '<span class="hero-src-swatch" data-source-key="' + key + '" aria-hidden="true"></span>' +
+              '<span class="hero-pie-row-name">' + escHtml(getHeroSourceLabel(key)) + '</span>' +
+            '</span>' +
+            '<span class="hero-pie-row-val">' + escHtml(isOn ? fmtInt(txVal) : '—') + '</span>' +
+            '<span class="hero-pie-row-pct">' + escHtml(isOn ? fmtHeroPct(pctVal, txVal) : '—') + '</span>' +
+            '<span class="hero-pie-row-bar" style="width:' + barW.toFixed(2) + '%;"></span>' +
+          '</button>'
+        );
+      }).join('');
+
+      const driversHtml = selPt ? buildHeroDriversInnerHtml(selPt, series) : '';
+      if (selPt && series) {
+        _heroDriversCacheKey = selPt.d + '|' + series.scope + '|' + (effEn.hft ? 1 : 0) + (effEn.defi ? 1 : 0) + (effEn.rwp ? 1 : 0) + (effEn.fw ? 1 : 0) + '|' + STATE.lang;
+      }
+
+      return (
+        '<div class="hero-cmd-toolbar hero-dock-head">' +
+          '<div class="hero-dock-title-wrap">' +
+            '<div class="hero-dock-kicker">' + escHtml(kicker) + '</div>' +
+            '<div class="hero-dock-stat">' + escHtml(statLine) + '</div>' +
+          '</div>' +
+          '<div class="hero-dock-actions">' +
+            scopeToggleHtml +
+            '<div class="hero-controls-row">' +
+              winToggleHtml +
+              replayBtnHtml +
+            '</div>' +
+            '<button type="button" class="ed-link-btn" id="btn-hero-open-chapter" data-hero-jump-tab="monetary">' + escHtml(ctaLabel) + '</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="hero-source-filter-bar" id="hero-source-filter-bar">' +
+          '<div class="hero-src-chips" role="group" aria-label="Transaction sources">' + chipsHtml + '</div>' +
+          '<div class="hero-burn-legend-item">' +
+            '<span class="hero-burn-swatch" aria-hidden="true"></span>' +
+            '<span>' + escHtml(t('heroCmd.burnCurve')) + '</span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="hero-coupled-grid" id="hero-coupled-grid">' +
+          '<div class="hero-bar-pane" id="hero-bar-pane">' +
+            '<div class="hero-dock-svg" id="hero-live-chart-svg">' + barSvgHtml + '</div>' +
+          '</div>' +
+          '<div class="hero-pie-pane" id="hero-pie-pane">' +
+            '<div class="hero-pie-head">' +
+              '<div class="hero-pie-head-left">' +
+                '<span class="hero-pie-date" id="hero-pie-date">' + escHtml(selPt ? (selPt.d + ' · ' + selPt.weekday) : '—') + '</span>' +
+                '<span class="' + badgeCls + '" id="hero-pie-state-badge" data-state="' + badgeState + '">' + escHtml(badgeText) + '</span>' +
+              '</div>' +
+              '<div class="hero-pie-nav-btns">' +
+                '<button type="button" class="hero-pie-nav-btn" id="btn-hero-day-prev" aria-label="' + escHtml(t('heroCmd.prevDay')) + '" title="' + escHtml(t('heroCmd.prevDay')) + '"' + (selIdx <= 0 ? ' disabled' : '') + '>‹</button>' +
+                '<button type="button" class="hero-pie-nav-btn" id="btn-hero-day-next" aria-label="' + escHtml(t('heroCmd.nextDay')) + '" title="' + escHtml(t('heroCmd.nextDay')) + '"' + (selIdx >= n - 1 ? ' disabled' : '') + '>›</button>' +
+                '<button type="button" class="hero-pie-reset-btn" id="btn-hero-day-reset"' + ((isLatest && !ha.isPinned && !isPlaying) ? ' hidden' : '') + '>↺ ' + escHtml(t('heroCmd.resetLatest')) + '</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="hero-pie-body">' +
+              '<div class="hero-pie-visual">' +
+                '<div id="hero-pie-svg-wrap">' + pieSvgHtml + '</div>' +
+                '<div class="hero-pie-small-note" id="hero-pie-small-note"' + ((arcs && arcs.anyFloored) ? '' : ' hidden') + '>' + escHtml(t('heroCmd.smallSliceNote')) + '</div>' +
+              '</div>' +
+              '<div class="hero-pie-rows" id="hero-pie-rows">' + pieRowsHtml + '</div>' +
+            '</div>' +
+            '<div class="hero-pie-burn-strip">' +
+              '<div class="hero-pie-burn-cell">' +
+                '<span class="hero-pie-burn-lbl">' + escHtml(t('heroCmd.dayBurn')) + '</span>' +
+                '<span class="hero-pie-burn-val" id="hero-pie-day-burn">' + escHtml(fmtHeroDayBurn(selPt ? selPt.gas : 0)) + '</span>' +
+              '</div>' +
+              '<div class="hero-pie-burn-cell">' +
+                '<span class="hero-pie-burn-lbl" id="hero-pie-cum-burn-lbl">' + escHtml(t('heroCmd.cumBurn', { win: winTag })) + '</span>' +
+                '<span class="hero-pie-burn-val" id="hero-pie-cum-burn">' + escHtml(fmtHeroDayBurn(selPt ? selPt.cumGas : 0)) + '</span>' +
+              '</div>' +
+            '</div>' +
+            '<div class="hero-pie-drivers" id="hero-pie-drivers">' + driversHtml + '</div>' +
+            '<div class="hero-pie-noise-foot" id="hero-pie-noise-foot">' + escHtml(t('heroCmd.noiseFootnote', { n: fmtInt(selPt ? selPt.sys : 0) })) + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="hero-dock-foot">' + escHtml(t('heroCmd.footHint')) + '</div>'
+      );
+    }
+
+    // Other 4 Lenses: clean single-column panoramic dock (preserving exact Wave-7B / Wave-8 behavior)
+    STATE.heroSeriesCache = null;
     const allDaily = getCompleteDailyActivity();
     const actSliceN = activeWin === '30d' ? 30 : activeWin === '90d' ? 90 : activeWin === '180d' ? 180 : allDaily.length;
     const dailyActRows = activeWin === 'all' ? allDaily : allDaily.slice(-actSliceN);
-    const feeTxWin = dailyActRows.length
-      ? dailyActRows.reduce(function (s, r) {
-          const hft = Math.max(0, Number(r.hft || 0));
-          const defiTx = Math.max(0, Number(r.defi || 0));
-          const rw = Math.max(0, Number(r.rwp || 0)) + Math.max(0, Number(r.fw || 0));
-          return s + Math.max(hft + defiTx + rw, Number(r.ptb || 0));
-        }, 0)
-      : Number((actWins[activeWin || '90d'] || {}).fee_paying_ptb_tx || 0);
-    const burnWinIota = dailyActRows.length
-      ? dailyActRows.reduce(function (s, r) { return s + Math.max(0, Number(r.gas || 0)); }, 0)
-      : Number(((nm.deflation_windows && nm.deflation_windows[activeWin || '90d']) || {}).total_burn_iota || 0);
 
     const rwGaslessPct = gs30.real_world_gasless_pct != null ? Number(gs30.real_world_gasless_pct) : 99.1;
     const rwWinStats = actWins[activeWin || '30d'] || act30;
@@ -2140,7 +2925,7 @@
       statLine = t('w7.w7b.dockDefiStat', { gross: fmtCompactUsd(defi.adjusted_total_defi_incl_lst_usd || defi.adjusted_chain_tvl_usd || 0), lst: fmtCompactUsd(lstTvlUsd) });
       ctaLabel = t('w7.w7b.dockDefiCta');
       destTab = 'defi';
-    } else if (activeLens === 'exchanges') {
+    } else {
       winOptions = ['14d', '30d', '90d', 'all'];
       kicker = activeWin === '14d' ? t('w7.w7b.dockExKicker') : t('w7.w7b.dockExDynKicker', { win: winTag });
       statLine = activeWin === '14d'
@@ -2148,14 +2933,6 @@
         : t('w7.w7b.dockExDynStat', { net: fmtCompactIota(cexNetWin, true), win: winTag, w: cexCust.combined_wallet_count || 27 });
       ctaLabel = t('w7.w7b.dockExCta');
       destTab = 'exchanges';
-    } else {
-      winOptions = ['30d', '90d', '180d', 'all'];
-      kicker = activeWin === '90d' ? t('w7.w7b.dockAct90Kicker') : t('w7.w7b.dockActDynKicker', { win: winTag });
-      statLine = activeWin === '90d'
-        ? t('w7.w7b.dockAct90Stat', { tx: fmtCompactCount(feeTxWin), burn: fmtCompactIota(burnWinIota, false) })
-        : t('w7.w7b.dockActDynStat', { tx: fmtCompactCount(feeTxWin), burn: fmtCompactIota(burnWinIota, false), win: winTag });
-      ctaLabel = t('w7.w7b.dockAct90Cta');
-      destTab = 'monetary';
     }
 
     const winToggleHtml = winOptions
@@ -2168,7 +2945,7 @@
 
     return (
       '<div class="hero-dock-head">' +
-        '<div>' +
+        '<div class="hero-dock-title-wrap">' +
           '<div class="hero-dock-kicker">' + escHtml(kicker) + '</div>' +
           '<div class="hero-dock-stat">' + escHtml(statLine) + '</div>' +
         '</div>' +
@@ -2177,12 +2954,25 @@
           '<button type="button" class="ed-link-btn" id="btn-hero-open-chapter" data-hero-jump-tab="' + escHtml(destTab) + '">' + escHtml(ctaLabel) + '</button>' +
         '</div>' +
       '</div>' +
-      '<div class="hero-dock-svg" id="hero-live-chart-svg">' + renderHeroChartSafe(activeLens, activeWin) + '</div>' +
+      '<div class="hero-dock-single">' +
+        '<div class="hero-dock-svg" id="hero-live-chart-svg">' + renderHeroChartSafe(activeLens, activeWin) + '</div>' +
+      '</div>' +
       '<div class="hero-dock-foot">' + escHtml(t('w7.w7b.dockHint')) + '</div>'
     );
   }
 
+  function renderHeroDockInPlace() {
+    const dock = document.getElementById('hero-live-chart-dock');
+    if (dock && STATE.data) {
+      dock.innerHTML = buildHeroDockInnerHtml(STATE.heroLens);
+      ensureMobileReadoutBars(dock);
+    }
+    hideTooltip();
+  }
+
   function setHeroLensInPlace(lens) {
+    stopHeroReplay(false);
+    STATE.heroActivity.hoveredSource = null;
     const next = ['activity90d', 'realworld', 'monetary', 'defi', 'exchanges'].indexOf(lens) !== -1 ? lens : 'activity90d';
     STATE.heroLens = next;
     const stage = document.getElementById('hero-monolith-stage');
@@ -2192,12 +2982,7 @@
       btn.classList.toggle('active', isAct);
       btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
     });
-    const dock = document.getElementById('hero-live-chart-dock');
-    if (dock && STATE.data) {
-      dock.innerHTML = buildHeroDockInnerHtml(next);
-      ensureMobileReadoutBars(dock);
-    }
-    hideTooltip();
+    renderHeroDockInPlace();
   }
 
   function renderHowToReadDrawer(id, takeaway, bodyText) {
@@ -2326,6 +3111,9 @@
         _heroReducedMotionMql = window.matchMedia('(prefers-reduced-motion: reduce)');
         const onMotionChange = function () {
           initHeroPlateVideos(document);
+          if (prefersReducedMotion()) {
+            stopHeroReplay(true);
+          }
         };
         if (typeof _heroReducedMotionMql.addEventListener === 'function') {
           _heroReducedMotionMql.addEventListener('change', onMotionChange);
@@ -2334,7 +3122,9 @@
         }
       }
       document.addEventListener('visibilitychange', function () {
-        if (!document.hidden) {
+        if (document.hidden) {
+          stopHeroReplay(true);
+        } else {
           initHeroPlateVideos(document);
         }
       });
@@ -2676,7 +3466,11 @@
 
     const qFoot = document.querySelector('#quick-search-modal .qsearch-foot');
     if (qFoot) {
-      const isTouchOrMob = window.innerWidth <= 640 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+      const isTouchOrMob = window.innerWidth <= 640 || (
+        window.innerWidth <= 900 &&
+        window.matchMedia &&
+        window.matchMedia('(hover: none) and (pointer: coarse)').matches
+      );
       let mobHint = qFoot.querySelector('.qsearch-hint-mob');
       if (isTouchOrMob) {
         if (!mobHint) {
@@ -3306,28 +4100,41 @@
         '</div>'
       : '';
 
+    stopHeroReplay(false);
     const activeHeroLens = ['activity90d', 'realworld', 'monetary', 'defi', 'exchanges'].indexOf(STATE.heroLens) !== -1
       ? STATE.heroLens
       : 'activity90d';
     const grossDefiUsd = Number(defi.adjusted_total_defi_incl_lst_usd || defi.adjusted_chain_tvl_usd || 0);
     const cexNetHeroCls = cex14Net < 0 ? 'c-emerald' : cex14Net > 0 ? 'c-ochre' : 'c-ink';
+    const haSum30 = STATE.data.human_activity && STATE.data.human_activity.summary_30d;
+    const heroHumanPillHtml = (haSum30 && Number(haSum30.core_everyday_humans_30d || 0) > 0)
+      ? '<span class="hero-human-pill" id="hero-human-context-pill">' +
+          escHtml(t('heroCmd.humanContextPill', {
+            humans: fmtInt(haSum30.core_everyday_humans_30d),
+            dau: fmtInt(Math.round(Number(haSum30.avg_daily_core_humans || 0)))
+          })) +
+        '</span>'
+      : '';
 
     panel.innerHTML =
-      /* ABOVE THE FOLD: EDITORIAL HEADLINE + WAVE-7B UNIFIED INTERACTIVE MONOLITH & 90D LIVE DATA HERO (R01-A + R02-A + R03-C) */
+      /* ABOVE THE FOLD: WAVE-10 COMMANDING SWISS BLUE HERO INSTRUMENT (BAND 1 LENS -> BAND 2 COUPLED BAR+PIE -> BAND 3 MONOLITH STRIP) */
       '<div class="magazine-hero" id="overview-magazine-hero">' +
         '<div class="magazine-hero-head">' +
           '<h1 class="magazine-hero-title">' + escHtml(t('w7.heroTitle')) + '</h1>' +
           '<p class="magazine-hero-sub">' + escHtml(t('w7.heroSub')) + '</p>' +
         '</div>' +
         '<div class="hero-instrument-frame" id="hero-instrument-frame">' +
-          /* TOP CONTROL BAR: LIVE STATUS + 5-LENS INTERACTIVE SWITCHER (R02-A) */
+          /* BAND 1: LIVE STATUS + HUMAN CONTEXT PILL + 5-LENS INTERACTIVE SWITCHER */
           '<div class="hero-lens-bar" id="hero-lens-bar">' +
-            '<div class="hero-lens-meta">' +
-              '<span class="live-square" aria-hidden="true"></span>' +
-              '<span>' + escHtml(t('w7.w7b.barMeta', { epoch: curEpochId, attr: fmtDec(attrPct30, 2) })) + '</span>' +
+            '<div class="hero-lens-left">' +
+              '<span class="hero-lens-meta">' +
+                '<span class="live-square" aria-hidden="true"></span>' +
+                '<span>' + escHtml(t('w7.w7b.barMeta', { epoch: curEpochId, attr: fmtDec(attrPct30, 2) })) + '</span>' +
+              '</span>' +
+              heroHumanPillHtml +
             '</div>' +
             '<div class="hero-lens-tabs" id="hero-lens-tabs" role="tablist" aria-label="Interactive Hero Lens">' +
-              '<button type="button" role="tab" class="hero-lens-tab ' + (activeHeroLens === 'activity90d' ? 'active' : '') + '" data-hero-lens="activity90d" aria-selected="' + (activeHeroLens === 'activity90d' ? 'true' : 'false') + '"><span class="hero-lens-dot" style="background:#1E40AF;"></span><span class="nav-lbl-desk">' + escHtml(t('w7.w7b.lensActivity90d')) + '</span><span class="nav-lbl-mob">' + escHtml(t('w7.w7b.lensMob.activity90d')) + '</span></button>' +
+              '<button type="button" role="tab" class="hero-lens-tab ' + (activeHeroLens === 'activity90d' ? 'active' : '') + '" data-hero-lens="activity90d" aria-selected="' + (activeHeroLens === 'activity90d' ? 'true' : 'false') + '"><span class="hero-lens-dot" style="background:#1E40AF;"></span><span class="nav-lbl-desk">' + escHtml(t('heroCmd.lensTitle')) + '</span><span class="nav-lbl-mob">' + escHtml(t('w7.w7b.lensMob.activity90d')) + '</span></button>' +
               '<button type="button" role="tab" class="hero-lens-tab ' + (activeHeroLens === 'realworld' ? 'active' : '') + '" data-hero-lens="realworld" aria-selected="' + (activeHeroLens === 'realworld' ? 'true' : 'false') + '"><span class="hero-lens-dot" style="background:#15803D;"></span><span class="nav-lbl-desk">' + escHtml(t('w7.w7b.lensRealworld')) + '</span><span class="nav-lbl-mob">' + escHtml(t('w7.w7b.lensMob.realworld')) + '</span></button>' +
               '<button type="button" role="tab" class="hero-lens-tab ' + (activeHeroLens === 'monetary' ? 'active' : '') + '" data-hero-lens="monetary" aria-selected="' + (activeHeroLens === 'monetary' ? 'true' : 'false') + '"><span class="hero-lens-dot" style="background:#1E40AF;"></span><span class="nav-lbl-desk">' + escHtml(t('w7.w7b.lensMonetary')) + '</span><span class="nav-lbl-mob">' + escHtml(t('w7.w7b.lensMob.monetary')) + '</span></button>' +
               '<button type="button" role="tab" class="hero-lens-tab ' + (activeHeroLens === 'defi' ? 'active' : '') + '" data-hero-lens="defi" aria-selected="' + (activeHeroLens === 'defi' ? 'true' : 'false') + '"><span class="hero-lens-dot" style="background:#000000;"></span><span class="nav-lbl-desk">' + escHtml(t('w7.w7b.lensDefi')) + '</span><span class="nav-lbl-mob">' + escHtml(t('w7.w7b.lensMob.defi')) + '</span></button>' +
@@ -3335,38 +4142,40 @@
             '</div>' +
           '</div>' +
 
-          /* UPPER ZONE: INTERACTIVE ANNOTATED MONOLITH CANVAS (R01-A) */
+          /* BAND 2: FLAGSHIP INTERACTIVE HERO CHART DOCK (COUPLED BAR + LIVE PIE) */
+          '<div class="hero-live-chart-dock" id="hero-live-chart-dock">' +
+            buildHeroDockInnerHtml(activeHeroLens) +
+          '</div>' +
+
+          /* BAND 3: SLIM ARCHITECTURAL MONOLITH FRIEZE + 4-COL TELEMETRY STRIP */
           '<div class="hero-monolith-stage" id="hero-monolith-stage" data-active-lens="' + escHtml(activeHeroLens) + '">' +
-            '<div class="hero-monolith-media">' +
-              renderAnimatedPlateMedia(
-                './assets/hero-monolith.jpg',
-                'IOTA Mainnet Swiss architectural monolith sculpture',
-                'hero-monolith-video',
-                'hero-monolith-img'
-              ) +
+            '<div class="hero-monolith-frieze">' +
+              '<div class="hero-monolith-media">' +
+                renderAnimatedPlateMedia(
+                  './assets/hero-monolith.jpg',
+                  'IOTA Mainnet Swiss architectural monolith sculpture',
+                  'hero-monolith-video',
+                  'hero-monolith-img'
+                ) +
+              '</div>' +
+              '<svg class="hero-leader-svg" viewBox="0 0 1080 64" preserveAspectRatio="none" aria-hidden="true">' +
+                '<polyline class="hero-leader-line" data-hero-lens="realworld" stroke="#15803D" points="135,28 135,64" />' +
+                '<circle class="hero-leader-dot" cx="135" cy="61" r="2.2" fill="#15803D" />' +
+                '<polyline class="hero-leader-line" data-hero-lens="monetary" stroke="#1E40AF" points="405,28 405,64" />' +
+                '<circle class="hero-leader-dot" cx="405" cy="61" r="2.2" fill="#1E40AF" />' +
+                '<polyline class="hero-leader-line" data-hero-lens="defi" stroke="#111111" points="675,28 675,64" />' +
+                '<circle class="hero-leader-dot" cx="675" cy="61" r="2.2" fill="#111111" />' +
+                '<polyline class="hero-leader-line" data-hero-lens="exchanges" stroke="#B45309" points="945,28 945,64" />' +
+                '<circle class="hero-leader-dot" cx="945" cy="61" r="2.2" fill="#B45309" />' +
+              '</svg>' +
+              '<button type="button" class="hero-crosshair-pin" data-hero-lens="realworld" style="left:12.5%;top:44%;" aria-label="' + escHtml(t('w7.w7b.pinAria', { label: t('w7.w7b.lensRealworld') })) + '">' + buildHeroCrosshairSvg('#15803D', false) + '</button>' +
+              '<button type="button" class="hero-crosshair-pin" data-hero-lens="monetary" style="left:37.5%;top:44%;" aria-label="' + escHtml(t('w7.w7b.pinAria', { label: t('w7.w7b.lensMonetary') })) + '">' + buildHeroCrosshairSvg('#1E40AF', true) + '</button>' +
+              '<button type="button" class="hero-crosshair-pin" data-hero-lens="defi" style="left:62.5%;top:44%;" aria-label="' + escHtml(t('w7.w7b.pinAria', { label: t('w7.w7b.lensDefi') })) + '">' + buildHeroCrosshairSvg('#111111', false) + '</button>' +
+              '<button type="button" class="hero-crosshair-pin" data-hero-lens="exchanges" style="left:87.5%;top:44%;" aria-label="' + escHtml(t('w7.w7b.pinAria', { label: t('w7.w7b.lensExchanges') })) + '">' + buildHeroCrosshairSvg('#B45309', false) + '</button>' +
             '</div>' +
 
-            /* 1px Architectural Orthogonal/Elbow Leader-Line SVG Layer (locked 1:1 to 1080x310 stage) */
-            '<svg class="hero-leader-svg" viewBox="0 0 1080 310" preserveAspectRatio="none" aria-hidden="true">' +
-              '<polyline class="hero-leader-line" data-hero-lens="realworld" stroke="#15803D" points="282,82 388,82 463,136" />' +
-              '<circle class="hero-leader-dot" cx="282" cy="82" r="2.2" fill="#15803D" />' +
-              '<polyline class="hero-leader-line" data-hero-lens="defi" stroke="#111111" points="282,228 374,228 452,223" />' +
-              '<circle class="hero-leader-dot" cx="282" cy="228" r="2.2" fill="#111111" />' +
-              '<polyline class="hero-leader-line" data-hero-lens="monetary" stroke="#1E40AF" points="798,82 684,82 603,133" />' +
-              '<circle class="hero-leader-dot" cx="798" cy="82" r="2.2" fill="#1E40AF" />' +
-              '<polyline class="hero-leader-line" data-hero-lens="exchanges" stroke="#B45309" points="798,228 740,228 689,189" />' +
-              '<circle class="hero-leader-dot" cx="798" cy="228" r="2.2" fill="#B45309" />' +
-            '</svg>' +
-
-            /* 4 Optical Crosshair Pins Anchored on Stepped Alabaster & Cobalt Glass */
-            '<button type="button" class="hero-crosshair-pin" data-hero-lens="realworld" style="left:42.87%;top:43.87%;" aria-label="' + escHtml(t('w7.w7b.pinAria', { label: t('w7.w7b.lensRealworld') })) + '">' + buildHeroCrosshairSvg('#15803D', false) + '</button>' +
-            '<button type="button" class="hero-crosshair-pin" data-hero-lens="defi" style="left:41.85%;top:71.94%;" aria-label="' + escHtml(t('w7.w7b.pinAria', { label: t('w7.w7b.lensDefi') })) + '">' + buildHeroCrosshairSvg('#111111', false) + '</button>' +
-            '<button type="button" class="hero-crosshair-pin" data-hero-lens="monetary" style="left:55.83%;top:42.90%;" aria-label="' + escHtml(t('w7.w7b.pinAria', { label: t('w7.w7b.lensMonetary') })) + '">' + buildHeroCrosshairSvg('#1E40AF', true) + '</button>' +
-            '<button type="button" class="hero-crosshair-pin" data-hero-lens="exchanges" style="left:63.80%;top:60.97%;" aria-label="' + escHtml(t('w7.w7b.pinAria', { label: t('w7.w7b.lensExchanges') })) + '">' + buildHeroCrosshairSvg('#B45309', false) + '</button>' +
-
-            /* 4 Live Translucent Telemetry Cards with Micro-SVG Sparklines */
+            /* 4 Open Swiss Hairline Telemetry Columns with Micro-SVG Sparklines (zero nested <button>) */
             '<div class="hero-callouts-layer">' +
-              /* Top-Left: Real World */
               '<div class="hero-callout-card" role="button" tabindex="0" data-hero-lens="realworld">' +
                 '<div>' +
                   '<div class="hero-callout-kicker"><span class="hero-lens-dot" style="background:#15803D;"></span>' + escHtml(t('w7.w7b.cardRwKicker')) + '</div>' +
@@ -3379,20 +4188,6 @@
                 '</div>' +
               '</div>' +
 
-              /* Bottom-Left: DeFi & 4 LSTs */
-              '<div class="hero-callout-card" role="button" tabindex="0" data-hero-lens="defi">' +
-                '<div>' +
-                  '<div class="hero-callout-kicker"><span class="hero-lens-dot" style="background:#111111;"></span>' + escHtml(t('w7.w7b.cardDefiKicker')) + '</div>' +
-                  '<div class="hero-callout-val-row"><span class="hero-callout-val">' + escHtml(fmtCompactUsd(grossDefiUsd)) + '</span><span class="hero-callout-unit">' + escHtml(t('w7.w7b.cardDefiUnit')) + '</span></div>' +
-                '</div>' +
-                '<div class="hero-callout-spark">' + renderHeroSparkSafe('defi') + '</div>' +
-                '<div class="hero-callout-foot">' +
-                  '<span class="hero-callout-sub">' + escHtml(t('w7.w7b.cardDefiSub')) + '</span>' +
-                  '<span class="hero-callout-jump" data-hero-jump-tab="defi">' + escHtml(t('w7.w7b.cardDefiLink')) + '</span>' +
-                '</div>' +
-              '</div>' +
-
-              /* Top-Right: Staking & Monetary */
               '<div class="hero-callout-card" role="button" tabindex="0" data-hero-lens="monetary">' +
                 '<div>' +
                   '<div class="hero-callout-kicker"><span class="hero-lens-dot" style="background:#1E40AF;"></span>' + escHtml(t('w7.w7b.cardMonKicker')) + '</div>' +
@@ -3405,7 +4200,18 @@
                 '</div>' +
               '</div>' +
 
-              /* Bottom-Right: Exchange 14D Netflow */
+              '<div class="hero-callout-card" role="button" tabindex="0" data-hero-lens="defi">' +
+                '<div>' +
+                  '<div class="hero-callout-kicker"><span class="hero-lens-dot" style="background:#111111;"></span>' + escHtml(t('w7.w7b.cardDefiKicker')) + '</div>' +
+                  '<div class="hero-callout-val-row"><span class="hero-callout-val">' + escHtml(fmtCompactUsd(grossDefiUsd)) + '</span><span class="hero-callout-unit">' + escHtml(t('w7.w7b.cardDefiUnit')) + '</span></div>' +
+                '</div>' +
+                '<div class="hero-callout-spark">' + renderHeroSparkSafe('defi') + '</div>' +
+                '<div class="hero-callout-foot">' +
+                  '<span class="hero-callout-sub">' + escHtml(t('w7.w7b.cardDefiSub')) + '</span>' +
+                  '<span class="hero-callout-jump" data-hero-jump-tab="defi">' + escHtml(t('w7.w7b.cardDefiLink')) + '</span>' +
+                '</div>' +
+              '</div>' +
+
               '<div class="hero-callout-card" role="button" tabindex="0" data-hero-lens="exchanges">' +
                 '<div>' +
                   '<div class="hero-callout-kicker"><span class="hero-lens-dot" style="background:#B45309;"></span>' + escHtml(t('w7.w7b.cardExKicker')) + '</div>' +
@@ -3418,11 +4224,6 @@
                 '</div>' +
               '</div>' +
             '</div>' +
-          '</div>' +
-
-          /* LOWER ZONE: INTEGRATED LIVE INTERACTIVE CHART DOCK (R02-A + R03-C) */
-          '<div class="hero-live-chart-dock" id="hero-live-chart-dock">' +
-            buildHeroDockInnerHtml(activeHeroLens) +
           '</div>' +
         '</div>' +
 
@@ -3453,6 +4254,10 @@
           '</button>' +
         '</div>' +
       '</div>' +
+
+      /* WAVE 6 SWISS GALLERY 2.0 LAYER 1: HUMANS & 24H CIRCADIAN PROOF (R02-A) + 49-PROTOCOL DIRECTORY (R06-C) */
+      '<div id="sw2-humans-mount" class="sw2-host-band"></div>' +
+      '<div id="sw2-directory-mount" class="sw2-host-band"></div>' +
 
       /* CHAPTER 01: REAL WORLD & VERIFIED PROJECTS (R03-C) */
       '<div class="editorial-chapter" id="overview-chapter-01">' +
@@ -3597,6 +4402,9 @@
       '</div>';
     ensureMobileReadoutBars(panel);
     initHeroPlateVideos(panel);
+    mountSw2Module(panel.querySelector('#sw2-humans-mount'), 'renderHumansExplorer');
+    mountSw2Module(panel.querySelector('#sw2-directory-mount'), 'renderProtocolDirectory');
+    bindSw2Glossary(panel);
   }
 
   /* ------------------------------------------------------------------------
@@ -4810,6 +5618,11 @@
 
         /* STAGE 02: LIVE ON-CHAIN PROOF & VISUAL TIMELINE (R07-A) */
         '<div class="dossier-stage-label" style="margin-top:8px;">' + escHtml(t('w7.dossierStage2')) + '</div>' +
+        (e.id === 'salus-platform' ? '<div id="sw2-dossier-salus-mount" class="sw2-host-band"></div>' : '') +
+        (e.id === 'turingcerts' ? '<div id="sw2-dossier-turing-mount" class="sw2-host-band"></div>' : '') +
+        (e.id === 'virtue-money' ? '<div id="sw2-dossier-virtue-mount" class="sw2-host-band"></div>' : '') +
+        (e.id === 'tokenlabs' ? '<div id="sw2-dossier-tokenlabs-mount" class="sw2-host-band"></div>' : '') +
+        (e.id === 'twin-immutable-proof' ? '<div id="sw2-twin-mount" class="sw2-host-band"></div>' : '') +
         salusLedgerSectionHtml +
         tradeFinanceSectionHtml +
         jumboTelemetrySectionHtml +
@@ -4831,6 +5644,12 @@
       '</div>';
     ensureMobileReadoutBars(panel);
     initHeroPlateVideos(panel);
+    if (e.id === 'salus-platform') mountSw2Module(panel.querySelector('#sw2-dossier-salus-mount'), 'renderSalusExplorer');
+    if (e.id === 'turingcerts') mountSw2Module(panel.querySelector('#sw2-dossier-turing-mount'), 'renderTuringExplorer');
+    if (e.id === 'virtue-money') mountSw2Module(panel.querySelector('#sw2-dossier-virtue-mount'), 'renderVirtueStressTest');
+    if (e.id === 'tokenlabs') mountSw2Module(panel.querySelector('#sw2-dossier-tokenlabs-mount'), 'renderTokenLabsExplorer', { dossier: true });
+    if (e.id === 'twin-immutable-proof') mountSw2Module(panel.querySelector('#sw2-twin-mount'), 'renderTwinCorridorExplorer');
+    bindSw2Glossary(panel);
   }
 
   /* ------------------------------------------------------------------------
@@ -5792,6 +6611,10 @@
           '</div>' +
         '</div>' +
 
+        /* WAVE 6+8 SWISS GALLERY 2.0 FLAGSHIP SPOTLIGHTS: TURINGCERTS STRICT ON-CHAIN & SALUS 5-STEP */
+        '<div id="sw2-rw-turing-mount" class="sw2-host-band"></div>' +
+        '<div id="sw2-rw-salus-mount" class="sw2-host-band"></div>' +
+
         /* PROGRESSIVE DISCLOSURE DRAWERS: COMPARATOR, HFT/RADAR, 2027-2028 OUTLOOK */
         renderProgDrawer({
           id: 'rw-comparator',
@@ -5821,6 +6644,9 @@
         '<div class="editorial-footnote">' + escHtml(t('realworld.completeDaysFoot', { end: ea.as_of_complete_utc_day, batches: fmtInt(salusCount) })) + '</div>' +
       '</div>';
     ensureMobileReadoutBars(panel);
+    mountSw2Module(panel.querySelector('#sw2-rw-turing-mount'), 'renderTuringExplorer');
+    mountSw2Module(panel.querySelector('#sw2-rw-salus-mount'), 'renderSalusExplorer');
+    bindSw2Glossary(panel);
   }
 
   /* ------------------------------------------------------------------------
@@ -8999,6 +9825,9 @@
       let badgeCls = 'tag-watch';
 
       let routeHash = null;
+      let entityId = null;
+      let tvlOverride = null;
+      let catOverride = null;
       if (p.slug === 'swirl') {
         const sw = rpcProtos.swirl || p;
         name = 'Swirl (stIOTA)';
@@ -9009,12 +9838,18 @@
         routeHash = '#defi/lst-staking';
       } else if (p.slug === 'tokenlabs') {
         const tl = rpcProtos.tokenlabs || p;
-        name = 'TokenLabs (vIOTA)';
-        const rate = tl.exchange_rate_iota_per_viota != null ? fmtDec(tl.exchange_rate_iota_per_viota, 4) : '1.0909';
-        sub = rate + ' IOTA/vIOTA · ' + fmtCompactIota(tl.underlying_iota || 0, false);
+        const tlLive = STATE.data && STATE.data.tokenlabs_live;
+        const tlNet = tlLive && tlLive.tvl_reconciliation && tlLive.tvl_reconciliation.net_unduplicated_tvl_usd;
+        const tlPools = tlLive && tlLive.forge_amm && Array.isArray(tlLive.forge_amm.pools) ? tlLive.forge_amm.pools.length : 2;
+        const tlFarms = tlLive && tlLive.tln_farming_hub && Array.isArray(tlLive.tln_farming_hub.pools) ? tlLive.tln_farming_hub.pools.length : 8;
+        const tlTokens = tlLive && tlLive.forge_launchpad && tlLive.forge_launchpad.total_tokens_launched != null ? tlLive.forge_launchpad.total_tokens_launched : 86;
+        name = 'TokenLabs (vIOTA · Farms · FORGE)';
+        catOverride = 'DeFi Suite · LST';
+        sub = fmtCompactIota(tl.underlying_iota || 0, false) + ' vIOTA · ' + tlFarms + ' Farms · ' + tlPools + ' AMM Pools · ' + tlTokens + ' FORGE Tokens';
         source = directRpcLabel;
         badgeCls = 'tag-verified';
-        routeHash = '#defi/lst-staking';
+        entityId = 'tokenlabs';
+        if (typeof tlNet === 'number' && isFinite(tlNet) && tlNet > 0) tvlOverride = tlNet;
       } else if (p.slug === 'virtue') {
         const vt = rpcProtos.virtue || p;
         name = 'Virtue (VUSD)';
@@ -9035,12 +9870,13 @@
       return {
         name: name,
         sub: sub,
-        category: p.category,
+        category: catOverride || p.category,
         source: source,
         badgeCls: badgeCls,
-        tvl: p.tvl_usd,
+        tvl: tvlOverride != null ? tvlOverride : p.tvl_usd,
         clickableRm: false,
-        routeHash: routeHash
+        routeHash: routeHash,
+        entityId: entityId
       };
     }));
 
@@ -9687,13 +10523,17 @@
                   protoRows.map(function (p) {
                     const rowAttrs = p.clickableRm
                       ? 'class="entity-row mob-expandable" tabindex="0" aria-expanded="false" data-open-real-markets="defi"'
-                      : (p.routeHash ? 'class="entity-row mob-expandable" tabindex="0" aria-expanded="false" data-route-hash="' + escHtml(p.routeHash) + '" data-origin-tab="defi"' : 'class="mob-expandable" tabindex="0" aria-expanded="false"');
+                      : (p.entityId
+                          ? 'class="entity-row mob-expandable" tabindex="0" aria-expanded="false" data-entity-id="' + escHtml(p.entityId) + '"'
+                          : (p.routeHash ? 'class="entity-row mob-expandable" tabindex="0" aria-expanded="false" data-route-hash="' + escHtml(p.routeHash) + '" data-origin-tab="defi"' : 'class="mob-expandable" tabindex="0" aria-expanded="false"'));
                     const cueHtml = p.clickableRm
                       ? '<span class="details-cue">' + escHtml(t('realworld.forensicsCue')) + '</span>'
-                      : (p.routeHash ? '<span class="details-cue">' + escHtml(t('realworld.detailsCue')) + '</span>' : '');
+                      : ((p.entityId || p.routeHash) ? '<span class="details-cue">' + escHtml(t('realworld.detailsCue')) + '</span>' : '');
                     const actBtnHtml = p.clickableRm
                       ? '<button type="button" class="cta-btn cta-btn-sm" data-open-real-markets="defi">' + escHtml(t('mobile.openDossier')) + '</button>'
-                      : (p.routeHash ? '<button type="button" class="cta-btn cta-btn-sm" data-route-hash="' + escHtml(p.routeHash) + '" data-origin-tab="defi">' + escHtml(t('mobile.openDossier')) + '</button>' : '');
+                      : (p.entityId
+                          ? '<button type="button" class="cta-btn cta-btn-sm" data-entity-id="' + escHtml(p.entityId) + '">' + escHtml(t('mobile.openDossier')) + '</button>'
+                          : (p.routeHash ? '<button type="button" class="cta-btn cta-btn-sm" data-route-hash="' + escHtml(p.routeHash) + '" data-origin-tab="defi">' + escHtml(t('mobile.openDossier')) + '</button>' : ''));
                     const pDetail = buildMobDetailRowHtml([
                       { label: t('defi.colSource'), html: '<span class="tag-badge ' + p.badgeCls + '">' + escHtml(p.source) + '</span>' },
                       { label: t('defi.colNotes'), val: p.sub || '—' }
@@ -9738,9 +10578,19 @@
             '<button type="button" class="deepdive-card" data-route-hash="#defi/vusd-peg" data-origin-tab="defi"><div><div class="deepdive-card-title">' + escHtml(t('defi.hubVusdTitle')) + '</div><div class="deepdive-card-meta">' + escHtml(t('defi.hubVusdMeta', { days: (dd && dd.vusd_peg_history && dd.vusd_peg_history.active_days) || 494 })) + '</div></div><span class="deepdive-card-arrow" aria-hidden="true">→</span></button>' +
             '<button type="button" class="deepdive-card" data-route-hash="#bridge/usdt0" data-origin-tab="defi"><div><div class="deepdive-card-title">' + escHtml(t('defi.hubUsdt0Title')) + '</div><div class="deepdive-card-meta">' + escHtml(t('defi.hubUsdt0Meta', { sup: fmtCompactUsd(stables.usdt0.supply_usd) })) + '</div></div><span class="deepdive-card-arrow" aria-hidden="true">→</span></button>' +
             '<button type="button" class="deepdive-card" data-route-hash="#ecosystem/iota-names" data-origin-tab="exchanges"><div><div class="deepdive-card-title">' + escHtml(t('defi.hubNamesTitle')) + '</div><div class="deepdive-card-meta">' + escHtml(t('defi.hubNamesMeta', { active: fmtInt((STATE.data.ecosystem_iota_names && STATE.data.ecosystem_iota_names.active_total) || 3111) })) + '</div></div><span class="deepdive-card-arrow" aria-hidden="true">→</span></button>' +
+            (function () {
+              const tlLive = STATE.data && STATE.data.tokenlabs_live;
+              const tlNet = (tlLive && tlLive.tvl_reconciliation && tlLive.tvl_reconciliation.net_unduplicated_tvl_usd) || 294110;
+              const tlTokens = (tlLive && tlLive.forge_launchpad && tlLive.forge_launchpad.total_tokens_launched) || 86;
+              return '<button type="button" class="deepdive-card" data-entity-id="tokenlabs"><div><div class="deepdive-card-title">TokenLabs Suite (Swaps · Farms · FORGE)</div><div class="deepdive-card-meta">' + escHtml(fmtCompactUsd(tlNet)) + ' Net TVL · 8 Farms · 2 AMM Pools · ' + fmtInt(tlTokens) + ' FORGE Tokens</div></div><span class="deepdive-card-arrow" aria-hidden="true">→</span></button>';
+            })() +
           '</div>' +
         '</div>' +
       '</div>' +
+
+      /* WAVE 6+7 SWISS GALLERY 2.0 FLAGSHIPS: LIVE VIRTUE vUSD PRICE-LADDER & TOKENLABS DEFI SUITE */
+      '<div id="sw2-defi-virtue-mount" class="sw2-host-band"></div>' +
+      '<div id="sw2-defi-tokenlabs-mount" class="sw2-host-band"></div>' +
 
       /* SECTION 02: HISTORICAL DEFI TVL TRAJECTORY */
       '<div class="section-block" id="section-defi-tvl">' +
@@ -9801,6 +10651,9 @@
         }) +
       '</div>';
     ensureMobileReadoutBars(panel);
+    mountSw2Module(panel.querySelector('#sw2-defi-virtue-mount'), 'renderVirtueStressTest');
+    mountSw2Module(panel.querySelector('#sw2-defi-tokenlabs-mount'), 'renderTokenLabsExplorer');
+    bindSw2Glossary(panel);
   }
 
   /* ------------------------------------------------------------------------
@@ -10095,6 +10948,7 @@
             htrTake: t('w7.htr.vusdTake'),
             htrBody: t('w7.htr.vusdBody')
           }) +
+          '<div id="sw2-vusd-stress-mount" class="sw2-host-band"></div>' +
           '<div class="section-block compact-gap">' +
             '<div class="sec-head">' +
               '<div><div class="sec-kicker">' + escHtml(t('deepdives.vusd.chartKicker')) + '</div><h2 class="sec-title">' + escHtml(t(qMode === 'iota' ? 'deepdives.vusd.chartTitleIota' : 'deepdives.vusd.chartTitleUsd')) + '</h2></div>' +
@@ -10180,6 +11034,8 @@
         '</div>';
       ensureMobileReadoutBars(panel);
       initHeroPlateVideos(panel);
+      mountSw2Module(panel.querySelector('#sw2-vusd-stress-mount'), 'renderVirtueStressTest');
+      bindSw2Glossary(panel);
       return;
     }
 
@@ -10889,6 +11745,7 @@
   }
 
   function setActiveTab(tabId, opts) {
+    stopHeroReplay(false);
     if (VALID_TABS.indexOf(tabId) === -1) tabId = 'overview';
     STATE.activeTab = tabId;
     STATE.realMarketsOpen = false;
@@ -10931,6 +11788,7 @@
   }
 
   function openDeepDive(routeHash, originTab, updateHash) {
+    stopHeroReplay(false);
     const def = DEEP_DIVE_ROUTES[routeHash];
     if (!def) return;
     STATE.realMarketsOpen = false;
@@ -10960,6 +11818,7 @@
   }
 
   function openEntityDossier(entityId, updateHash, opts) {
+    stopHeroReplay(false);
     if (!findEntityRecord(entityId)) return;
     const tradeId = (opts && opts.tradeId) ? String(opts.tradeId) : null;
     STATE.realMarketsOpen = false;
@@ -11016,6 +11875,7 @@
   }
 
   function openRealMarketsForensics(originTab, updateHash) {
+    stopHeroReplay(false);
     if (originTab && VALID_TABS.indexOf(originTab) !== -1) {
       STATE.rmOriginTab = originTab;
     }
@@ -11045,6 +11905,7 @@
   }
 
   function openWalletDossier(walletId, updateHash) {
+    stopHeroReplay(false);
     if (!findWalletRecord(walletId)) return;
     STATE.realMarketsOpen = false;
     STATE.activeDeepDive = null;
@@ -11074,6 +11935,7 @@
   }
 
   function openValidatorDossier(address, updateHash) {
+    stopHeroReplay(false);
     if (!findValidatorRecord(address)) return;
     STATE.realMarketsOpen = false;
     STATE.activeDeepDive = null;
@@ -11212,8 +12074,31 @@
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
+  function mountSw2Module(el, fnName, opts) {
+    if (!el || !STATE.data) return;
+    var sw2 = window.IotaSw2;
+    if (!sw2 || typeof sw2[fnName] !== 'function') return;
+    try {
+      sw2[fnName](el, STATE.data, opts);
+    } catch (err) {
+      if (window.console && console.warn) {
+        console.warn('[IotaSw2] Failed to mount ' + fnName + ':', err);
+      }
+    }
+  }
+
+  function bindSw2Glossary(rootEl) {
+    var sw2 = window.IotaSw2;
+    if (sw2 && typeof sw2.bindGlossary === 'function') {
+      sw2.bindGlossary(rootEl || document.querySelector('main.stage') || document.body, STATE.data);
+    }
+  }
+
   function renderAll() {
     closeInfoPopover();
+    if (window.IotaSw2 && typeof window.IotaSw2.closeGlossary === 'function') {
+      window.IotaSw2.closeGlossary();
+    }
     renderHeader();
     renderOverview();
     renderRealWorld();
@@ -11228,6 +12113,7 @@
       renderDeepDivePage();
     }
     syncPanelVisibility();
+    bindSw2Glossary(document.querySelector('main.stage') || document.body);
   }
 
   /* ------------------------------------------------------------------------
@@ -11289,8 +12175,22 @@
 
     let left = cx + pad;
     let top = cy + pad;
-    if (left + rect.width > window.innerWidth - 12) {
-      left = cx - rect.width - pad;
+    const heroBarPane = (hitEl && hitEl.closest && window.innerWidth > 900) ? hitEl.closest('.hero-bar-pane') : null;
+    if (heroBarPane) {
+      const barRect = heroBarPane.getBoundingClientRect();
+      // Prefer positioning left/above cursor so tooltip never obscures the coupled Live Pie pane
+      if (cx - rect.width - pad >= 12) {
+        left = cx - rect.width - pad;
+      } else {
+        left = Math.min(cx + pad, Math.max(12, barRect.right - rect.width - 8));
+      }
+      if (cy - rect.height - pad >= 12) {
+        top = cy - rect.height - pad;
+      }
+    } else {
+      if (left + rect.width > window.innerWidth - 12) {
+        left = cx - rect.width - pad;
+      }
     }
     if (left < 12) left = 12;
     if (top + rect.height > window.innerHeight - 12) {
@@ -11361,6 +12261,7 @@
       if (!btn) return;
       const next = btn.getAttribute('data-lang');
       if (next && next !== STATE.lang) {
+        stopHeroReplay(false);
         STATE.lang = next;
         document.documentElement.lang = next;
         renderAll();
@@ -11434,15 +12335,76 @@
         if (STATE.quickSearchOpen) closeQuickSearch();
         if (STATE.activeExplainerKey) closeInfoPopover();
         if (STATE.salusAlertsOpen) closeSalusAlertPopover();
+        if (
+          STATE.activeTab === 'overview' &&
+          !STATE.realMarketsOpen &&
+          !STATE.activeDeepDive &&
+          STATE.heroLens === 'activity90d' &&
+          STATE.heroSeriesCache &&
+          STATE.heroSeriesCache.pts &&
+          STATE.heroSeriesCache.pts.length
+        ) {
+          const lastIdx = STATE.heroSeriesCache.pts.length - 1;
+          if (STATE.heroActivity.isReplaying || STATE.heroActivity.isPinned || STATE.heroActivity.selectedDayIdx !== lastIdx) {
+            stopHeroReplay(false);
+            STATE.heroActivity.isPinned = false;
+            setHeroFocusSource(null);
+            syncHeroReplayButtonUi();
+            updateHeroDayInPlace(lastIdx);
+          }
+        }
         return;
       }
+      const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+      const isEditable = tag === 'input' || tag === 'textarea' || tag === 'select' || Boolean(e.target && e.target.isContentEditable);
       if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
-        if (tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable)) {
-          return;
-        }
+        if (isEditable) return;
         e.preventDefault();
         openQuickSearch();
+        return;
+      }
+      if (
+        !isEditable &&
+        !STATE.quickSearchOpen &&
+        !STATE.salusAlertsOpen &&
+        !e.ctrlKey && !e.metaKey && !e.altKey &&
+        STATE.activeTab === 'overview' &&
+        !STATE.realMarketsOpen &&
+        !STATE.activeDeepDive &&
+        STATE.heroLens === 'activity90d' &&
+        STATE.heroSeriesCache &&
+        STATE.heroSeriesCache.pts &&
+        STATE.heroSeriesCache.pts.length
+      ) {
+        const inHero = Boolean(e.target && e.target.closest && e.target.closest('#hero-instrument-frame'));
+        const inOtherTablist = Boolean(e.target && e.target.closest && e.target.closest('[role="tablist"]:not(#hero-lens-tabs)'));
+        if (e.key === 'ArrowLeft' && !inOtherTablist) {
+          e.preventDefault();
+          stopHeroReplay(true);
+          const cur = STATE.heroActivity.selectedDayIdx != null ? STATE.heroActivity.selectedDayIdx : (STATE.heroSeriesCache.pts.length - 1);
+          updateHeroDayInPlace(Math.max(0, cur - 1));
+          return;
+        }
+        if (e.key === 'ArrowRight' && !inOtherTablist) {
+          e.preventDefault();
+          stopHeroReplay(true);
+          const cur = STATE.heroActivity.selectedDayIdx != null ? STATE.heroActivity.selectedDayIdx : (STATE.heroSeriesCache.pts.length - 1);
+          updateHeroDayInPlace(Math.min(STATE.heroSeriesCache.pts.length - 1, cur + 1));
+          return;
+        }
+        if (e.key === 'Home' && inHero) {
+          e.preventDefault();
+          stopHeroReplay(true);
+          updateHeroDayInPlace(0);
+          return;
+        }
+        if (e.key === 'End' && inHero) {
+          e.preventDefault();
+          stopHeroReplay(true);
+          STATE.heroActivity.isPinned = false;
+          updateHeroDayInPlace(STATE.heroSeriesCache.pts.length - 1);
+          return;
+        }
       }
     });
 
@@ -11634,6 +12596,118 @@
         }
       }
 
+      // Wave 10: Commanding Hero Activity Scope, Replay, Source Filter, Day Navigation & Pinning
+      const heroScopeBtn = e.target.closest('#hero-scope-toggle [data-hero-scope]');
+      if (heroScopeBtn) {
+        const nextScope = heroScopeBtn.getAttribute('data-hero-scope');
+        if (nextScope === 'all' || nextScope === 'organic') {
+          stopHeroReplay(false);
+          STATE.heroActivity.hoveredSource = null;
+          STATE.heroActivity.scope = nextScope;
+          if (nextScope === 'organic') {
+            STATE.heroActivity.enabled.hft = false;
+            if (!STATE.heroActivity.enabled.defi && !STATE.heroActivity.enabled.rwp && !STATE.heroActivity.enabled.fw) {
+              STATE.heroActivity.enabled.defi = true;
+              STATE.heroActivity.enabled.rwp = true;
+              STATE.heroActivity.enabled.fw = true;
+            }
+          } else {
+            STATE.heroActivity.enabled = { hft: true, defi: true, rwp: true, fw: true };
+          }
+          renderHeroDockInPlace();
+        }
+        return;
+      }
+      if (e.target.closest('#btn-hero-replay')) {
+        startHeroReplay();
+        return;
+      }
+      const heroSrcChip = e.target.closest('#hero-source-filter-bar .hero-src-chip[data-source-key]');
+      if (heroSrcChip) {
+        const key = heroSrcChip.getAttribute('data-source-key');
+        if (key && Object.prototype.hasOwnProperty.call(STATE.heroActivity.enabled, key)) {
+          stopHeroReplay(false);
+          STATE.heroActivity.hoveredSource = null;
+          const nextEn = Object.assign({}, STATE.heroActivity.enabled);
+          nextEn[key] = !nextEn[key];
+          if (!nextEn.hft && !nextEn.defi && !nextEn.rwp && !nextEn.fw) {
+            STATE.heroActivity.enabled = { hft: true, defi: true, rwp: true, fw: true };
+            STATE.heroActivity.scope = 'all';
+          } else {
+            STATE.heroActivity.enabled = nextEn;
+            STATE.heroActivity.scope = nextEn.hft ? 'all' : 'organic';
+          }
+          renderHeroDockInPlace();
+        }
+        return;
+      }
+      if (e.target.closest('#btn-hero-day-prev')) {
+        if (STATE.heroSeriesCache && STATE.heroSeriesCache.pts && STATE.heroSeriesCache.pts.length) {
+          stopHeroReplay(true);
+          const cur = STATE.heroActivity.selectedDayIdx != null ? STATE.heroActivity.selectedDayIdx : (STATE.heroSeriesCache.pts.length - 1);
+          updateHeroDayInPlace(Math.max(0, cur - 1));
+        }
+        return;
+      }
+      if (e.target.closest('#btn-hero-day-next')) {
+        if (STATE.heroSeriesCache && STATE.heroSeriesCache.pts && STATE.heroSeriesCache.pts.length) {
+          stopHeroReplay(true);
+          const cur = STATE.heroActivity.selectedDayIdx != null ? STATE.heroActivity.selectedDayIdx : (STATE.heroSeriesCache.pts.length - 1);
+          updateHeroDayInPlace(Math.min(STATE.heroSeriesCache.pts.length - 1, cur + 1));
+        }
+        return;
+      }
+      if (e.target.closest('#btn-hero-day-reset')) {
+        if (STATE.heroSeriesCache && STATE.heroSeriesCache.pts && STATE.heroSeriesCache.pts.length) {
+          stopHeroReplay(false);
+          STATE.heroActivity.isPinned = false;
+          setHeroFocusSource(null);
+          syncHeroReplayButtonUi();
+          updateHeroDayInPlace(STATE.heroSeriesCache.pts.length - 1);
+        }
+        return;
+      }
+      const heroBarHit = e.target.closest('#hero-live-chart-svg svg.hero-lens-activity90d .chart-hit[data-day-idx]');
+      if (heroBarHit && !isMobileOrTouchContext(e) && !LAST_POINTER_WAS_TOUCH) {
+        const dIdx = parseInt(heroBarHit.getAttribute('data-day-idx'), 10);
+        if (!Number.isNaN(dIdx)) {
+          stopHeroReplay(false);
+          syncHeroReplayButtonUi();
+          if (STATE.heroActivity.isPinned && STATE.heroActivity.selectedDayIdx === dIdx) {
+            STATE.heroActivity.isPinned = false;
+          } else {
+            STATE.heroActivity.isPinned = true;
+          }
+          updateHeroDayInPlace(dIdx);
+        }
+        return;
+      }
+      const heroPieSlice = e.target.closest('#hero-pie-svg-wrap .hero-pie-slice[data-source-key]');
+      if (heroPieSlice) {
+        const sKey = heroPieSlice.getAttribute('data-source-key');
+        const pieSvg = heroPieSlice.closest('svg.hero-pie-svg');
+        if (sKey && pieSvg && heroPieSlice.getAttribute('data-visible') === '1') {
+          const alreadyAct = heroPieSlice.classList.contains('is-active') && STATE.heroActivity.hoveredSource === sKey;
+          pieSvg.querySelectorAll('.hero-pie-slice.is-active').forEach(function (sl) { sl.classList.remove('is-active'); });
+          if (alreadyAct) {
+            setHeroFocusSource(null);
+          } else {
+            heroPieSlice.classList.add('is-active');
+            setHeroFocusSource(sKey);
+          }
+        }
+        return;
+      }
+      const heroPieRow = e.target.closest('#hero-pie-rows .hero-pie-row[data-source-key]');
+      if (heroPieRow) {
+        const sKey = heroPieRow.getAttribute('data-source-key');
+        if (sKey && STATE.heroSeriesCache && STATE.heroSeriesCache.enabled[sKey]) {
+          const nextFocus = STATE.heroActivity.hoveredSource === sKey ? null : sKey;
+          setHeroFocusSource(nextFocus);
+        }
+        return;
+      }
+
       // Wave 7B: Interactive Monolith & 90D Hero Lens Switcher + Chapter Jump Links
       const heroJumpBtn = e.target.closest('[data-hero-jump-tab]');
       if (heroJumpBtn) {
@@ -11661,7 +12735,37 @@
       if (heroWinBtn) {
         const nextW = heroWinBtn.getAttribute('data-hero-window');
         if (nextW && STATE.heroLens && STATE.heroWindows) {
-          STATE.heroWindows[STATE.heroLens] = nextW;
+          stopHeroReplay(false);
+          if (STATE.heroLens === 'activity90d') {
+            const prevS = STATE.heroSeriesCache;
+            const prevPts = (prevS && prevS.pts) || [];
+            const prevIdx = STATE.heroActivity.selectedDayIdx;
+            const wasLatest = prevIdx == null || !prevPts.length || prevIdx >= prevPts.length - 1;
+            const prevDate = (!wasLatest && prevPts[prevIdx]) ? prevPts[prevIdx].d : null;
+            STATE.heroWindows[STATE.heroLens] = nextW;
+            if (wasLatest) {
+              STATE.heroActivity.selectedDayIdx = null;
+            } else if (prevDate) {
+              const charts = getChartsApi();
+              const probe = (charts && typeof charts.getHeroActivitySeries === 'function')
+                ? charts.getHeroActivitySeries(STATE.data, { window: nextW, scope: STATE.heroActivity.scope, enabled: STATE.heroActivity.enabled, lang: STATE.lang })
+                : null;
+              let matchedIdx = -1;
+              if (probe && probe.pts) {
+                for (let k = 0; k < probe.pts.length; k++) {
+                  if (probe.pts[k].d === prevDate) { matchedIdx = k; break; }
+                }
+              }
+              if (matchedIdx >= 0) {
+                STATE.heroActivity.selectedDayIdx = matchedIdx;
+              } else {
+                STATE.heroActivity.selectedDayIdx = null;
+                STATE.heroActivity.isPinned = false;
+              }
+            }
+          } else {
+            STATE.heroWindows[STATE.heroLens] = nextW;
+          }
           setHeroLensInPlace(STATE.heroLens);
         }
         return;
@@ -12371,11 +13475,22 @@
         return;
       }
       const entityEl = e.target.closest('[data-entity-id]');
-      if (entityEl) {
+      if (
+        entityEl &&
+        entityEl.isConnected &&
+        !entityEl.classList.contains('sw2-dir-row') &&
+        !entityEl.classList.contains('sw2-ledger-row') &&
+        !entityEl.closest('[data-sw2-module], .sw2-section, .sw2-host-band')
+      ) {
         const eid = entityEl.getAttribute('data-entity-id');
+        if (entityEl.classList.contains('hero-driver-chip')) {
+          e.preventDefault();
+        }
         if (entityEl.classList.contains('donut-slice') && (window.innerWidth <= 640 || LAST_POINTER_WAS_TOUCH)) {
           const svg = entityEl.closest('svg');
           if (svg && svg.dataset.previewEntityId !== eid) {
+            clearOtherActiveCharts(svg);
+            svg.classList.add('is-touch-scrub');
             svg.dataset.previewEntityId = eid;
             svg.querySelectorAll('.donut-slice.is-active').forEach(function (sl) { sl.classList.remove('is-active'); });
             entityEl.classList.add('is-active');
@@ -12564,20 +13679,39 @@
       }
     });
 
-    // Wave 7B: Synchronized Hover Highlight across Crosshair Pin, Leader Line & Telemetry Card
+    // Wave 7B + Wave 10: Synchronized Hover Highlight across Crosshair Pin/Card & Bidirectional Hero Source Focus
     document.querySelector('.stage').addEventListener('mouseover', function (e) {
       const stage = document.getElementById('hero-monolith-stage');
-      if (!stage) return;
-      const hit = e.target.closest('.hero-crosshair-pin[data-hero-lens], .hero-callout-card[data-hero-lens]');
-      if (hit) {
-        stage.setAttribute('data-hover-lens', hit.getAttribute('data-hero-lens'));
-      } else if (stage.hasAttribute('data-hover-lens')) {
-        stage.removeAttribute('data-hover-lens');
+      if (stage) {
+        const hit = e.target.closest('.hero-crosshair-pin[data-hero-lens], .hero-callout-card[data-hero-lens]');
+        if (hit) {
+          stage.setAttribute('data-hover-lens', hit.getAttribute('data-hero-lens'));
+        } else if (stage.hasAttribute('data-hover-lens')) {
+          stage.removeAttribute('data-hover-lens');
+        }
+      }
+      if (window.innerWidth > 640 && !LAST_POINTER_WAS_TOUCH) {
+        const focusEl = e.target.closest('.hero-pie-slice[data-source-key], .hero-pie-row[data-source-key], .hero-src-chip[data-source-key]');
+        if (focusEl && focusEl.closest('#hero-live-chart-dock')) {
+          const sKey = focusEl.getAttribute('data-source-key');
+          const isSlice = focusEl.classList.contains('hero-pie-slice');
+          const visibleOk = !isSlice || focusEl.getAttribute('data-visible') === '1';
+          if (sKey && visibleOk && STATE.heroSeriesCache && STATE.heroSeriesCache.enabled && STATE.heroSeriesCache.enabled[sKey]) {
+            if (STATE.heroActivity.hoveredSource !== sKey) {
+              setHeroFocusSource(sKey);
+            }
+          } else if (STATE.heroActivity.hoveredSource) {
+            setHeroFocusSource(null);
+          }
+        } else if (STATE.heroActivity.hoveredSource) {
+          setHeroFocusSource(null);
+        }
       }
     });
     document.querySelector('.stage').addEventListener('mouseleave', function () {
       const stage = document.getElementById('hero-monolith-stage');
       if (stage) stage.removeAttribute('data-hover-lens');
+      if (STATE.heroActivity.hoveredSource) setHeroFocusSource(null);
     });
 
     // Keyboard activation for clickable rows & Ecosystem Stack SVG nodes
@@ -12634,7 +13768,14 @@
           return;
         }
         const entityEl = e.target.closest('[data-entity-id]');
-        if (entityEl && (entityEl.tagName === 'TR' || entityEl.classList.contains('emerging-proto-card'))) {
+        if (
+          entityEl &&
+          entityEl.isConnected &&
+          !entityEl.classList.contains('sw2-dir-row') &&
+          !entityEl.classList.contains('sw2-ledger-row') &&
+          !entityEl.closest('[data-sw2-module], .sw2-section, .sw2-host-band') &&
+          (entityEl.tagName === 'TR' || entityEl.classList.contains('emerging-proto-card'))
+        ) {
           e.preventDefault();
           openEntityDossier(entityEl.getAttribute('data-entity-id'), true);
           return;
@@ -12765,11 +13906,35 @@
     window.addEventListener('resize', handleViewportResize, { passive: true });
     window.addEventListener('orientationchange', handleViewportResize, { passive: true });
 
-    // Universal Swiss Tooltip (Desktop Fine Pointer Hover)
+    // Restore fine-pointer mouse mode on hybrid touch+mouse desktop screens
+    document.addEventListener('pointermove', function (e) {
+      if (e.pointerType === 'mouse' && window.innerWidth > 640 && e.buttons === 0) {
+        if (LAST_POINTER_WAS_TOUCH) LAST_POINTER_WAS_TOUCH = false;
+        const hoveredSvg = e.target && e.target.closest ? e.target.closest('svg.is-touch-scrub') : null;
+        if (hoveredSvg) {
+          resetReadoutBar(findReadoutBarForSvg(hoveredSvg), hoveredSvg);
+        }
+      }
+    }, { passive: true });
+
+    // Universal Swiss Tooltip (Desktop Fine Pointer Hover) + Coupled Hero Bar-to-Pie Live Sync
     document.addEventListener('mousemove', function (e) {
       if (window.innerWidth <= 640 || LAST_POINTER_WAS_TOUCH) return;
       const hit = e.target.closest('.tip-trigger, .chart-hit');
       if (hit) {
+        if (
+          hit.hasAttribute('data-day-idx') &&
+          hit.closest &&
+          hit.closest('#hero-live-chart-svg svg.hero-lens-activity90d')
+        ) {
+          const dIdx = parseInt(hit.getAttribute('data-day-idx'), 10);
+          if (!Number.isNaN(dIdx)) {
+            if (STATE.heroActivity.isReplaying) stopHeroReplay(true);
+            if (!STATE.heroActivity.isPinned && dIdx !== STATE.heroActivity.selectedDayIdx) {
+              scheduleHeroDayUpdate(dIdx);
+            }
+          }
+        }
         showTooltip(hit, e);
       } else {
         hideTooltip();
