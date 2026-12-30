@@ -5620,6 +5620,8 @@
         '<div class="dossier-stage-label" style="margin-top:8px;">' + escHtml(t('w7.dossierStage2')) + '</div>' +
         (e.id === 'salus-platform' ? '<div id="sw2-dossier-salus-mount" class="sw2-host-band"></div>' : '') +
         (e.id === 'turingcerts' ? '<div id="sw2-dossier-turing-mount" class="sw2-host-band"></div>' : '') +
+        (e.id === 'orobo' ? '<div id="sw2-dossier-orobo-mount" class="sw2-host-band"></div>' : '') +
+        (e.id === 'otomorph-car-nft' ? '<div id="sw2-dossier-otomorph-mount" class="sw2-host-band"></div>' : '') +
         (e.id === 'virtue-money' ? '<div id="sw2-dossier-virtue-mount" class="sw2-host-band"></div>' : '') +
         (e.id === 'tokenlabs' ? '<div id="sw2-dossier-tokenlabs-mount" class="sw2-host-band"></div>' : '') +
         (e.id === 'twin-immutable-proof' ? '<div id="sw2-twin-mount" class="sw2-host-band"></div>' : '') +
@@ -5646,6 +5648,8 @@
     initHeroPlateVideos(panel);
     if (e.id === 'salus-platform') mountSw2Module(panel.querySelector('#sw2-dossier-salus-mount'), 'renderSalusExplorer');
     if (e.id === 'turingcerts') mountSw2Module(panel.querySelector('#sw2-dossier-turing-mount'), 'renderTuringExplorer');
+    if (e.id === 'orobo') mountSw2Module(panel.querySelector('#sw2-dossier-orobo-mount'), 'renderOroboGallery');
+    if (e.id === 'otomorph-car-nft') mountSw2Module(panel.querySelector('#sw2-dossier-otomorph-mount'), 'renderOtomorphGallery');
     if (e.id === 'virtue-money') mountSw2Module(panel.querySelector('#sw2-dossier-virtue-mount'), 'renderVirtueStressTest');
     if (e.id === 'tokenlabs') mountSw2Module(panel.querySelector('#sw2-dossier-tokenlabs-mount'), 'renderTokenLabsExplorer', { dossier: true });
     if (e.id === 'twin-immutable-proof') mountSw2Module(panel.querySelector('#sw2-twin-mount'), 'renderTwinCorridorExplorer');
@@ -6611,7 +6615,9 @@
           '</div>' +
         '</div>' +
 
-        /* WAVE 6+8 SWISS GALLERY 2.0 FLAGSHIP SPOTLIGHTS: TURINGCERTS STRICT ON-CHAIN & SALUS 5-STEP */
+        /* WAVE 6+8 SWISS GALLERY 2.0 FLAGSHIP VISUAL GALLERIES: OROBO, OTOMORPH, TURINGCERTS & SALUS */
+        '<div id="sw2-rw-orobo-mount" class="sw2-host-band"></div>' +
+        '<div id="sw2-rw-otomorph-mount" class="sw2-host-band"></div>' +
         '<div id="sw2-rw-turing-mount" class="sw2-host-band"></div>' +
         '<div id="sw2-rw-salus-mount" class="sw2-host-band"></div>' +
 
@@ -6644,6 +6650,8 @@
         '<div class="editorial-footnote">' + escHtml(t('realworld.completeDaysFoot', { end: ea.as_of_complete_utc_day, batches: fmtInt(salusCount) })) + '</div>' +
       '</div>';
     ensureMobileReadoutBars(panel);
+    mountSw2Module(panel.querySelector('#sw2-rw-orobo-mount'), 'renderOroboGallery', { compact: true });
+    mountSw2Module(panel.querySelector('#sw2-rw-otomorph-mount'), 'renderOtomorphGallery', { compact: true });
     mountSw2Module(panel.querySelector('#sw2-rw-turing-mount'), 'renderTuringExplorer');
     mountSw2Module(panel.querySelector('#sw2-rw-salus-mount'), 'renderSalusExplorer');
     bindSw2Glossary(panel);
@@ -12098,6 +12106,9 @@
     closeInfoPopover();
     if (window.IotaSw2 && typeof window.IotaSw2.closeGlossary === 'function') {
       window.IotaSw2.closeGlossary();
+    }
+    if (window.IotaSw2 && typeof window.IotaSw2.closeProofCard === 'function') {
+      window.IotaSw2.closeProofCard();
     }
     renderHeader();
     renderOverview();

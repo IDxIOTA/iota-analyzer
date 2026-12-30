@@ -737,15 +737,40 @@ def test_refreshed_snapshot_p0_bugfix_and_wave9_sections() -> None:
     assert int(orobo_en18.get("matched_dpps_count") or 0) == 93
     assert int(orobo_en18.get("durapower_total_packs") or 0) == 89
     assert float(orobo_en18.get("durapower_mwh_dec_packs") or 0.0) == pytest.approx(22.75, abs=0.05)
+    orobo_fp = orobo_en18.get("featured_passports") or []
+    assert len(orobo_fp) >= 6
+    assert any("VDL" in str(p.get("company") or "") and str(p.get("verify_url") or "").startswith("https://orobo.io/dpp/") and len(str(p.get("sha256_prefix") or "")) >= 12 for p in orobo_fp)
+    assert any("Spierings" in str(p.get("company") or "") and str(p.get("sha256_prefix") or "").startswith("5ac2b644") for p in orobo_fp)
+    assert any("Alba" in str(p.get("company") or "") and p.get("is_demo") is True for p in orobo_fp)
 
     oid_live = ((rw_live.get("objectid_partners_live") or {}).get("data") or {})
     assert int(oid_live.get("packages_tracked") or 0) == 31
     assert int((oid_live.get("dec24_aa_sponsor_drain_excluded") or {}).get("excluded_txs") or 0) == 106
     assert len(oid_live.get("verified_partners") or []) >= 5
+    assert len(oid_live.get("featured_proof_cards") or []) >= 4
 
     oto_sec = ((rw_live.get("otomorph_and_secondary_live") or {}).get("data") or {})
-    assert int((oto_sec.get("otomorph") or {}).get("packages_count") or 0) == 6
+    oto_data = oto_sec.get("otomorph") or {}
+    assert int(oto_data.get("packages_count") or 0) == 6
+    car_passports = oto_data.get("car_passports") or []
+    assert len(car_passports) >= 82
+    siv_cars = [c for c in car_passports if c.get("is_siv_real")]
+    assert 16 <= len(siv_cars) <= 24
+    assert all(str(c.get("explorer_url") or "").startswith("https://iotascan.com/mainnet/object/0x") for c in car_passports)
+    assert any("SPRINTER" in str(c.get("model") or "").upper() for c in siv_cars)
+    # Regression guard: zero dead/CORP-blocked ipfs.io or w3s.link image URLs (all active IPFS rewritten to gateway.pinata.cloud)
+    car_imgs = [str(c.get("image_url") or "") for c in car_passports if c.get("image_url")]
+    assert len(car_imgs) >= 40
+    assert not any("ipfs.io" in u or "w3s.link" in u for u in car_imgs)
+    assert any(u.startswith("https://gateway.pinata.cloud/ipfs/") for u in car_imgs)
     assert (oto_sec.get("excluded_non_organic_heartbeat") or {}).get("status") == "automated_heartbeat"
+
+    # Wave-8 clickable featured_proof_cards coverage across other real-world rails
+    assert len(((rw_live.get("twin_corridor_forensics") or {}).get("data") or {}).get("featured_proof_cards") or []) >= 3
+    assert len(((rw_live.get("incucai_argentina") or {}).get("data") or {}).get("featured_proof_cards") or []) >= 3
+    assert len(((rw_live.get("siemens_sirius_trails") or {}).get("data") or {}).get("featured_proof_cards") or []) >= 2
+    assert len(((rw_live.get("jumbo_block_dual") or {}).get("data") or {}).get("featured_proof_cards") or []) >= 2
+    assert len(((rw_live.get("wot_id_registry") or {}).get("data") or {}).get("featured_proof_cards") or []) >= 2
 
     tc_20m = rw_live.get("turingcerts_monthly_20m") or {}
     assert len(tc_20m.get("months") or []) >= 19

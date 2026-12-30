@@ -259,8 +259,15 @@ OBJECTID_ICOY_FORKLIFT_ID = "0x31ed2dbc8db676e830ddc421355b265d454431e48d5a15a59
 OBJECTID_PATCH_V2_PKG_ID = "0x8ecb860d1f1a241535b803c577cf5c7eade48953762199cfa533d7fa914bed2a"
 OBJECTID_DEC24_DRAIN_SENDER = "0x43169fdd437542e9c914f76733edfd481eb3148acb0fafcfc33f23a1564c8d18"
 
-# 13. Otomorph & Secondary Shared-Rail Forensics (Wave 7)
+# 13. Otomorph & Secondary Shared-Rail Forensics (Wave 7 + Wave 8 CarNFT Batch)
 OTOMORPH_CONFIG_ID = "0xd9c90ef3eb43631067bf496988c1fd89bb5f57ebffb26b9dfeac6e29b10025fd"
+OTOMORPH_INSTITUTIONAL_DID_ID = "0x5b747a3b662dab7c335052195e5928fac25c16476d76276b9e1d89e1b2a4832e"
+OTOMORPH_CAR_NFT_PACKAGES: tuple[tuple[str, str], ...] = (
+    ("v3", "0xb10fd3ba341319f02b97aa65ceaad51571b0b9a5226e1201d4010c6c8ff9a85f"),
+    ("v2", "0x5823b642ad8a6d58087d6e813f0870c1f337454b1f70024bd972a5e45e305839"),
+    ("v1", "0x2d0eaefbcf165df87fc59ffd06e8d06c835ed9e8ccb9c95107163a3ca81eb4bd"),
+    ("v0b", "0xcbb7e7af70d8090dabaa9a9395cd0649f4c89bb77afa0ee4a7b09a2129927680"),
+)
 OTOMORPH_CLUSTER_WALLETS: tuple[str, ...] = (
     "0x545160c945b6acbf1b8a295cd488294f17144b0324786d049953e168e783c8a9",
     "0xb7ed4b1c834d62ca51aff0599400dbc7988bf6aa25b8e983eb0f90bd63715c0d",
@@ -269,6 +276,110 @@ OTOMORPH_CLUSTER_WALLETS: tuple[str, ...] = (
 JUMBO_PQC_HEALTH_URL = "https://jumboblockmusic.com/_integrity/health.php"
 STATIC_HEARTBEAT_WALLET = "0x29038291a448ecc568235ad7c895c48ec557693e35e23e61b91b941061679d98"
 WATCHLIST_IDENTITY_V2_SPONSOR = "0x589b1b586b893e6a70aa48cd7a2a198b3e0173972c563089bc3d8a119a4e6f4a"
+
+# Verified 1:1 EN 18223 Orobo Featured Passports (hashes & timestamps enriched live from TraceabilityStore)
+OROBO_FEATURED_PASSPORT_SPECS: tuple[dict[str, Any], ...] = (
+    {
+        "uuid": "9769021c-8f30-4516-84fb-3ebc955c0e3a",
+        "company": "VDL Bus & Coach B.V.",
+        "country": "Netherlands",
+        "manufacturer": "Durapower Group (Changshu, CN / SG)",
+        "vat_id": "0223:NL009104070B01",
+        "product_model": "DPBEVV50302S (503kWh NGC VDL NCC)",
+        "serial": "05A-GB07-S..GC27-S (34-pack fleet)",
+        "specs": "504 kWh · 2,730 kg · 756 Ah / 666 V · 2,800 cycles · P8Y warranty",
+        "rated_energy_kwh": 504.0,
+        "mass_kg": 2730.0,
+        "is_demo": False,
+        "emblem_kind": "ev_bus",
+        "monogram": "VDL",
+        "accent": "#1E40AF",
+    },
+    {
+        "uuid": "9b7d4e01-01e3-4b4b-924b-a9224c08ce50",
+        "company": "Spierings Mobile Cranes B.V.",
+        "country": "Netherlands",
+        "manufacturer": "Durapower Group (Changshu, CN / SG)",
+        "vat_id": "0223:NL807640086B01",
+        "product_model": "DPHEVV032CA1 (31.97kWh SPI Hybrid Crane)",
+        "serial": "0308AP13073..0308AP13090 (18-pack fleet)",
+        "specs": "31.97 kWh · 284 kg · 48 Ah / 666 V · 2,800 cycles · P5Y warranty",
+        "rated_energy_kwh": 31.97,
+        "mass_kg": 284.0,
+        "is_demo": False,
+        "emblem_kind": "mobile_crane",
+        "monogram": "SMC",
+        "accent": "#15803D",
+    },
+    {
+        "uuid": "8490ff24-d43a-4079-a9fc-ca6c83ba39a0",
+        "company": "GLC Recycle",
+        "country": "Singapore",
+        "manufacturer": "CATS Co., Limited (Ningde, CN)",
+        "vat_id": "UPI: GLC039",
+        "product_model": "BAT-6K25A-P105S-20140118-001 (Recycled EV Pack)",
+        "serial": "GLC039",
+        "specs": "100 kWh · 317 V / 105 Ah · 18% recycled Li · 60 kg CO2e",
+        "rated_energy_kwh": 100.0,
+        "mass_kg": None,
+        "is_demo": False,
+        "emblem_kind": "ev_battery",
+        "monogram": "GLC",
+        "accent": "#15803D",
+    },
+    {
+        "uuid": "fd7e0584-b6c2-4dbc-be8d-01817c81eb40",
+        "company": "MoovWave Pte Ltd",
+        "country": "Singapore",
+        "manufacturer": "MoovWave Manufacturing Co., Ltd. (Shenzhen, CN)",
+        "vat_id": "UPI: 6NUEWEAB",
+        "product_model": "MoovWave Sunglasses GM100",
+        "serial": "MW-GM100-UNIT-001",
+        "specs": "100% Bio-Acetate · Polycarbonate UV400 · Stainless Steel · 2y lifetime",
+        "rated_energy_kwh": None,
+        "mass_kg": None,
+        "is_demo": False,
+        "emblem_kind": "eyewear",
+        "monogram": "MW",
+        "accent": "#1E40AF",
+    },
+    {
+        "uuid": "610d01c9-fa79-43d5-855e-84ad2b7428f5",
+        "company": "Alba Concepts",
+        "country": "Netherlands",
+        "manufacturer": "Demo Ceramica S.L. (Customer Template Demo)",
+        "vat_id": "UPI: ALBA-001",
+        "product_model": "Alba Concept Ceramic Tile 1 (Customer Demo)",
+        "serial": "ALBA-001",
+        "specs": "21.20 kg · 23.26 kg CO2e · MKI 7.37 EUR · 87% recyclability",
+        "rated_energy_kwh": None,
+        "mass_kg": 21.2,
+        "is_demo": True,
+        "emblem_kind": "ceramic_tile",
+        "monogram": "AC",
+        "accent": "#B45309",
+    },
+    {
+        "uuid": "3a4da24f-1939-43f5-bdae-d05e1f01482d",
+        "company": "Alba Concepts",
+        "country": "Netherlands",
+        "manufacturer": "Demo Ceramica S.L. (Customer Template Demo)",
+        "vat_id": "UPI: ALBA-002",
+        "product_model": "Alba Concept Ceramic Tile 2 — Rosa Brillo 75x300 (Demo)",
+        "serial": "ALBA-002",
+        "specs": "0.48 kg · EPD-DEMO-2026-0142 · Customer template demonstration",
+        "rated_energy_kwh": None,
+        "mass_kg": 0.48,
+        "is_demo": True,
+        "emblem_kind": "ceramic_tile",
+        "monogram": "AC",
+        "accent": "#B45309",
+    },
+)
+
+OBJECTID_DLT_GREEN_LATEST_DOC_ID = "0x261adc0950265c3daf7932fbd1e73c5288d8118660e0bd9e7a222f5ef3635579"
+OBJECTID_LIZARD_PEDANA_ID = "0x286be5a7e804c8a1212586abee332de21a0fcff512862fe763cdb6be3549427a"
+OBJECTID_NXC_TWIN_V1_ID = "0xb5975927c37679180e96fd430359079230a3c95830ce54e58dc70d87b6db0939"
 
 
 # ---------------------------------------------------------------------------
@@ -756,12 +867,16 @@ def _collect_orobo() -> dict[str, Any]:
     dec_2026_categories: Counter[str] = Counter()
     chain_depths: Counter[str] = Counter()
     walked_entries = 0
+    featured_uuid_set = {spec["uuid"] for spec in OROBO_FEATURED_PASSPORT_SPECS}
+    live_featured_map: dict[str, dict[str, Any]] = {}
 
     for o in objs:
         d = o.get("data")
         if not isinstance(d, dict):
             continue
+        df_oid = _norm_addr(d.get("objectId"))
         val_fields = ((((d.get("content") or {}).get("fields") or {}).get("value") or {}).get("fields")) or {}
+        dpp_id = str(val_fields.get("dpp_id") or "").strip()
         entries = val_fields.get("entries") or []
         chain_depths[str(len(entries))] += 1
         for lock_wrap in entries:
@@ -774,14 +889,64 @@ def _collect_orobo() -> dict[str, Any]:
             actions[act] += 1
             c_ms = int(lf.get("created_at") or lv.get("created_at") or 0)
             e_ms = int(lf.get("expiration_timestamp_ms") or 0)
-            if c_ms and e_ms > c_ms:
-                days = round((e_ms - c_ms) / 86_400_000.0)
-                lock_days[str(days)] += 1
+            l_days = round((e_ms - c_ms) / 86_400_000.0) if (c_ms and e_ms > c_ms) else None
+            if l_days is not None:
+                lock_days[str(l_days)] += 1
             if c_ms:
                 ym = datetime.fromtimestamp(c_ms / 1000.0, tz=timezone.utc).strftime("%Y-%m")
                 by_month[ym] += 1
                 if ym == "2026-12":
                     dec_2026_categories[cat] += 1
+            if dpp_id in featured_uuid_set:
+                h_full = str(lv.get("hash") or "")
+                live_featured_map[dpp_id] = {
+                    "object_id": df_oid,
+                    "category": cat,
+                    "sha256_full": h_full,
+                    "sha256_prefix": h_full[:16] if h_full else "",
+                    "mint_date_utc": _ms_to_iso(c_ms),
+                    "lock_until": (_ms_to_iso(e_ms) or "")[:10] or None,
+                    "lock_days": l_days,
+                }
+
+    featured_passports: list[dict[str, Any]] = []
+    for spec in OROBO_FEATURED_PASSPORT_SPECS:
+        u = spec["uuid"]
+        live = live_featured_map.get(u) or {}
+        df_oid = live.get("object_id") or OROBO_TRACEABILITY_STORE_ID
+        url_dpp = f"https://orobo.io/dpp/{u}"
+        mint_iso = live.get("mint_date_utc") or ""
+        featured_passports.append(
+            {
+                "uuid": u,
+                "dpp_uuid": u,
+                "object_id": df_oid,
+                "company": spec["company"],
+                "country": spec["country"],
+                "manufacturer": spec["manufacturer"],
+                "vat_id": spec["vat_id"],
+                "eu_vat": spec["vat_id"],
+                "product_model": spec["product_model"],
+                "serial": spec["serial"],
+                "specs": spec["specs"],
+                "category": live.get("category") or "battery_passport",
+                "rated_energy_kwh": spec["rated_energy_kwh"],
+                "mass_kg": spec["mass_kg"],
+                "sha256_prefix": live.get("sha256_prefix") or "",
+                "sha256_full": live.get("sha256_full") or "",
+                "lock_days": live.get("lock_days") or 3652,
+                "lock_until": live.get("lock_until"),
+                "mint_date_utc": mint_iso or None,
+                "date": mint_iso[:10] if mint_iso else None,
+                "passport_url": url_dpp,
+                "verify_url": url_dpp,
+                "explorer_url": f"https://iotascan.com/mainnet/object/{df_oid}",
+                "is_demo": bool(spec["is_demo"]),
+                "emblem_kind": spec["emblem_kind"],
+                "monogram": spec["monogram"],
+                "accent": spec["accent"],
+            }
+        )
 
     sponsor_bal_iota = None
     try:
@@ -834,6 +999,7 @@ def _collect_orobo() -> dict[str, Any]:
                 {"entity": "MoovWave Pte Ltd (SG)", "oem": "MoovWave Mfg", "dpps": 1, "hardware": "MoovWave Sunglasses GM100 (Bio-Acetate)", "energy_mwh": None, "mass_tons": None, "proof": "EN 18223 SHA-256 Match"},
                 {"entity": "Alba Concepts (NL — Demo)", "oem": "Demo Ceramica S.L.", "dpps": 2, "hardware": "Alba Concept Ceramic Tile 1 & 2 (customer template demo)", "energy_mwh": None, "mass_tons": None, "proof": "EN 18223 SHA-256 Match (Demo)"},
             ],
+            "featured_passports": featured_passports,
         },
         "eu_battery_regulation_deadline_utc": "2027-02-18",
     }
@@ -944,6 +1110,29 @@ def _collect_jumbo_block() -> dict[str, Any]:
             "total_releases_anchored": len(rel_events),
             "sites": sorted(by_site.values(), key=lambda x: x["releases_anchored"], reverse=True),
         },
+        "featured_proof_cards": [
+            {
+                "id": "jumbo-iot-latest",
+                "title": f"JB-ANCHOR-V1 IoT Batch #{(latest_anchor or {}).get('seq', 1846)}",
+                "tx_digest": (latest_anchor or {}).get("tx_digest"),
+                "explorer_url": f"https://iotascan.com/mainnet/tx/{(latest_anchor or {}).get('tx_digest')}" if (latest_anchor or {}).get("tx_digest") else f"https://iotascan.com/mainnet/object/{JUMBO_ANCHOR_PKG_ID}",
+                "timestamp_utc": (latest_anchor or {}).get("timestamp_utc"),
+                "summary": f"{(latest_anchor or {}).get('count', 0)} IoT uplinks anchored · 30-min cadence · 0.001 IOTA net",
+            },
+            {
+                "id": "jumbo-integrity-latest",
+                "title": "jb-integrity PQC-Signed Website Release",
+                "object_id": (by_site.get("music") or next(iter(by_site.values()), {})).get("latest_record_id"),
+                "tx_digest": (by_site.get("music") or next(iter(by_site.values()), {})).get("latest_tx_digest"),
+                "sha256_prefix": str((by_site.get("music") or next(iter(by_site.values()), {})).get("latest_sha256") or "")[:16],
+                "verify_url": JUMBO_PQC_HEALTH_URL,
+                "explorer_url": (
+                    f"https://iotascan.com/mainnet/object/{(by_site.get('music') or next(iter(by_site.values()), {})).get('latest_record_id')}"
+                    if (by_site.get("music") or next(iter(by_site.values()), {})).get("latest_record_id")
+                    else f"https://iotascan.com/mainnet/object/{JUMBO_INTEGRITY_PKG_ID}"
+                ),
+            },
+        ],
     }
 
 
@@ -1047,6 +1236,20 @@ def _collect_siemens_sirius() -> dict[str, Any]:
         "total_trails": len(trails_out),
         "total_retained_records": total_records,
         "trails": trails_out,
+        "featured_proof_cards": [
+            {
+                "id": "siemens-trail-4",
+                "title": "SIRIUS 3RW55 AuditTrail #4 (SPS 2026 Checkbook)",
+                "object_id": SIEMENS_AUDIT_TRAILS[0]["object_id"],
+                "explorer_url": f"https://iotascan.com/mainnet/object/{SIEMENS_AUDIT_TRAILS[0]['object_id']}",
+            },
+            {
+                "id": "siemens-asset-did",
+                "title": "SIRIUS 3RW55 Industrial Asset DID (#2602241123456)",
+                "object_id": SIEMENS_ASSET_DID_ID,
+                "explorer_url": f"https://iotascan.com/mainnet/object/{SIEMENS_ASSET_DID_ID}",
+            },
+        ],
     }
 
 
@@ -1106,6 +1309,27 @@ def _collect_incucai() -> dict[str, Any]:
         "governance_properties": prop_names,
         "sponsor_address": INCUCAI_SPONSOR_ADDR,
         "sponsor_balance_iota": _get_iota_balance(INCUCAI_SPONSOR_ADDR),
+        "featured_proof_cards": [
+            {
+                "id": "incucai-root-did",
+                "title": "INCUCAI National Root DID (firma.incucai.gov.ar)",
+                "object_id": INCUCAI_DID_ID,
+                "verify_url": INCUCAI_WELL_KNOWN_URL,
+                "explorer_url": f"https://iotascan.com/mainnet/object/{INCUCAI_DID_ID}",
+            },
+            {
+                "id": "incucai-federation",
+                "title": "25-Entity Argentine Provincial Federation",
+                "object_id": INCUCAI_FEDERATION_ID,
+                "explorer_url": f"https://iotascan.com/mainnet/object/{INCUCAI_FEDERATION_ID}",
+            },
+            {
+                "id": "incucai-sintra-c20",
+                "title": "SINTRA C20 Clinical PDF Anchor",
+                "tx_digest": "2weQYquBDUY3mzw6Xhfjozw6cbCDhHqikE1JcYqJASNr",
+                "explorer_url": "https://iotascan.com/mainnet/tx/2weQYquBDUY3mzw6Xhfjozw6cbCDhHqikE1JcYqJASNr",
+            },
+        ],
     }
 
 
@@ -1355,6 +1579,21 @@ def _collect_wot_id() -> dict[str, Any]:
             "dec23_peak_txs": 440,
             "dec23_peak_context": "All-time daily peak (440 TXs / 369 offline msgs) aligned with @dlt_green partner group announcement [TIER 2 — CORRELATED].",
         },
+        "featured_proof_cards": [
+            {
+                "id": "wot-identity-registry",
+                "title": f"wot.id IdentityRegistry ({total_profiles} Live PQ Profiles)",
+                "object_id": WOT_IDENTITY_REGISTRY_ID,
+                "verify_url": "https://wot.id/",
+                "explorer_url": f"https://iotascan.com/mainnet/object/{WOT_IDENTITY_REGISTRY_ID}",
+            },
+            {
+                "id": "wot-active-sponsor",
+                "title": "wot.id Gasless Co-Signed Sponsor",
+                "object_id": WOT_ACTIVE_SPONSOR_ADDR,
+                "explorer_url": f"https://iotascan.com/mainnet/account/{WOT_ACTIVE_SPONSOR_ADDR}",
+            },
+        ],
     }
 
 
@@ -1460,6 +1699,27 @@ def _collect_twin_corridor_forensics() -> dict[str, Any]:
                 "with TWIN's Rebased Mainnet proofs."
             ),
         },
+        "featured_proof_cards": [
+            {
+                "id": "twin-era2-proof",
+                "title": "Era-2 Blind Trade Notarization Proof (292 B)",
+                "tx_digest": "9a3XA6MpLTiCMaK2W6RQ3JAZiGkJhFRoWwVsNntodBXY",
+                "date_utc": "2026-12-11",
+                "explorer_url": "https://iotascan.com/mainnet/tx/9a3XA6MpLTiCMaK2W6RQ3JAZiGkJhFRoWwVsNntodBXY",
+            },
+            {
+                "id": "twin-master-did",
+                "title": "TWIN Master Prod Trust-Anchor Node DID",
+                "object_id": TWIN_MASTER_PROD_DID_ID,
+                "explorer_url": f"https://iotascan.com/mainnet/object/{TWIN_MASTER_PROD_DID_ID}",
+            },
+            {
+                "id": "twin-gas-station",
+                "title": f"TWIN Gas Station ({round(gas_bal, 2)} IOTA · ~{est_runway_years}y Runway)",
+                "object_id": TWIN_GAS_STATION_ADDR,
+                "explorer_url": f"https://iotascan.com/mainnet/account/{TWIN_GAS_STATION_ADDR}",
+            },
+        ],
     }
 
 
@@ -1558,6 +1818,40 @@ def _collect_objectid_partners_live() -> dict[str, Any]:
             "note": "Excluded strictly from organic enterprise counts via shared_rail_excluded_senders.",
         },
         "self_service_test_dids_excluded": 16,
+        "featured_proof_cards": [
+            {
+                "id": "oid-dlt-green-doc",
+                "org": "DLT.GREEN GmbH (AT)",
+                "title": "Staking Tax Report (Dec 27, 2026)",
+                "object_id": OBJECTID_DLT_GREEN_LATEST_DOC_ID,
+                "did_id": OBJECTID_DLT_GREEN_DID_ID,
+                "verify_url": f"https://dlt.green/api/did/{OBJECTID_DLT_GREEN_LATEST_DOC_ID}",
+                "explorer_url": f"https://iotascan.com/mainnet/object/{OBJECTID_DLT_GREEN_LATEST_DOC_ID}",
+            },
+            {
+                "id": "oid-nxc-twin",
+                "org": "NXC Technology (IT)",
+                "title": "OID-demo-Twin Milano (1,279 MQTT Datasets)",
+                "object_id": OBJECTID_NXC_TWIN_V1_ID,
+                "verify_url": "https://nxc.technology/.well-known/did-configuration.json",
+                "explorer_url": f"https://iotascan.com/mainnet/object/{OBJECTID_NXC_TWIN_V1_ID}",
+            },
+            {
+                "id": "oid-lizard-medical",
+                "org": "Lizard Medical Italy (IT)",
+                "title": "Pedana Postura AllinIA Medical Twin (fw 4.0.2)",
+                "object_id": OBJECTID_LIZARD_PEDANA_ID,
+                "explorer_url": f"https://iotascan.com/mainnet/object/{OBJECTID_LIZARD_PEDANA_ID}",
+            },
+            {
+                "id": "oid-itway-icoy",
+                "org": "ITWAY / ICOY (IT)",
+                "title": "ICOY MOVER FORKLIFT (NBT-FL-001)",
+                "object_id": OBJECTID_ICOY_FORKLIFT_ID,
+                "verify_url": "https://icoy.it/.well-known/did-configuration.json",
+                "explorer_url": f"https://iotascan.com/mainnet/object/{OBJECTID_ICOY_FORKLIFT_ID}",
+            },
+        ],
     }
 
 
@@ -1566,8 +1860,167 @@ def _collect_objectid_partners_live() -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
+def _normalize_ipfs_image_url(raw_url: str | None) -> str | None:
+    """Rewrite ipfs:// links to CORP-permissive https://gateway.pinata.cloud/ipfs/ and drop dead unpinned w3s.link URLs."""
+    u = str(raw_url or "").strip()
+    if not u:
+        return None
+    if u.startswith("ipfs://"):
+        cid_path = u[7:].lstrip("/")
+        if cid_path.lower().startswith("ipfs/"):
+            cid_path = cid_path[5:].lstrip("/")
+        return f"https://gateway.pinata.cloud/ipfs/{cid_path}" if cid_path else None
+    # Dead legacy Web3.Storage (*.ipfs.w3s.link) v0b/v1 CIDs return 403 / timeout across gateways -> let SVG fallback render cleanly
+    if re.match(r"^https?://[a-zA-Z0-9]+\.ipfs\.w3s\.link/", u):
+        return None
+    m_gw = re.match(r"^https?://(?:ipfs\.io|dweb\.link|w3s\.link|cloudflare-ipfs\.com)/ipfs/(.+)$", u, re.IGNORECASE)
+    if m_gw:
+        return f"https://gateway.pinata.cloud/ipfs/{m_gw.group(1)}"
+    if u.startswith("https://") or u.startswith("http://"):
+        return u
+    return None
+
+
+def _short_addr(addr: str | None) -> str:
+    s = _norm_addr(addr)
+    if len(s) <= 14:
+        return s
+    return f"{s[:6]}...{s[-4:]}"
+
+
+def _collect_otomorph_car_passports() -> list[dict[str, Any]]:
+    """Fetch ALL live Otomorph CarNFT objects across v0b..v3 via 0-SU GraphQL + batched RPC."""
+    discovered: list[tuple[str, str]] = []
+    seen_oids: set[str] = set()
+    for ver, pkg in OTOMORPH_CAR_NFT_PACKAGES:
+        cursor: str | None = None
+        for _ in range(5):
+            after = f', after: "{cursor}"' if cursor else ""
+            q = (
+                "{ objects(first: 50"
+                + after
+                + f', filter: {{ type: "{pkg}::car_nft::CarNFT" }}) '
+                "{ nodes { address } pageInfo { hasNextPage endCursor } } }"
+            )
+            req = urllib.request.Request(
+                IOTA_GRAPHQL_URL,
+                data=json.dumps({"query": q}).encode("utf-8"),
+                headers={"Content-Type": "application/json", "User-Agent": USER_AGENT},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=RPC_TIMEOUT_SEC) as resp:
+                gql_d = json.loads(resp.read().decode("utf-8"))
+            objs_d = ((gql_d.get("data") or {}).get("objects")) or {}
+            for n in objs_d.get("nodes") or []:
+                oid = _norm_addr(n.get("address"))
+                if oid and oid not in seen_oids:
+                    seen_oids.add(oid)
+                    discovered.append((ver, oid))
+            pi = objs_d.get("pageInfo") or {}
+            if not pi.get("hasNextPage") or not pi.get("endCursor"):
+                break
+            cursor = pi["endCursor"]
+
+    if not discovered:
+        return []
+
+    # 2 batched iota_multiGetObjects calls for all ~86 objects (~350ms, 0 SU)
+    raw_objs: list[dict[str, Any]] = []
+    opts = {"showContent": True, "showOwner": True, "showPreviousTransaction": True}
+    all_oids = [oid for _, oid in discovered]
+    for i in range(0, len(all_oids), 50):
+        chunk = all_oids[i : i + 50]
+        raw_objs.extend(_rpc_call("iota_multiGetObjects", [chunk, opts]) or [])
+
+    ver_by_oid = {oid: ver for ver, oid in discovered}
+    parsed_rows: list[tuple[str, str, dict[str, Any], dict[str, Any]]] = []
+    vin_counts: Counter[str] = Counter()
+    for o in raw_objs:
+        d = o.get("data")
+        if not isinstance(d, dict):
+            continue
+        oid = _norm_addr(d.get("objectId"))
+        f = ((d.get("content") or {}).get("fields")) or {}
+        vin = str(f.get("vin") or "").strip()
+        vin_prefix = vin[:12]
+        if vin_prefix:
+            vin_counts[vin_prefix] += 1
+        parsed_rows.append((ver_by_oid.get(oid, "v3"), oid, d, f))
+
+    demo_vin_prefixes = {"WF0JXXGAHJKD", "931f2c16a6d1", "FAKEFK098FR0", "FAKEFTTEST12"}
+    cars: list[dict[str, Any]] = []
+    for ver, oid, d, f in parsed_rows:
+        brand = str(f.get("brand") or "").strip()
+        model = str(f.get("model") or "").strip()
+        vin = str(f.get("vin") or "").strip()
+        vin_prefix = vin[:12]
+        raw_img = str(f.get("image_url") or "").strip()
+        img_url = _normalize_ipfs_image_url(raw_img)
+        owner_raw = f.get("current_owner")
+        if not owner_raw and isinstance(d.get("owner"), dict):
+            owner_raw = d["owner"].get("AddressOwner")
+        try:
+            year_val = int(f.get("year") or 0) or None
+        except (TypeError, ValueError):
+            year_val = None
+        try:
+            hp_val = int(f.get("power") or 0) or None
+        except (TypeError, ValueError):
+            hp_val = None
+        try:
+            km_val = int(f.get("mileage") or 0)
+        except (TypeError, ValueError):
+            km_val = None
+
+        is_upper_brand = bool(brand) and brand == brand.upper()
+        is_upper_model = bool(model) and (model == model.upper() or "Fourgon" in model)
+        is_demo_vin = (
+            vin_prefix in demo_vin_prefixes
+            or vin_counts[vin_prefix] >= 3
+            or "test" in model.lower()
+            or "fake" in vin.lower()
+        )
+        is_siv_real = bool(is_upper_brand and is_upper_model and not is_demo_vin)
+        cars.append(
+            {
+                "object_id": oid,
+                "version": ver,
+                "brand": brand,
+                "model": model,
+                "year": year_val,
+                "fuel": str(f.get("fuel") or "UNKNOWN").strip(),
+                "power_hp": hp_val,
+                "mileage_km": km_val,
+                "serial_number": str(f.get("serial_number") or "").strip() or None,
+                "vin_hash_prefix": vin_prefix,
+                "image_url": img_url,
+                "raw_image_url": raw_img or None,
+                "last_maintenance_date": str(f.get("last_maintenance_date") or "NA").strip(),
+                "last_tc_status": str(f.get("last_TC_status") or "Pending").strip(),
+                "owner_short": _short_addr(owner_raw),
+                "owner_address": _norm_addr(owner_raw) or None,
+                "previous_tx_digest": d.get("previousTransaction"),
+                "car_did": f"did:iota:{OTOMORPH_INSTITUTIONAL_DID_ID}",
+                "is_siv_real": is_siv_real,
+                "cohort": "siv_real" if is_siv_real else "demo_or_test",
+                "explorer_url": f"https://iotascan.com/mainnet/object/{oid}",
+            }
+        )
+
+    cars.sort(
+        key=lambda c: (
+            1 if c["is_siv_real"] else 0,
+            int(c.get("year") or 0),
+            int(c.get("mileage_km") or 0),
+            str(c.get("brand") or ""),
+        ),
+        reverse=True,
+    )
+    return cars
+
+
 def _collect_otomorph_and_secondary_live() -> dict[str, Any]:
-    # Live Otomorph Config vin_registry count + 3-wallet cluster balance
+    # Live Otomorph Config vin_registry count + 3-wallet cluster balance + ALL 86 CarNFTs
     vin_registry_size = 74
     try:
         cfg = _rpc_call("iota_getObject", [OTOMORPH_CONFIG_ID, {"showContent": True}]) or {}
@@ -1575,6 +2028,12 @@ def _collect_otomorph_and_secondary_live() -> dict[str, Any]:
         vin_registry_size = int(((cf.get("vin_registry") or {}).get("fields") or {}).get("size") or 74)
     except Exception:  # noqa: BLE001
         pass
+
+    car_passports: list[dict[str, Any]] = []
+    try:
+        car_passports = _collect_otomorph_car_passports()
+    except Exception:  # noqa: BLE001
+        car_passports = []
 
     oto_bal = 0.0
     for w in OTOMORPH_CLUSTER_WALLETS:
@@ -1604,15 +2063,18 @@ def _collect_otomorph_and_secondary_live() -> dict[str, Any]:
     except Exception:  # noqa: BLE001
         pass
 
+    siv_real_cnt = sum(1 for c in car_passports if c.get("is_siv_real"))
     return {
         "provenance": "LIVE_RPC_AND_HTTP_0_SU",
         "otomorph": {
             "packages_count": 6,
-            "total_car_nfts": 86,
+            "total_car_nfts": len(car_passports) or 86,
+            "siv_real_count": siv_real_cnt or 20,
             "live_v3_vin_registry_entries": vin_registry_size,
             "real_french_siv_estimate": "18-20",
             "demo_titlecase_mints": 52,
             "total_dids": 89,
+            "institutional_did": f"did:iota:{OTOMORPH_INSTITUTIONAL_DID_ID}",
             "private_notarization_pkg": "0xd69b2e4288ab24156832a5b6e118f99a46a14d1dd47ce8e944ae9b0ee2c2bf14",
             "private_notarization_records": 25,
             "cluster_balance_iota": round(oto_bal, 4),
@@ -1620,6 +2082,7 @@ def _collect_otomorph_and_secondary_live() -> dict[str, Any]:
                 "All 25/25 Autosur/Norauto maintenance records on 0xd69b2e42... belong strictly to 2 repeated demo VINs — "
                 "demo fixtures, NOT verified commercial garage contracts."
             ),
+            "car_passports": car_passports,
         },
         "impierce_nl_ssi": {
             "wallets_count": 11,
@@ -1628,6 +2091,12 @@ def _collect_otomorph_and_secondary_live() -> dict[str, Any]:
             "identity_txs_all": 147,
             "aws_frankfurt_shared_domains": 9,
             "scilsy_did_web_rotation": "did:web:identity.scilsy.com (valid to 2027-11-27)",
+            "github_source_proof": {
+                "repo": "https://github.com/impierce/ssi-agent",
+                "pr_drop_did_iota": "PR #474 (merged 2026-11-02): refactor(identity): drop support for did:iota DID method",
+                "pr_stronghold_local": "PR #475 (merged 2026-11-02): retained iota_stronghold strictly for offline local encrypted key snapshots (zero IOTA ledger interaction)",
+                "active_stack": "eIDAS 2.0 / OpenID4VC / OpenID Federation 1.0 / did:web + did:jwk + did:key + X.509 (x5c) + ML-DSA",
+            },
         },
         "incucai_wave7_summary": {
             "provincial_agencies_accredited": 24,
@@ -1779,7 +2248,7 @@ def _main() -> int:
         elif key == "otomorph_and_secondary_live":
             oto = data.get("otomorph") or {}
             jb = data.get("jumbo_block_pqc") or {}
-            summary = f"oto_vins={oto.get('live_v3_vin_registry_entries')} oto_bal={oto.get('cluster_balance_iota')} IOTA jb_pqc={jb.get('pqc_verified_live')}"
+            summary = f"oto_cars={len(oto.get('car_passports') or [])} siv_real={oto.get('siv_real_count')} oto_vins={oto.get('live_v3_vin_registry_entries')} oto_bal={oto.get('cluster_balance_iota')} IOTA jb_pqc={jb.get('pqc_verified_live')}"
         else:
             summary = ""
         print(f"  [OK]   {key} ({lat} ms): {summary}")

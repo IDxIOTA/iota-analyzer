@@ -1,18 +1,21 @@
 /* ============================================================================
- * IOTA Analyzer — Salus Critical Minerals Explorer (Locked R04-A Winner)
+ * IOTA Analyzer — Salus Critical Minerals Explorer (Wave-8 Compact Rail + Proof Cards)
  * File: web/modules/salus_explorer.js
  * Exposes: window.IotaSw2.renderSalusExplorer(container, snapshot)
  *
- * Visual System: Refined Swiss Gallery 2.0 (.sw2-* shared CSS) + curved
- * editorial ink callouts + 5-step physical-to-on-chain progress track +
- * filterable Ranked Ledger of ALL live Mainnet mineral parcels + inline
- * Shipment Dossier drawers with explicit privacy guardrails.
+ * Visual System: Refined Swiss Gallery 2.0 (.sw2-* shared CSS)
+ *  - Ultra-compact single-row 5-step physical-to-on-chain progress rail
+ *  - 3 periodic-element featured parcel cards (Me / Me / Ta 474.5 kg)
+ *  - Filterable 33-parcel Ranked Ledger with inline 5-dot progress cues
+ *  - Clicking ANY featured card or parcel row opens window.IotaSw2.openProofCard()
+ *    (with graceful inline .sw2-drawer fallback if proof_cards.js is not loaded)
  *
  * Invariants:
  *  - 100% live data from snapshot.salus_trades & realworld_live_telemetry.salus_v2_live
  *  - Strictly whole IOTA units (zero prefixed sub/super-units)
  *  - Plain simple English; honest separation of verified Mainnet NFTs vs.
  *    company-reported figures ($5M+ / 80 trades) vs. private off-chain fields
+ *  - Wave-9 Mobile Gates G1-G7 compliant (>=16px inputs, >=10.5px text, 0px overflow)
  * ============================================================================ */
 (function (global) {
   'use strict';
@@ -47,6 +50,14 @@
     return months[d.getUTCMonth()] + ' ' + d.getUTCDate() + ', ' + d.getUTCFullYear() + ' · ' + hh + ':' + mm;
   }
 
+  function fmtDateCompact(iso) {
+    if (!iso) return '—';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso).slice(0, 10);
+    var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return months[d.getUTCMonth()] + ' ' + d.getUTCDate();
+  }
+
   function fmtDateDay(iso) {
     if (!iso) return '—';
     var d = new Date(iso);
@@ -77,6 +88,74 @@
     return n.toFixed(digits !== undefined ? digits : 4) + ' IOTA';
   }
 
+  function elementMeta(p) {
+    if (p.isGenesisTantalum) {
+      return {
+        symbol: 'Ta',
+        num: '73',
+        name: 'Tantalum',
+        kind: 'mineral_ta',
+        accent: '#B45309',
+        bg: '#FFFBEB',
+        border: '#F59E0B'
+      };
+    }
+    if (p.version === 'v2' && p.fhcs && p.fhcs.length > 0) {
+      return {
+        symbol: 'Me',
+        num: 'V2',
+        name: 'Concentrate',
+        kind: 'mineral_me',
+        accent: '#15803D',
+        bg: '#F0FDF4',
+        border: '#15803D'
+      };
+    }
+    if (p.version === 'v2' && p.isLive) {
+      return {
+        symbol: 'Me',
+        num: 'V2',
+        name: 'Concentrate',
+        kind: 'mineral_me',
+        accent: '#1E40AF',
+        bg: '#EFF6FF',
+        border: '#1E40AF'
+      };
+    }
+    if (p.isBurned) {
+      return {
+        symbol: 'QA',
+        num: 'V2',
+        name: 'Test Burned',
+        kind: 'mineral_ore',
+        accent: '#71717A',
+        bg: '#F4F4F5',
+        border: '#A1A1AA'
+      };
+    }
+    return {
+      symbol: p.formType && String(p.formType).toLowerCase().indexOf('conc') >= 0 ? 'Me' : 'Ore',
+      num: 'V1',
+      name: p.isFinanced ? 'Financed' : 'Custody',
+      kind: 'mineral_ore',
+      accent: p.isFinanced ? '#1E40AF' : '#52525B',
+      bg: p.isFinanced ? '#EFF6FF' : '#F8FAFC',
+      border: p.isFinanced ? '#93C5FD' : '#CBD5E1'
+    };
+  }
+
+  function renderElementTile(em, mini) {
+    if (mini) {
+      return '<span class="sw2-salus-el-mini" style="color:' + em.accent + ';border-color:' + em.border + ';background:' + em.bg + ';">' +
+        esc(em.symbol) +
+      '</span>';
+    }
+    return '<div class="sw2-salus-el-tile" style="color:' + em.accent + ';border-color:' + em.border + ';background:' + em.bg + ';" aria-hidden="true">' +
+      '<span class="sw2-salus-el-num">' + esc(em.num) + '</span>' +
+      '<span class="sw2-salus-el-sym">' + esc(em.symbol) + '</span>' +
+    '</div>';
+  }
+
   function parseSalusData(snapshot) {
     var st = (snapshot && snapshot.salus_trades) || {};
     var rwSalus = (snapshot && snapshot.realworld_live_telemetry && snapshot.realworld_live_telemetry.salus_v2_live && snapshot.realworld_live_telemetry.salus_v2_live.data) || {};
@@ -84,7 +163,6 @@
     var v1Legacy = st.v1_legacy || {};
     var company = st.company_reported_context || {};
 
-    // Index live v2 enrichment from realworld_live_telemetry as supplement
     var rwByOid = {};
     var rwV2 = Array.isArray(rwSalus.v2_live_parcels) ? rwSalus.v2_live_parcels : [];
     for (var i = 0; i < rwV2.length; i++) {
@@ -96,7 +174,7 @@
     var parcels = [];
     var digestCounts = {};
 
-    // 1. Salus v2 parcels (newest first)
+    // 1. Salus v2 parcels
     var v2List = Array.isArray(st.v2_trades) ? st.v2_trades : [];
     for (var j = 0; j < v2List.length; j++) {
       var t = v2List[j] || {};
@@ -158,6 +236,7 @@
         isFinanced: isFinanced,
         stageLabel: stageLabel,
         custodyStage: t.custody_stage || rwSup.custody_stage || null,
+        custodyRoute: isBurned ? 'sys → burned (QA)' : (String(t.current_owner_identity || '').split('-')[0] || 'nolpovkl') + ' (v2 custodian)',
         ownerIdentity: t.current_owner_identity || rwSup.owner_identity || '—',
         ownerShort: String(t.current_owner_identity || '').split('-')[0] || shortHex(t.current_owner, 6, 4),
         fhcs: fhcs,
@@ -174,7 +253,7 @@
       });
     }
 
-    // 2. Salus v1 legacy parcels (30 live NFTs, sorted newest -> oldest with #1 Genesis clearly tagged)
+    // 2. Salus v1 legacy parcels
     var v1Parcels = Array.isArray(v1Legacy.parcels) ? v1Legacy.parcels : [];
     for (var m = 0; m < v1Parcels.length; m++) {
       var p = v1Parcels[m] || {};
@@ -210,6 +289,7 @@
         isFinanced: pIsFinanced,
         stageLabel: pStage,
         custodyStage: pIsFinanced ? 'Financier Custody (v1)' : 'Depositor Custody (v1)',
+        custodyRoute: pIsFinanced ? 'sys → pri → tfcapital' : 'sys → ' + pPrefix,
         ownerIdentity: pOwnerId || '—',
         ownerShort: pPrefix,
         fhcs: [],
@@ -226,13 +306,11 @@
       });
     }
 
-    // Mark duplicate PDF integrity hashes dynamically
     for (var x = 0; x < parcels.length; x++) {
       var dStr = parcels[x].digestSri;
       parcels[x].duplicateDigest = Boolean(dStr && digestCounts[dStr] > 1);
     }
 
-    // Compute live average inspection duration from live v2 timelines
     var inspSeconds = [];
     for (var y = 0; y < parcels.length; y++) {
       if (parcels[y].evMap.arrived && parcels[y].evMap.inspected) {
@@ -255,8 +333,7 @@
     };
   }
 
-  function buildFiveStepSvg(parcel) {
-    if (!parcel) return '';
+  function getParcelSteps(parcel) {
     var ev = parcel.evMap || {};
     var isV2 = parcel.version === 'v2';
     var hasFhc = parcel.fhcs && parcel.fhcs.length > 0;
@@ -265,174 +342,205 @@
     var hasFin = Boolean(ev.financed || parcel.isFinanced);
     var hasTok = Boolean(ev.tokenized || parcel.dateUtc);
 
-    var steps = [
+    return [
       {
-        title: '1 · Material Arrived',
-        sub: hasArrived ? fmtDateShort(ev.arrived) : (isV2 ? 'Off-chain intake' : 'Legacy v1 intake'),
-        note: hasArrived ? 'Verified warehouse hub' : 'Pre-portal record',
+        shortTitle: 'Arrived',
+        sub: hasArrived ? fmtDateCompact(ev.arrived) : (isV2 ? 'Off-chain' : 'v1 intake'),
         done: hasArrived || !isV2,
-        color: '#111111'
+        color: '#15803D'
       },
       {
-        title: '2 · Inspected',
-        sub: hasInsp ? fmtDateShort(ev.inspected) : (isV2 ? 'Pending check' : 'Off-chain assay'),
-        note: parcel.inspectionDur ? parcel.inspectionDur + ' turnaround' : (isV2 ? 'No live log' : 'Portal decommissioned'),
+        shortTitle: 'Inspected',
+        sub: parcel.inspectionDur ? parcel.inspectionDur : (hasInsp ? fmtDateCompact(ev.inspected) : (isV2 ? 'Pending' : 'Off-chain')),
         done: hasInsp || !isV2,
-        color: '#1e40af'
+        color: '#15803D'
       },
       {
-        title: '3 · Financing Accepted',
-        sub: ev.financed ? fmtDateShort(ev.financed) : (parcel.isFinanced ? 'Transferred to financier' : 'Awaiting funder'),
-        note: parcel.financedEarlyDays ? 'Funded ' + parcel.financedEarlyDays + 'd early' : (parcel.isFinanced ? 'Active financing' : 'Not yet financed'),
+        shortTitle: 'Financed',
+        sub: ev.financed ? fmtDateCompact(ev.financed) : (parcel.isFinanced ? 'Financier' : 'Awaiting'),
         done: hasFin,
-        color: hasFin ? '#15803d' : '#94a3b8'
+        color: hasFin ? '#15803D' : '#94A3B8'
       },
       {
-        title: '4 · Tokenized on IOTA',
-        sub: fmtDateShort(ev.tokenized || parcel.dateUtc),
-        note: isV2 ? 'Persistent v2 contract' : 'v1 Move NFT minted',
+        shortTitle: 'Minted',
+        sub: fmtDateCompact(ev.tokenized || parcel.dateUtc),
         done: hasTok,
-        color: '#111111'
+        color: '#15803D'
       },
       {
-        title: hasFhc ? '5 · ' + (parcel.fhcs[0].number || 'FHC Issued') : (parcel.isBurned ? '5 · Burned (QA Test)' : '5 · Holding Certificate'),
-        sub: hasFhc ? fmtDateShort(parcel.lastUpdatedUtc || parcel.fhcs[0].issued) : (parcel.isBurned ? 'Storage deposit reclaimed' : (isV2 ? 'Not yet attached' : 'v1 transfer model')),
-        note: hasFhc ? (parcel.custodyStage || 'Storage') + ' custody proof' : (parcel.isBurned ? 'End-to-end QA test' : 'v2 mutable update'),
+        shortTitle: hasFhc ? (parcel.fhcs[0].number || 'FHC') : (parcel.isBurned ? 'Burned' : 'FHC'),
+        sub: hasFhc ? fmtDateCompact(parcel.lastUpdatedUtc || parcel.fhcs[0].issued) : (parcel.isBurned ? 'QA Test' : (isV2 ? 'None yet' : 'v1 NFT')),
         done: hasFhc,
-        color: hasFhc ? '#15803d' : '#94a3b8'
+        color: hasFhc ? '#15803D' : '#94A3B8'
       }
     ];
-
-    var w = 1040;
-    var h = 118;
-    var xs = [84, 300, 520, 740, 956];
-    var yLine = 58;
-    var parts = [
-      '<svg class="sw2-chart-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="5-step mineral parcel lifecycle">',
-      '<defs><marker id="sw2SalusArr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">' +
-      '<path d="M 1 1.5 L 8.5 5 L 1 8.5" fill="none" stroke="#b45309" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>'
-    ];
-
-    // Connectors between steps
-    for (var i = 0; i < 4; i++) {
-      var segDone = steps[i].done && steps[i + 1].done;
-      var isGap = i === 2 && parcel.financedEarlyDays && parcel.financedEarlyDays > 0;
-      var strokeCol = isGap ? '#b45309' : (segDone ? '#15803d' : '#d4d4d8');
-      var dash = isGap ? ' stroke-dasharray="5 4"' : '';
-      parts.push('<line x1="' + xs[i] + '" y1="' + yLine + '" x2="' + xs[i + 1] + '" y2="' + yLine + '" stroke="' + strokeCol + '" stroke-width="' + (segDone || isGap ? '2.2' : '1.5') + '"' + dash + '/>');
-    }
-
-    // Curved hand-drawn ink annotation when financing preceded tokenization (R04-A signature!)
-    if (parcel.financedEarlyDays && parcel.financedEarlyDays > 0) {
-      parts.push('<path d="M 578 24 Q 624 26 632 50" fill="none" stroke="#b45309" stroke-width="1.35" marker-end="url(#sw2SalusArr)"/>');
-      parts.push('<text x="570" y="21" text-anchor="end" font-family="Newsreader, Georgia, serif" font-style="italic" font-size="13" font-weight="500" fill="#b45309">' +
-        esc(parcel.financedEarlyDays + '-day gap: funding closed before on-chain mint') + '</text>');
-    } else if (parcel.isGenesisTantalum && parcel.weightKg) {
-      parts.push('<path d="M 650 24 Q 716 24 735 48" fill="none" stroke="#b45309" stroke-width="1.35" marker-end="url(#sw2SalusArr)"/>');
-      parts.push('<text x="642" y="21" text-anchor="end" font-family="Newsreader, Georgia, serif" font-style="italic" font-size="13" font-weight="500" fill="#b45309">' +
-        esc('Only on-chain parcel exposing exact metal & weight: Tantalum ' + parcel.weightKg + ' kg') + '</text>');
-    } else if (isV2 && !hasFin && !parcel.isBurned) {
-      parts.push('<path d="M 466 24 Q 504 26 516 48" fill="none" stroke="#1e40af" stroke-width="1.25" marker-end="url(#sw2SalusArr)"/>');
-      parts.push('<text x="458" y="21" text-anchor="end" font-family="Newsreader, Georgia, serif" font-style="italic" font-size="12.5" font-weight="500" fill="#1e40af">' +
-        'Verified in custody — awaiting funder allocation</text>');
-    }
-
-    for (var s = 0; s < steps.length; s++) {
-      var stObj = steps[s];
-      var cx = xs[s];
-      parts.push('<circle cx="' + cx + '" cy="' + yLine + '" r="7" fill="#ffffff" stroke="' + (stObj.done ? stObj.color : '#cbd5e1') + '" stroke-width="2.4"/>');
-      if (stObj.done) {
-        parts.push('<circle cx="' + cx + '" cy="' + yLine + '" r="2.8" fill="' + stObj.color + '"/>');
-      }
-      parts.push('<text x="' + cx + '" y="' + (yLine + 22) + '" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="11.5" font-weight="600" fill="' + (stObj.done ? '#111111' : '#64748b') + '">' + esc(stObj.title) + '</text>');
-      parts.push('<text x="' + cx + '" y="' + (yLine + 37) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9.8" fill="' + (stObj.done ? stObj.color : '#94a3b8') + '">' + esc(stObj.sub) + '</text>');
-      parts.push('<text x="' + cx + '" y="' + (yLine + 51) + '" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10" fill="#64748b">' + esc(stObj.note) + '</text>');
-    }
-    parts.push('</svg>');
-
-    // Mobile-friendly responsive step strip (shown alongside or compact on <=640px)
-    var stepCards = '<div class="sw2-steps" style="margin-top:8px;">';
-    for (var m = 0; m < steps.length; m++) {
-      var ms = steps[m];
-      var cls = ms.done ? 'sw2-step is-done' : 'sw2-step';
-      stepCards += '<div class="' + cls + '">' +
-        '<div style="font-size:11.5px;font-weight:600;color:' + (ms.done ? '#111111' : '#64748b') + ';">' + esc(ms.title) + '</div>' +
-        '<div class="sw2-mono" style="font-size:10.5px;color:' + (ms.done ? ms.color : '#94a3b8') + ';margin-top:2px;">' + esc(ms.sub) + '</div>' +
-        '<div style="font-size:10.5px;color:#64748b;margin-top:1px;">' + esc(ms.note) + '</div>' +
-      '</div>';
-    }
-    stepCards += '</div>';
-
-    return '<div class="sw2-salus-svg-desktop">' + parts.join('') + '</div>' +
-      '<div class="sw2-salus-steps-mobile">' + stepCards + '</div>';
   }
 
-  function renderDossierDrawer(p, company) {
+  function renderMiniDots(steps) {
+    var out = '<span class="sw2-salus-dots" aria-hidden="true">';
+    for (var i = 0; i < steps.length; i++) {
+      out += '<span class="sw2-salus-dot' + (steps[i].done ? ' is-done' : '') + '"></span>';
+    }
+    out += '</span>';
+    return out;
+  }
+
+  function buildCompactProgressRail(parcel) {
+    if (!parcel) return '';
+    var steps = getParcelSteps(parcel);
+    var em = elementMeta(parcel);
+
+    var gapPill = '';
+    if (parcel.financedEarlyDays && parcel.financedEarlyDays > 0) {
+      gapPill = '<span class="sw2-badge sw2-badge--watchlist">Financed ' + esc(parcel.financedEarlyDays) + 'd before mint</span>';
+    } else if (parcel.isGenesisTantalum && parcel.weightKg) {
+      gapPill = '<span class="sw2-badge sw2-badge--watchlist">Only public weight: ' + esc(parcel.weightKg) + ' kg Tantalum</span>';
+    } else if (parcel.version === 'v2' && !parcel.isFinanced && !parcel.isBurned) {
+      gapPill = '<span class="sw2-badge sw2-badge--confirmed">In Custody · Awaiting Funder</span>';
+    } else if (parcel.isBurned) {
+      gapPill = '<span class="sw2-badge sw2-badge--dormant">End-to-End QA Test Burned</span>';
+    }
+
+    var nodesHtml = '<div class="sw2-salus-rail">';
+    for (var i = 0; i < steps.length; i++) {
+      var st = steps[i];
+      nodesHtml += '<div class="sw2-salus-node' + (st.done ? ' is-done' : '') + '">' +
+        '<span class="sw2-salus-node-dot"></span>' +
+        '<span class="sw2-salus-node-lbl">' + esc(st.shortTitle) + '</span>' +
+        '<span class="sw2-salus-node-sub sw2-mono">' + esc(st.sub) + '</span>' +
+      '</div>';
+      if (i < steps.length - 1) {
+        var segDone = st.done && steps[i + 1].done;
+        var isGap = i === 2 && parcel.financedEarlyDays && parcel.financedEarlyDays > 0;
+        nodesHtml += '<span class="sw2-salus-conn' + (isGap ? ' is-gap' : (segDone ? ' is-done' : '')) + '"></span>';
+      }
+    }
+    nodesHtml += '</div>';
+
+    return '<div class="sw2-salus-rail-box">' +
+      '<div class="sw2-salus-rail-top">' +
+        '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;">' +
+          renderElementTile(em, true) +
+          '<span class="sw2-kicker sw2-kicker--emerald" style="margin:0;">LIFECYCLE</span>' +
+          '<strong class="sw2-mono" style="font-size:12.5px;color:#111111;">' + esc(parcel.ref) + '</strong>' +
+          '<span style="font-size:12px;color:#52525b;">' + esc(parcel.material + ' / ' + parcel.formType) + (parcel.weightKg ? ' · ' + esc(parcel.weightKg) + ' kg' : '') + '</span>' +
+          gapPill +
+        '</div>' +
+        '<button type="button" class="sw2-toggle-btn" data-salus-open-card="' + esc(parcel.id) + '">Open Proof Card ↗</button>' +
+      '</div>' +
+      nodesHtml +
+    '</div>';
+  }
+
+  function buildParcelProofCard(p, company) {
+    var em = elementMeta(p);
+    var hasFhc = p.fhcs && p.fhcs.length > 0;
+    var steps = getParcelSteps(p);
+    var doneCnt = steps.filter(function (s) { return s.done; }).length;
+
+    var heroStat = p.isGenesisTantalum && p.weightKg
+      ? { label: 'VERIFIED MASS', value: p.weightKg + ' kg', sub: 'Tantalum Concentrate · Lot #1' }
+      : hasFhc
+        ? { label: 'FINANCING CERT', value: p.fhcs[0].number || 'FHC Live', sub: p.financedEarlyDays ? 'Funded ' + p.financedEarlyDays + 'd before mint' : 'Storage custody proof' }
+        : p.inspectionDur
+          ? { label: 'INTAKE CHECK', value: p.inspectionDur, sub: 'Verified in custody · v2 live' }
+          : { label: 'ON-CHAIN STATUS', value: doneCnt + ' / 5 Steps', sub: p.stageLabel };
+
+    var fields = [
+      { label: 'On-Chain Object ID', value: p.id, mono: true, copyable: true },
+      { label: 'Contract & Reference', value: p.version.toUpperCase() + ' · ' + p.fullRef, mono: true },
+      { label: 'Material & Form', value: p.material + ' / ' + p.formType + (p.weightKg ? ' · ' + p.weightKg + ' kg' : ' (exact weight private)'), mono: false },
+      { label: 'Custody Route', value: p.custodyRoute || p.ownerShort, mono: true },
+      { label: 'Holder Identity ID', value: p.ownerIdentity, mono: true }
+    ];
+
+    if (p.timeline && p.timeline.length) {
+      var tlLines = [];
+      for (var i = 0; i < p.timeline.length; i++) {
+        tlLines.push(p.timeline[i].event + ': ' + fmtDateShort(p.timeline[i].timestamp_utc) + ' UTC');
+      }
+      fields.push({ label: 'Live /dwr/ Timeline', value: tlLines.join(' · '), mono: true });
+    }
+    if (hasFhc) {
+      var fc = p.fhcs[0];
+      fields.push({
+        label: 'Financing Certificate',
+        value: (fc.number || 'FHC') + ' (Issued ' + (fc.issued || '—') + ')' + (fc.digest ? ' · ' + shortHex(fc.digest, 16, 6) : ''),
+        mono: true
+      });
+    }
+    if (p.digestSri) {
+      fields.push({
+        label: 'PDF SHA-384 Hash',
+        value: p.digestSri + (p.duplicateDigest ? ' [DUPLICATE PDF HASH FLAG]' : ''),
+        mono: true,
+        copyable: true
+      });
+    }
+    if (p.netGasIota !== null) {
+      fields.push({ label: 'Sponsored Gas Cost', value: fmtIota(p.netGasIota, 4) + ' (100% fee-free for exporter)', mono: true });
+    }
+
+    var links = [
+      { label: 'Verify NFT on IOTA Explorer', url: p.explorerUrl, primary: true }
+    ];
+    if (p.dwrUrl && p.dwrLive) {
+      links.push({ label: 'Open Live Salus /dwr/ Page', url: p.dwrUrl, primary: false });
+    }
+
+    var companySuffix = (company && company.reported_volume_usd_min)
+      ? ' Salus company-reported total (>$' + (company.reported_volume_usd_min / 1e6).toFixed(0) + 'M / ' + (company.reported_trades_count || 80) + ' trades) is kept strictly separate from verified Mainnet NFTs.'
+      : '';
+
+    return {
+      id: 'salus-' + p.ref,
+      projectId: 'salus-platform',
+      projectName: 'Salus Critical Minerals · IOTA Trade Finance',
+      categoryBadge: p.isGenesisTantalum
+        ? 'GENESIS LOT #1 · TANTALUM'
+        : (p.version.toUpperCase() + ' DWR NFT · ' + (hasFhc ? p.fhcs[0].number : p.stageLabel.toUpperCase())),
+      provenanceTier: p.isBurned ? 'tier2_demo' : 'tier1_onchain',
+      provenanceLabel: p.isBurned ? 'QA TEST · BURNED ON-CHAIN' : 'VERIFIED ON-CHAIN NFT',
+      isDemo: p.isBurned,
+      title: p.ref + ' — ' + p.material + ' ' + p.formType + (p.weightKg ? ' (' + p.weightKg + ' kg)' : ''),
+      subtitle: p.stageLabel + ' · Holder ' + p.ownerShort + (p.dwrLive ? ' · Live /dwr/ Portal Verified' : ''),
+      emblem: { kind: em.kind, monogram: em.symbol, accent: em.accent },
+      heroStat: heroStat,
+      timestampUtc: fmtDateShort(p.dateUtc) + ' UTC',
+      fields: fields,
+      privacyNote: 'Exact chemical assay purity (%), parcel weight on Lots #2–#33, USD loan size, interest rate, mine site, and legal company names stay confidential inside Salus Nexus. Pseudonymous IDs (' + p.ownerShort + ') are never guessed onto unverified legal entities.' + companySuffix,
+      links: links
+    };
+  }
+
+  function renderDossierDrawerFallback(p, company) {
     var tlHtml = '';
     if (p.timeline && p.timeline.length) {
-      tlHtml = '<div style="margin-bottom:12px;">' +
-        '<div class="sw2-kicker sw2-kicker--emerald" style="margin-bottom:6px;">LIVE /DWR/ OPERATIONAL TIMELINE (UTC)</div>' +
+      tlHtml = '<div style="margin-bottom:10px;">' +
+        '<div class="sw2-kicker sw2-kicker--emerald" style="margin-bottom:5px;">LIVE /DWR/ OPERATIONAL TIMELINE (UTC)</div>' +
         '<div class="sw2-table-wrap"><table class="sw2-table"><thead><tr><th>Milestone</th><th class="num">Timestamp (UTC)</th></tr></thead><tbody>';
       for (var i = 0; i < p.timeline.length; i++) {
         tlHtml += '<tr><td>' + esc(p.timeline[i].event) + '</td><td class="num">' + esc(fmtDateShort(p.timeline[i].timestamp_utc)) + '</td></tr>';
       }
       tlHtml += '</tbody></table></div></div>';
     }
-
-    var fhcHtml = '';
-    if (p.fhcs && p.fhcs.length) {
-      fhcHtml = '<div style="margin-bottom:10px;border-top:1px solid #eaeaea;padding-top:8px;">' +
-        '<div class="sw2-kicker sw2-kicker--emerald">ON-CHAIN FINANCING CERTIFICATES</div>';
-      for (var f = 0; f < p.fhcs.length; f++) {
-        var fc = p.fhcs[f];
-        fhcHtml += '<div class="sw2-mono" style="font-size:11.5px;margin-top:3px;"><strong>' + esc(fc.number || 'FHC') + '</strong> · Issued ' + esc(fc.issued || '—') +
-          (fc.digest ? ' · <span class="sw2-c-muted">' + esc(shortHex(fc.digest, 16, 8)) + '</span>' : '') + '</div>';
-      }
-      fhcHtml += '</div>';
-    }
-
-    var metaRows = [
-      ['Object ID', '<span class="sw2-mono">' + esc(shortHex(p.id, 12, 10)) + '</span>'],
-      ['Version / Ref', '<span class="sw2-mono">' + esc(p.version.toUpperCase()) + ' · ' + esc(p.fullRef) + '</span>'],
-      ['Material &amp; Form', esc(p.material + ' / ' + p.formType) + (p.weightKg ? ' · <strong class="sw2-c-ochre sw2-mono">' + esc(p.weightKg) + ' kg</strong>' : ' <span class="sw2-c-muted">(weight private)</span>')],
-      ['Custody Holder ID', '<span class="sw2-mono">' + esc(p.ownerIdentity) + '</span>'],
-      ['PDF Integrity Hash', p.digestSri ? '<span class="sw2-mono">' + esc(shortHex(p.digestSri, 18, 10)) + '</span>' + (p.duplicateDigest ? ' <span class="sw2-badge sw2-badge--watchlist">Duplicate PDF Hash</span>' : '') : '—']
-    ];
-    if (p.netGasIota !== null) {
-      metaRows.push(['Sponsored Gas', '<span class="sw2-mono">' + esc(fmtIota(p.netGasIota, 4)) + '</span> (100% fee-free for exporter)']);
-    }
-
-    var metaTable = '<table class="sw2-table" style="margin-bottom:10px;"><tbody>';
-    for (var r = 0; r < metaRows.length; r++) {
-      metaTable += '<tr><td style="width:36%;color:#52525b;font-size:11.5px;">' + metaRows[r][0] + '</td><td style="font-size:12px;">' + metaRows[r][1] + '</td></tr>';
-    }
-    metaTable += '</tbody></table>';
-
     var links = '<div style="display:flex;flex-wrap:wrap;gap:14px;margin-top:8px;">' +
-      '<a class="sw2-link" href="' + esc(p.explorerUrl) + '" target="_blank" rel="noopener noreferrer">Verify NFT on IOTA Explorer ↗</a>';
-    if (p.dwrUrl && p.dwrLive) {
-      links += '<a class="sw2-link" href="' + esc(p.dwrUrl) + '" target="_blank" rel="noopener noreferrer">Open Live Salus /dwr/ Page ↗</a>';
-    }
-    links += '</div>';
-
-    var privacyBox = '<div class="sw2-note-bar sw2-note-bar--privacy" style="margin-top:10px;">' +
-      '<div class="sw2-kicker sw2-kicker--ochre" style="margin-bottom:4px;">WHAT STAYS PRIVATE OFF-CHAIN</div>' +
-      'To protect exporter pricing and client confidentiality, exact chemical assay purity (<span class="sw2-mono">%</span>), parcel weight on Lots #2–#33, USD loan size, interest rate, mine site, and legal company names stay confidential inside Salus Nexus. Pseudonymous holder IDs (<span class="sw2-mono">' + esc(p.ownerShort) + '</span>) are never guessed onto unverified legal entities.' +
+      '<a class="sw2-link" href="' + esc(p.explorerUrl) + '" target="_blank" rel="noopener noreferrer">Verify NFT on IOTA Explorer ↗</a>' +
+      (p.dwrUrl && p.dwrLive ? '<a class="sw2-link" href="' + esc(p.dwrUrl) + '" target="_blank" rel="noopener noreferrer">Open Live Salus /dwr/ Page ↗</a>' : '') +
       '</div>';
-
-    var reportedNote = '';
-    if (company && company.reported_volume_usd_min) {
-      reportedNote = '<div class="sw2-note-bar" style="margin-top:10px;">' +
-        '<span class="sw2-badge sw2-badge--confirmed" style="margin-right:6px;">Company Reported</span> ' +
-        'Salus reports <strong>&gt;$' + esc((company.reported_volume_usd_min / 1e6).toFixed(0)) + 'M across ' + esc(company.reported_trades_count || 80) + ' trades</strong> (' +
-        esc((company.commodities || ['Tantalum', 'Tin', 'Niobium']).join(', ')) + ') — shown strictly separately from directly verified Mainnet NFTs.' +
-        '</div>';
-    }
-
+    var privacyBox = '<div class="sw2-note-bar sw2-note-bar--privacy">' +
+      '<div class="sw2-kicker sw2-kicker--ochre" style="margin-bottom:4px;">WHAT STAYS PRIVATE OFF-CHAIN</div>' +
+      'Assay purity (%), weight on Lots #2–#33, USD loan size, interest rate, mine site, and legal company names remain confidential inside Salus Nexus.' +
+      '</div>';
     return '<div class="sw2-drawer">' +
       '<div class="sw2-split sw2-split--60-40">' +
-        '<div class="sw2-split-col">' + tlHtml + metaTable + fhcHtml + links + '</div>' +
-        '<div class="sw2-split-col">' + privacyBox + reportedNote + '</div>' +
+        '<div class="sw2-split-col">' + tlHtml +
+          '<div class="sw2-mono" style="font-size:11.5px;color:#334155;word-break:break-all;"><strong>Object:</strong> ' + esc(p.id) + '</div>' +
+          '<div class="sw2-mono" style="font-size:11.5px;color:#334155;margin-top:4px;"><strong>Custody:</strong> ' + esc(p.custodyRoute) + ' (' + esc(p.ownerIdentity) + ')</div>' +
+          (p.netGasIota !== null ? '<div class="sw2-mono" style="font-size:11.5px;color:#334155;margin-top:4px;"><strong>Sponsored Gas:</strong> ' + esc(fmtIota(p.netGasIota, 4)) + '</div>' : '') +
+          links +
+        '</div>' +
+        '<div class="sw2-split-col">' + privacyBox + '</div>' +
       '</div>' +
     '</div>';
   }
@@ -446,11 +554,22 @@
       return;
     }
 
+    var parcelById = {};
+    for (var px = 0; px < parcels.length; px++) {
+      parcelById[parcels[px].id] = parcels[px];
+    }
+
+    // Select 3 flagship parcels for top Periodic-Element Featured Cards (v2 financed, v2 custody, v1 Genesis Ta)
+    var featV2Fin = parcels.filter(function (p) { return p.version === 'v2' && p.fhcs.length > 0; })[0];
+    var featV2Cust = parcels.filter(function (p) { return p.version === 'v2' && p.isLive && p.fhcs.length === 0; })[0];
+    var featGenesis = parcels.filter(function (p) { return p.isGenesisTantalum; })[0];
+    var featuredParcels = [featV2Fin, featV2Cust, featGenesis].filter(Boolean);
+
     var state = {
       filter: 'all',
       query: '',
-      selectedId: parcels[0].id,
-      expandedId: parcels[0].id
+      selectedId: (featV2Fin || parcels[0]).id,
+      expandedId: null
     };
 
     var v2LiveCount = parcels.filter(function (p) { return p.version === 'v2' && p.isLive; }).length;
@@ -460,23 +579,65 @@
     var v2NetGas = parsed.summary.v2_net_gas_iota;
     var companyUsd = parsed.company.reported_volume_usd_min ? '$' + (parsed.company.reported_volume_usd_min / 1e6).toFixed(0) + 'M+' : '$5M+';
     var companyTrades = parsed.company.reported_trades_count || 80;
-    var firstFhcNum = (parcels[0].fhcs && parcels[0].fhcs[0] && parcels[0].fhcs[0].number) || 'FHC';
+    var firstFhcNum = (featV2Fin && featV2Fin.fhcs[0] && featV2Fin.fhcs[0].number) || 'FHC';
 
-    // Ensure tiny scoped responsive toggle for 5-step SVG vs mobile step grid
+    // Scoped Swiss Gallery 2.0 styles for compact 5-step rail + periodic element tiles
     var styleId = 'sw2-salus-inline-style';
-    if (typeof document !== 'undefined' && !document.getElementById(styleId)) {
-      var stEl = document.createElement('style');
-      stEl.id = styleId;
+    if (typeof document !== 'undefined') {
+      var stEl = document.getElementById(styleId);
+      if (!stEl) {
+        stEl = document.createElement('style');
+        stEl.id = styleId;
+        document.head.appendChild(stEl);
+      }
       stEl.textContent =
-        '.sw2-salus-steps-mobile{display:none;}' +
-        '.sw2-salus-grid{grid-template-columns:minmax(130px,1.4fr) minmax(110px,1fr) minmax(150px,1.5fr) minmax(135px,1.3fr) minmax(90px,0.9fr) 26px;}' +
-        '@media (max-width:768px){' +
-          '.sw2-salus-svg-desktop{display:none;}' +
-          '.sw2-salus-steps-mobile{display:block;}' +
-          '.sw2-salus-grid{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 24px;}' +
+        '.sw2-salus-rail-box{border-top:1px solid #111111;border-bottom:1px solid #eaeaea;padding:10px 0 12px;margin-bottom:16px;}' +
+        '.sw2-salus-rail-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;}' +
+        '.sw2-salus-rail{display:flex;align-items:flex-start;justify-content:space-between;gap:0;width:100%;}' +
+        '.sw2-salus-node{display:flex;flex-direction:column;align-items:center;text-align:center;min-width:0;flex:0 0 auto;max-width:118px;}' +
+        '.sw2-salus-node-dot{width:10px;height:10px;border:2px solid #cbd5e1;background:#ffffff;display:inline-block;margin-bottom:5px;box-sizing:border-box;}' +
+        '.sw2-salus-node.is-done .sw2-salus-node-dot{border-color:#15803d;background:#15803d;}' +
+        '.sw2-salus-node-lbl{font-size:11px;font-weight:600;color:#64748b;line-height:1.2;}' +
+        '.sw2-salus-node.is-done .sw2-salus-node-lbl{color:#111111;}' +
+        '.sw2-salus-node-sub{font-size:10.5px;color:#71717a;margin-top:2px;white-space:nowrap;}' +
+        '.sw2-salus-conn{flex:1 1 auto;height:0;border-top:2px solid #e4e4e7;margin:4px 4px 0;min-width:8px;}' +
+        '.sw2-salus-conn.is-done{border-top-color:#15803d;}' +
+        '.sw2-salus-conn.is-gap{border-top:2px dashed #b45309;}' +
+        '.sw2-salus-feat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:18px;}' +
+        '.sw2-salus-feat-card{appearance:none;background:#ffffff;border:1px solid #eaeaea;border-top:2.5px solid #15803d;padding:12px 14px;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:8px;width:100%;font-family:inherit;color:inherit;}' +
+        '@media (hover:hover) and (pointer:fine){.sw2-salus-feat-card:hover{background:#fafafa;border-color:#d4d4d8;}}' +
+        '.sw2-salus-feat-card.is-selected{background:#f8fafc;border-color:#111111;}' +
+        '.sw2-salus-el-tile{width:40px;height:40px;border:1.5px solid #15803d;display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0;line-height:1;}' +
+        '.sw2-salus-el-num{font-family:"IBM Plex Mono",monospace;font-size:10.5px;font-weight:500;opacity:0.85;}' +
+        '.sw2-salus-el-sym{font-family:"IBM Plex Mono",monospace;font-size:14px;font-weight:700;margin-top:1px;}' +
+        '.sw2-salus-el-mini{font-family:"IBM Plex Mono",monospace;font-size:10.5px;font-weight:700;border:1px solid;padding:1px 5px;display:inline-block;line-height:1.3;flex-shrink:0;}' +
+        '.sw2-salus-dots{display:inline-flex;align-items:center;gap:3px;vertical-align:middle;margin-right:6px;}' +
+        '.sw2-salus-dot{width:6px;height:6px;background:#e4e4e7;display:inline-block;}' +
+        '.sw2-salus-dot.is-done{background:#15803d;}' +
+        '.sw2-salus-grid{grid-template-columns:minmax(150px,1.5fr) minmax(96px,0.9fr) minmax(145px,1.4fr) minmax(165px,1.55fr) minmax(76px,0.75fr) 56px;}' +
+        '@media (max-width:860px){' +
+          '.sw2-salus-feat-grid{grid-template-columns:1fr;}' +
+          '.sw2-salus-grid{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) 52px;}' +
           '.sw2-salus-hide-mob{display:none!important;}' +
+        '}' +
+        '@media (max-width:640px){' +
+          '.sw2-salus-node{max-width:64px;}' +
+          '.sw2-salus-node-lbl{font-size:10.5px;}' +
+          '.sw2-salus-node-sub{font-size:10.5px;}' +
         '}';
-      document.head.appendChild(stEl);
+    }
+
+    function openParcelProof(oid) {
+      var p = parcelById[oid];
+      if (!p) return;
+      state.selectedId = oid;
+      if (typeof NS.openProofCard === 'function') {
+        render();
+        NS.openProofCard(buildParcelProofCard(p, parsed.company));
+      } else {
+        state.expandedId = state.expandedId === oid ? null : oid;
+        render();
+      }
     }
 
     function getFiltered() {
@@ -495,7 +656,7 @@
 
     function render() {
       var filtered = getFiltered();
-      var activeParcel = parcels.filter(function (p) { return p.id === state.selectedId; })[0] || filtered[0] || parcels[0];
+      var activeParcel = parcelById[state.selectedId] || filtered[0] || parcels[0];
 
       var html = '<section class="sw2-section" data-module="salus-explorer">' +
         '<div class="sw2-header">' +
@@ -506,7 +667,7 @@
               '<strong class="sw2-mono">' + esc(parcels.length) + '</strong> mineral parcels tokenized on IOTA Mainnet (' +
               esc(parsed.summary.v1_legacy_live_nfts || 30) + ' v1, ' + esc(parsed.summary.v2_total_nfts || 3) + ' v2) using ' +
               '<button type="button" class="sw2-term" data-term="dwr">Digital Warehouse Receipts</button> and ' +
-              '<button type="button" class="sw2-term" data-term="fhc">Financing Certificates</button> (' + esc(firstFhcNum) + ' live).' +
+              '<button type="button" class="sw2-term" data-term="fhc">Financing Certificates</button> (' + esc(firstFhcNum) + ' live). Click any shipment card or row for full on-chain proof.' +
             '</p>' +
           '</div>' +
           '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">' +
@@ -539,32 +700,54 @@
           '</div>' +
         '</div>' +
 
-        // 5-Step Physical-to-On-Chain Lifecycle Track (updates live with selected parcel!)
-        '<div style="border-bottom:1px solid #eaeaea;padding-bottom:12px;margin-bottom:16px;">' +
-          '<div class="sw2-toolbar" style="margin-bottom:6px;">' +
-            '<div>' +
-              '<span class="sw2-kicker sw2-kicker--emerald" style="display:inline;margin-right:8px;">ACTIVE PARCEL LIFECYCLE</span>' +
-              '<strong class="sw2-mono" style="font-size:13px;">' + esc(activeParcel.ref) + '</strong>' +
-              ' <span style="font-size:12.5px;color:#52525b;">· ' + esc(activeParcel.material + ' / ' + activeParcel.formType) +
-              (activeParcel.weightKg ? ' (' + esc(activeParcel.weightKg) + ' kg)' : '') + '</span>' +
+        // Ultra-Compact Single-Row 5-Step Progress Rail
+        buildCompactProgressRail(activeParcel);
+
+      // 3 Periodic-Element Featured Parcel Proof Cards
+      if (featuredParcels.length) {
+        html += '<div class="sw2-salus-feat-grid">';
+        for (var fi = 0; fi < featuredParcels.length; fi++) {
+          var fp = featuredParcels[fi];
+          var fem = elementMeta(fp);
+          var fSteps = getParcelSteps(fp);
+          var isSelF = state.selectedId === fp.id;
+          var featHeadline = fp.isGenesisTantalum && fp.weightKg
+            ? fp.weightKg + ' kg Tantalum'
+            : (fp.fhcs.length ? fp.fhcs[0].number : (fp.inspectionDur ? fp.inspectionDur + ' Intake Check' : fp.stageLabel));
+          var featSub = fp.isGenesisTantalum
+            ? 'Genesis Lot #1 · Sep 25, 2025'
+            : (fp.financedEarlyDays ? 'Funded ' + fp.financedEarlyDays + 'd before mint · ' + fmtDateDay(fp.dateUtc) : fp.stageLabel + ' · ' + fmtDateDay(fp.dateUtc));
+
+          html += '<button type="button" class="sw2-salus-feat-card' + (isSelF ? ' is-selected' : '') + '" style="border-top-color:' + fem.accent + ';" data-salus-card="' + esc(fp.id) + '">' +
+            '<div style="display:flex;align-items:center;gap:10px;">' +
+              renderElementTile(fem, false) +
+              '<div style="min-width:0;flex:1;">' +
+                '<div class="sw2-mono" style="font-size:11px;font-weight:600;color:' + fem.accent + ';">' + esc(fp.ref) + ' · ' + esc(fp.version.toUpperCase()) + '</div>' +
+                '<div style="font-size:14px;font-weight:600;color:#111111;margin-top:1px;">' + esc(featHeadline) + '</div>' +
+              '</div>' +
             '</div>' +
-            '<span class="sw2-mono sw2-c-muted" style="font-size:11px;">Click any parcel row below to inspect its 5-step proof</span>' +
-          '</div>' +
-          buildFiveStepSvg(activeParcel) +
+            '<div style="font-size:12px;color:#52525b;">' + esc(featSub) + '</div>' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;padding-top:4px;border-top:1px solid #f1f5f9;">' +
+              '<span>' + renderMiniDots(fSteps) + '<span class="sw2-mono sw2-c-muted" style="font-size:11px;">' + esc(fp.ownerShort) + '</span></span>' +
+              '<span class="sw2-mono sw2-c-cobalt" style="font-size:11px;font-weight:600;">Proof Card ↗</span>' +
+            '</div>' +
+          '</button>';
+        }
+        html += '</div>';
+      }
+
+      // Filter Pills + Search Toolbar
+      html += '<div class="sw2-toolbar">' +
+        '<div class="sw2-pills" role="tablist" aria-label="Filter Salus parcels">' +
+          '<button type="button" class="sw2-pill' + (state.filter === 'all' ? ' is-active' : '') + '" data-salus-filter="all">All (' + esc(parcels.length) + ')</button>' +
+          '<button type="button" class="sw2-pill' + (state.filter === 'v2_live' ? ' is-active' : '') + '" data-salus-filter="v2_live">v2 Live (' + esc(v2LiveCount) + ')</button>' +
+          '<button type="button" class="sw2-pill' + (state.filter === 'financed' ? ' is-active' : '') + '" data-salus-filter="financed">Financed (' + esc(financedCount) + ')</button>' +
+          '<button type="button" class="sw2-pill' + (state.filter === 'genesis' ? ' is-active' : '') + '" data-salus-filter="genesis">Genesis Tantalum (' + esc(genesisCount) + ')</button>' +
         '</div>' +
+        '<input type="search" class="sw2-search" data-salus-search placeholder="Search ref, metal, holder..." value="' + esc(state.query) + '" aria-label="Search Salus parcels">' +
+      '</div>';
 
-        // Filter Pills + Search Toolbar
-        '<div class="sw2-toolbar">' +
-          '<div class="sw2-pills" role="tablist" aria-label="Filter Salus parcels">' +
-            '<button type="button" class="sw2-pill' + (state.filter === 'all' ? ' is-active' : '') + '" data-salus-filter="all">All (' + esc(parcels.length) + ')</button>' +
-            '<button type="button" class="sw2-pill' + (state.filter === 'v2_live' ? ' is-active' : '') + '" data-salus-filter="v2_live">v2 Live (' + esc(v2LiveCount) + ')</button>' +
-            '<button type="button" class="sw2-pill' + (state.filter === 'financed' ? ' is-active' : '') + '" data-salus-filter="financed">Financed (' + esc(financedCount) + ')</button>' +
-            '<button type="button" class="sw2-pill' + (state.filter === 'genesis' ? ' is-active' : '') + '" data-salus-filter="genesis">Genesis Tantalum (' + esc(genesisCount) + ')</button>' +
-          '</div>' +
-          '<input type="search" class="sw2-search" data-salus-search placeholder="Search ref, metal, holder..." value="' + esc(state.query) + '" aria-label="Search Salus parcels">' +
-        '</div>';
-
-      // Filterable Ranked Ledger (R02-C / R04-A)
+      // Filterable 33-Parcel Ranked Ledger (all rows open Proof Card on click!)
       if (!filtered.length) {
         html += '<div class="sw2-empty">No parcels match this filter.</div>';
       } else {
@@ -573,49 +756,66 @@
             '<div>Parcel Ref</div>' +
             '<div class="sw2-salus-hide-mob">Date (UTC)</div>' +
             '<div>Material &amp; Form</div>' +
-            '<div class="sw2-salus-hide-mob">Lifecycle Stage</div>' +
+            '<div class="sw2-salus-hide-mob">5-Step Stage</div>' +
             '<div class="sw2-salus-hide-mob">Holder</div>' +
-            '<div style="text-align:right;">▾</div>' +
+            '<div style="text-align:right;">Proof</div>' +
           '</div>';
 
         for (var i = 0; i < filtered.length; i++) {
           var p = filtered[i];
+          var em = elementMeta(p);
+          var pSteps = getParcelSteps(p);
           var isExp = state.expandedId === p.id;
           var isSel = state.selectedId === p.id;
           var badgeHtml = p.version === 'v2'
             ? (p.isBurned ? '<span class="sw2-badge sw2-badge--dormant">v2 Test</span>' : '<span class="sw2-badge sw2-badge--verified">v2</span>')
             : (p.isGenesisTantalum ? '<span class="sw2-badge sw2-badge--watchlist">#1</span>' : '<span class="sw2-badge sw2-badge--dormant">v1</span>');
-
           var stageColor = p.fhcs.length > 0 ? 'sw2-c-emerald' : (p.isGenesisTantalum ? 'sw2-c-ochre' : (p.isFinanced ? 'sw2-c-cobalt' : 'sw2-c-muted'));
 
           html += '<div class="sw2-ledger-item">' +
-            '<button type="button" class="sw2-ledger-row sw2-salus-grid' + (isSel ? ' is-active' : '') + '" data-salus-row="' + esc(p.id) + '" aria-expanded="' + (isExp ? 'true' : 'false') + '">' +
-              '<div style="min-width:0;">' +
+            '<button type="button" class="sw2-ledger-row sw2-salus-grid' + (isSel ? ' is-active' : '') + '" data-salus-row="' + esc(p.id) + '" aria-haspopup="dialog">' +
+              '<div style="min-width:0;display:flex;align-items:center;gap:6px;">' +
+                renderElementTile(em, true) +
                 '<span class="sw2-mono" style="font-weight:600;font-size:12px;">' + esc(p.ref) + '</span> ' + badgeHtml +
               '</div>' +
               '<div class="sw2-mono sw2-c-muted sw2-salus-hide-mob" style="font-size:11.5px;">' + esc(fmtDateDay(p.dateUtc)) + '</div>' +
               '<div style="font-size:12.5px;min-width:0;">' +
                 '<strong style="font-weight:' + (p.isGenesisTantalum ? '600' : '500') + ';" class="' + (p.isGenesisTantalum ? 'sw2-c-ochre' : '') + '">' + esc(p.material + ' / ' + p.formType) + '</strong>' +
                 (p.weightKg ? ' <span class="sw2-mono sw2-c-ochre" style="font-size:11.5px;font-weight:600;">· ' + esc(p.weightKg) + ' kg</span>' : '') +
-                (p.duplicateDigest ? ' <span class="sw2-c-ochre" style="font-size:10.5px;">· dup hash</span>' : '') +
+                (p.duplicateDigest ? ' <span class="sw2-c-ochre" style="font-size:11px;">· dup hash</span>' : '') +
               '</div>' +
-              '<div class="sw2-salus-hide-mob ' + stageColor + '" style="font-size:12px;font-weight:500;">' + esc(p.stageLabel) + '</div>' +
+              '<div class="sw2-salus-hide-mob ' + stageColor + '" style="font-size:12px;font-weight:500;">' + renderMiniDots(pSteps) + esc(p.stageLabel) + '</div>' +
               '<div class="sw2-mono sw2-c-muted sw2-salus-hide-mob" style="font-size:11.5px;">' + esc(p.ownerShort) + '</div>' +
-              '<div class="sw2-mono sw2-c-muted" style="text-align:right;font-size:12px;">' + (isExp ? '▴' : '▾') + '</div>' +
+              '<div class="sw2-mono sw2-c-cobalt" style="text-align:right;font-size:11.5px;font-weight:600;">Card ↗</div>' +
             '</button>' +
-            (isExp ? renderDossierDrawer(p, parsed.company) : '') +
+            (isExp ? renderDossierDrawerFallback(p, parsed.company) : '') +
           '</div>';
         }
         html += '</div>';
       }
 
-      // Honest Provenance Footer
       html += '<div class="sw2-note-bar sw2-note-bar--privacy" style="margin-top:14px;">' +
         '<strong>Provenance Guardrail:</strong> All <span class="sw2-mono">' + esc(parcels.length) + '</span> parcels above are directly verified on IOTA Mainnet. ' +
         'Salus\'s company-reported total (<strong>&gt;' + esc(companyUsd) + ' across ' + esc(companyTrades) + ' trades</strong> in Tantalum, Tin &amp; Niobium) is presented strictly separately and never blended into verified Mainnet NFT counts.' +
       '</div></section>';
 
       container.innerHTML = html;
+
+      // Bind rail "Open Proof Card" button
+      var railBtn = container.querySelector('[data-salus-open-card]');
+      if (railBtn) {
+        railBtn.addEventListener('click', function () {
+          openParcelProof(this.getAttribute('data-salus-open-card'));
+        });
+      }
+
+      // Bind 3 Featured Periodic-Element Proof Cards
+      var featBtns = container.querySelectorAll('[data-salus-card]');
+      for (var fb = 0; fb < featBtns.length; fb++) {
+        featBtns[fb].addEventListener('click', function () {
+          openParcelProof(this.getAttribute('data-salus-card'));
+        });
+      }
 
       // Bind interactive filter pills
       var pills = container.querySelectorAll('[data-salus-filter]');
@@ -625,7 +825,6 @@
           var nextList = getFiltered();
           if (nextList.length && !nextList.some(function (x) { return x.id === state.selectedId; })) {
             state.selectedId = nextList[0].id;
-            state.expandedId = nextList[0].id;
           }
           render();
         });
@@ -646,14 +845,11 @@
         });
       }
 
-      // Bind parcel row clicks (select + toggle inline dossier drawer)
+      // Bind all 33 parcel row clicks -> select rail + open Proof Card!
       var rows = container.querySelectorAll('[data-salus-row]');
       for (var ri = 0; ri < rows.length; ri++) {
         rows[ri].addEventListener('click', function () {
-          var oid = this.getAttribute('data-salus-row');
-          state.selectedId = oid;
-          state.expandedId = state.expandedId === oid ? null : oid;
-          render();
+          openParcelProof(this.getAttribute('data-salus-row'));
         });
       }
 

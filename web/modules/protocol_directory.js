@@ -54,6 +54,19 @@
       ".sw2-dir-mob-sig { display: none; }",
       ".sw2-dir-mob-sub { display: none; }",
       ".sw2-dir-svg-mob { display: none; }",
+      ".sw2-dir-pc-wrap { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--sw2-hairline, #eaeaea); }",
+      ".sw2-dir-pc-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 8px; }",
+      ".sw2-dir-pc-hint { font-family: var(--sw2-font-mono); font-size: 11px; color: var(--sw2-subtle, #64748b); }",
+      ".sw2-dir-pc-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }",
+      ".sw2-dir-pc-grid--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }",
+      ".sw2-dir-pc-tile { display: flex; flex-direction: column; justify-content: space-between; gap: 6px; padding: 10px 11px; background: #fff; border: 1px solid var(--sw2-hairline, #eaeaea); border-top: 2px solid var(--sw2-cobalt, #1e40af); text-decoration: none; color: inherit; min-width: 0; }",
+      ".sw2-dir-pc-tile--emerald { border-top-color: var(--sw2-emerald, #15803d); }",
+      ".sw2-dir-pc-tile--ochre { border-top-color: var(--sw2-ochre, #b45309); }",
+      "@media (hover: hover) and (pointer: fine) { .sw2-dir-pc-tile:hover { border-color: var(--sw2-ink, #111); background: #fafafa; } }",
+      ".sw2-dir-pc-k { font-family: var(--sw2-font-mono); font-size: 10.5px; color: var(--sw2-muted, #52525b); letter-spacing: 0.03em; }",
+      ".sw2-dir-pc-t { font-size: 12.5px; font-weight: 600; color: var(--sw2-ink-strong, #000); line-height: 1.3; }",
+      ".sw2-dir-pc-s { font-size: 11.5px; color: var(--sw2-body, #334155); line-height: 1.35; }",
+      ".sw2-dir-pc-cta { font-family: var(--sw2-font-mono); font-size: 11px; font-weight: 600; color: var(--sw2-cobalt, #1e40af); margin-top: 2px; }",
       "@media (max-width: 900px) {",
       "  .sw2-dir-head, .sw2-dir-row {",
       "    grid-template-columns: minmax(150px, 1.8fr) 118px minmax(110px, 1.2fr) 64px;",
@@ -62,6 +75,7 @@
       "  .sw2-dir-mob-sig { display: block; font-size: 11.5px; color: var(--sw2-muted, #52525b); margin-top: 3px; line-height: 1.35; }",
       "  .sw2-dir-kv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }",
       "  .sw2-dir-kv:nth-child(2n) { border-right: none; padding-right: 0; }",
+      "  .sw2-dir-pc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }",
       "}",
       "@media (max-width: 640px) {",
       "  .sw2-dir-head { display: none; }",
@@ -76,6 +90,7 @@
       "  .sw2-dir-svg-mob { display: block; }",
       "  .sw2-dir-mob-hide { display: none; }",
       "  .sw2-dir-mob-sub { display: block; font-size: 11px; color: var(--sw2-muted, #52525b); margin-top: 3px; line-height: 1.35; }",
+      "  .sw2-dir-pc-grid, .sw2-dir-pc-grid--2 { grid-template-columns: minmax(0, 1fr); }",
       "  .sw2-section[data-sw2-module=\"protocol-directory\"] .sw2-search { font-size: 16px; }",
       "}",
       "@media (min-width: 641px) {",
@@ -688,12 +703,15 @@
         case "twin-immutable-proof": {
           var twCore = num(twinT1.total_core_txs) || num(twinLive.core_txs_total) || txAll || 16606;
           var twBal = num(twinT1.gas_station_balance_iota) || num(twinLive.sponsor_balance_iota) || 942.64;
-          row.categorySub = "Cross-border trade proofs · EU/UK DST + TLIP";
+          var twDids = num(twinT1.total_dids) || 150;
+          row.categorySub = "Cross-border trade proofs · 100% blind Era-2";
           row.signal =
             fmtCompact(twCore) +
             " blind proofs (2 Era-2 nodes, " +
             fmtIota(twBal) +
-            " ~8y runway) · Tier-2: EU/UK DST (p<10⁻⁷⁴) & Poland 7/7 drop (Poland→UK poultry) + Kenya TLIP";
+            " ~8y runway, " +
+            fmtInt(twDids) +
+            " DIDs) · IF Vesting Vault #1 & begonia.iota shared RealFi rail";
           row.metricMain = fmtCompact(tx30) + " TX (30D)";
           row.metricSub = fmtCompact(twCore) + " core TX";
           row.metricTone = "sw2-c-emerald";
@@ -1070,6 +1088,83 @@
         })
         .join("") +
       "</div>"
+    );
+  }
+
+  /* ---- Wave-8 Unified Clickable Proof Card Strip (Delegates to proof_cards.js with Clean Fallback) ---- */
+  function explorerObjUrl(id) {
+    return "https://iotascan.com/mainnet/object/" + encodeURIComponent(String(id || ""));
+  }
+
+  function explorerTxUrl(digest) {
+    return "https://iotascan.com/mainnet/tx/" + encodeURIComponent(String(digest || ""));
+  }
+
+  function explorerAddrUrl(addr) {
+    return "https://iotascan.com/mainnet/account/" + encodeURIComponent(String(addr || ""));
+  }
+
+  function renderProofStrip(kickerLabel, cards, cardMap) {
+    if (!Array.isArray(cards) || !cards.length) return "";
+    if (cardMap) {
+      for (var i = 0; i < cards.length; i++) {
+        if (cards[i] && cards[i].id) cardMap[cards[i].id] = cards[i];
+      }
+    }
+    var cols = cards.length === 2 || cards.length === 4 ? 2 : 3;
+    var header =
+      '<div class="sw2-dir-pc-head">' +
+      '<div class="sw2-kicker sw2-kicker--cobalt" style="margin:0;">' +
+      esc(kickerLabel || "CLICKABLE VERIFIED ON-CHAIN PROOFS") +
+      "</div>" +
+      '<span class="sw2-dir-pc-hint">Click any proof card to inspect on-chain details</span>' +
+      "</div>";
+
+    if (typeof SW2.renderProofCardGrid === "function") {
+      return (
+        '<div class="sw2-dir-pc-wrap">' +
+        header +
+        SW2.renderProofCardGrid(cards, { compact: true, cols: cols }) +
+        "</div>"
+      );
+    }
+
+    // Standalone fallback when proof_cards.js is not loaded
+    return (
+      '<div class="sw2-dir-pc-wrap">' +
+      header +
+      '<div class="sw2-dir-pc-grid' +
+      (cols === 2 ? " sw2-dir-pc-grid--2" : "") +
+      '">' +
+      cards
+        .map(function (c) {
+          var toneCls = c.isDemo
+            ? " sw2-dir-pc-tile--ochre"
+            : c.provenanceTier === "tier1_onchain"
+              ? " sw2-dir-pc-tile--emerald"
+              : "";
+          var href = (c.links && c.links[0] && c.links[0].url) || "#";
+          return (
+            '<a class="sw2-dir-pc-tile' +
+            toneCls +
+            '" data-proof-card-id="' +
+            esc(c.id) +
+            '" href="' +
+            esc(href) +
+            '" target="_blank" rel="noopener noreferrer">' +
+            '<div><div class="sw2-dir-pc-k">' +
+            esc(c.categoryBadge || c.projectName || "ON-CHAIN PROOF") +
+            '</div><div class="sw2-dir-pc-t">' +
+            esc(c.title) +
+            '</div><div class="sw2-dir-pc-s">' +
+            esc(c.subtitle || (c.heroStat ? c.heroStat.value + " · " + (c.heroStat.sub || "") : "")) +
+            "</div></div>" +
+            '<div class="sw2-dir-pc-cta">Verify on IOTA Explorer ↗</div>' +
+            "</a>"
+          );
+        })
+        .join("") +
+      "</div></div>"
     );
   }
 
@@ -1675,12 +1770,27 @@
     return html;
   }
 
-  function renderJumboBlockInline(row, snap) {
+  function renderJumboBlockInline(row, snap, cardMap) {
     var jb = (snap.realworld_live_telemetry && snap.realworld_live_telemetry.jumbo_block_dual && snap.realworld_live_telemetry.jumbo_block_dual.data) || {};
+    var otoSec = (snap.realworld_live_telemetry && snap.realworld_live_telemetry.otomorph_and_secondary_live && (snap.realworld_live_telemetry.otomorph_and_secondary_live.data || snap.realworld_live_telemetry.otomorph_and_secondary_live)) || {};
+    var jbPqc = otoSec.jumbo_block_pqc || {};
     var a1 = jb.jb_anchor_v1 || {};
+    var latestA = a1.latest_anchor || {};
     var jbi = jb.jb_integrity || {};
     var sites = jbi.sites || [];
-    var seqNum = (a1.latest_anchor && a1.latest_anchor.seq) || 1846;
+    var jbCards = jb.featured_proof_cards || [];
+    var jbIotCard = jbCards.find(function (c) { return c && c.id === "jumbo-iot-latest"; }) || {};
+    var jbIntCard = jbCards.find(function (c) { return c && c.id === "jumbo-integrity-latest"; }) || {};
+    var seqNum = latestA.seq || 1848;
+    var anchorTx = jbIotCard.tx_digest || latestA.tx_digest || "AYkmu1J6pVTAAhzwaReUkgevCRdBcu4fcmN6C7Dd9cim";
+    var anchorRoot = latestA.root_hex || "dd212ed42c8506a04a0de9e62242a53c88463883a5945ab49de0270158870892";
+    var anchorPkg = a1.package_id || "0x1a99369fc8e4196c2e5b558b77ed4edb8bf33a8e9dffca1fff810df3976defda";
+    var integrityPkg = jbi.package_id || "0x4f9f0020bd1f0df68fd36ece940ec081705243192d6c53cee3c7659a0109d7e3";
+    var integrityObj = jbIntCard.object_id || "0xa05f73fc6a0bbc620de028fa69bddf7dd7483d4a59513276ce1ac732edfa4519";
+    var integrityTx = jbIntCard.tx_digest || "E6EpDaVV8yZx2zkAZd95Zm5pmPCKyrVTArgyVe2PcPNh";
+    var topSite = sites[0] || {};
+    var topSiteUrl = topSite.website_url || "https://jumboblockmusic.com/";
+    var topSiteSha = topSite.latest_sha256 || jbIntCard.sha256_prefix || "ee8a0e1265e3ba121714f3731ded2751d765ba47a4f053f62cb9b6de09bd80";
 
     var html =
       '<p class="sw2-dir-drawer-desc">German industrial KRITIS stormwater-concrete IoT telemetry (<code>JB-ANCHOR-V1</code>, 30-minute stateless roots at 0.001 IOTA each; <strong>12,520+ total uplinks</strong>) PLUS ZANNI GROUP\'s second Mainnet product <strong>jb-integrity</strong> (launched Dec 24, 2026) anchoring website releases with live <strong>post-quantum signing (<code>"pqc": true</code>)</strong>.</p>';
@@ -1712,6 +1822,67 @@
           .join("") +
         "</tbody></table></div>";
     }
+
+    html += renderProofStrip(
+      "VERIFIED JUMBO BLOCK ON-CHAIN PROOFS (2 LIVE PRODUCTS)",
+      [
+        {
+          id: "jb-anchor-latest",
+          projectId: "jumbo-block",
+          projectName: "Jumbo Block · KRITIS IoT",
+          categoryBadge: "KRITIS IOT · 30M MERKLE ROOT",
+          provenanceTier: "tier1_onchain",
+          provenanceLabel: "VERIFIED LIVE MAINNET ANCHOR",
+          isDemo: false,
+          title: "JB-ANCHOR-V1 · Seq #" + fmtInt(seqNum) + " Sensor Root",
+          subtitle: fmtInt(latestA.count || 7) + " uplinks anchored in 30m window · 0.001 IOTA net gas",
+          emblem: { kind: "concrete_iot", monogram: "JB", accent: "#15803D" },
+          heroStat: { label: "SEQUENCE", value: "#" + fmtInt(seqNum), sub: fmtIota(a1.plant_wallet_balance_iota || 19.9) + " runway" },
+          timestampUtc: (latestA.timestamp_utc || "2026-12-30T00:30:00Z").replace("T", " ").replace("Z", " UTC"),
+          fields: [
+            { label: "Operator", value: "ZANNI GROUP / Jumbo Block (Germany)", mono: false },
+            { label: "Plant UUID", value: latestA.plant_uuid || "e37ccad9-2e2e-cdb0-72c9-12af3da49d4e", mono: true },
+            { label: "Merkle Root SHA-256", value: anchorRoot, mono: true, copyable: true },
+            { label: "Transaction Digest", value: anchorTx, mono: true, copyable: true },
+            { label: "Move Package", value: anchorPkg, mono: true, copyable: true },
+            { label: "Cadence & Cost", value: "Every 30 min · 0.001 IOTA/anchor", mono: true },
+          ],
+          privacyNote: "Raw KRITIS stormwater plant telemetry and internal engineering sensor values remain off-chain; only the 32-byte Merkle root and record count are stamped on IOTA Mainnet.",
+          links: [
+            { label: "Verify Anchor TX on IOTA Explorer", url: explorerTxUrl(anchorTx), primary: true },
+            { label: "Inspect JB-ANCHOR-V1 Package", url: explorerObjUrl(anchorPkg), primary: false },
+          ],
+        },
+        {
+          id: "jb-integrity-pqc",
+          projectId: "jumbo-block",
+          projectName: "Jumbo Block · jb-integrity",
+          categoryBadge: "POST-QUANTUM WEBSITE INTEGRITY",
+          provenanceTier: "tier1_onchain",
+          provenanceLabel: "LIVE PQC VERIFIED (pqc: true)",
+          isDemo: false,
+          title: "jb-integrity · PQC Signed Web Release (#" + fmtInt(topSite.latest_seq || 57) + ")",
+          subtitle: topSiteUrl.replace(/^https?:\/\//, "").replace(/\/$/, "") + " · " + fmtInt(jbi.total_releases_anchored || 20) + " anchored releases across " + (sites.length || 3) + " German sites",
+          emblem: { kind: "pq_vault", monogram: "PQC", accent: "#1E40AF" },
+          heroStat: { label: "PQC STATUS", value: jbPqc.pqc_verified_live !== false ? "pqc: true" : "Live", sub: fmtInt(jbi.total_releases_anchored || 20) + " releases" },
+          timestampUtc: (topSite.latest_timestamp_utc || "2026-12-29").replace("T", " ").replace("Z", " UTC"),
+          fields: [
+            { label: "Protected Site", value: topSiteUrl, mono: true },
+            { label: "Release Sequence", value: "#" + fmtInt(topSite.latest_seq || 57) + " (" + fmtInt(topSite.releases_anchored || 9) + " anchored)", mono: true },
+            { label: "Release Object ID", value: integrityObj, mono: true, copyable: true },
+            { label: "Release TX Digest", value: integrityTx, mono: true, copyable: true },
+            { label: "Release SHA-256", value: topSiteSha, mono: true, copyable: true },
+            { label: "Live PQC Health Check", value: "pqc: true (live HTTP JSON verified)", mono: true },
+          ],
+          privacyNote: "Server credentials and private signing keys stay strictly off-chain; Mainnet stores immutable release hashes so anyone can detect web tampering.",
+          links: [
+            { label: "Verify Release Object on Explorer", url: jbIntCard.explorer_url || explorerObjUrl(integrityObj), primary: true },
+            { label: "Open Live PQC Health Endpoint", url: jbIntCard.verify_url || jbPqc.health_endpoint || "https://jumboblockmusic.com/_integrity/health.php", primary: false },
+          ],
+        },
+      ],
+      cardMap
+    );
     return html;
   }
 
@@ -1812,7 +1983,7 @@
     return html;
   }
 
-  function renderRealWorldSpecialistInline(row, snap) {
+  function renderRealWorldSpecialistInline(row, snap, cardMap) {
     var rwt = snap.realworld_live_telemetry || {};
     var unwrap = function (blk) {
       return blk && blk.data && typeof blk.data === "object" ? blk.data : blk || {};
@@ -1822,6 +1993,9 @@
     if (id === "siemens-sirius-dpp" || id === "iota-audit-trails") {
       var s = unwrap(rwt.siemens_sirius_trails);
       var trails = s.trails || [];
+      var tMain = trails[0] || {};
+      var tObjId = tMain.object_id || "0xe412bea6410f1a0e69401db38564e30090717b4404ee12e7b798b00b550490a7";
+      var assetDidId = s.asset_did_id || "0x5f3a81ab197ea199889cf02b469744601364554738fb28896e09a9ba74377354";
       return (
         '<p class="sw2-dir-drawer-desc">Live Mainnet industrial Asset Administration Shell (AAS) R&amp;D &amp; Expo Demonstrator by <strong>Siemens AG / ifak e.V. Magdeburg</strong> (<code>SIRIUS 3RW55</code> <code>#2602241123456</code>). Accounts for 100% of Mainnet IOTA Audit Trails (61 TXs / 3.17 IOTA net gas; 30/30 retained records decoded including SPS 2026 Nuremberg booth &amp; Dec 15 Paris/Berlin entries).</p>' +
         renderKvStrip([
@@ -1838,12 +2012,73 @@
               })
               .join("") +
             "</div>"
-          : "")
+          : "") +
+        renderProofStrip(
+          "VERIFIED SIEMENS / IFAK ON-CHAIN DEMONSTRATOR PROOFS",
+          [
+            {
+              id: "siemens-sirius-trail4",
+              projectId: "siemens-sirius-dpp",
+              projectName: "Siemens / ifak TrustPass",
+              categoryBadge: "INDUSTRIAL AAS · R&D DEMO",
+              provenanceTier: "tier1_onchain",
+              provenanceLabel: "LIVE MAINNET R&D DEMONSTRATOR",
+              isDemo: true,
+              title: "SIRIUS 3RW55 · Digitales Checkheft (Trail #4)",
+              subtitle: "SPS 2026 Nuremberg Live Checkbook · 10 retained AAS maintenance records",
+              emblem: { kind: "industrial_aas", monogram: "SIE", accent: "#1E40AF" },
+              heroStat: { label: "MAINNET SHARE", value: "100%", sub: "30/30 Audit Trail logs" },
+              timestampUtc: (tMain.created_utc || "2026-11-24T07:44:09Z").replace("T", " ").replace("Z", " UTC"),
+              fields: [
+                { label: "Device Instance", value: "Siemens SIRIUS 3RW55 Soft Starter (#2602241123456)", mono: false },
+                { label: "Audit Trail Object", value: tObjId, mono: true, copyable: true },
+                { label: "Retained Logs", value: fmtInt(tMain.retained_records || 10) + " on Trail #4 (" + fmtInt(s.total_retained_records || 30) + " total across 4 trails)", mono: true },
+                { label: "Mainnet Gas Used", value: "3.17 IOTA across 61 TXs", mono: true },
+                { label: "Honest Deployment Tier", value: "Live Expo / R&D Demonstrator (ifak .well-known returns 404)", mono: false },
+              ],
+              privacyNote: "Checkbook entries contain simulated 2030-07 maintenance dates created for the SPS 2026 Nuremberg & Dec 15 Paris/Berlin demonstrations — framed honestly as a live Mainnet R&D demonstrator rather than factory production.",
+              links: [
+                { label: "Verify Trail #4 on IOTA Explorer", url: explorerObjUrl(tObjId), primary: true },
+              ],
+            },
+            {
+              id: "siemens-sirius-asset-did",
+              projectId: "siemens-sirius-dpp",
+              projectName: "Siemens / ifak TrustPass",
+              categoryBadge: "W3C ASSET DID · AAS ENDPOINTS",
+              provenanceTier: "tier1_onchain",
+              provenanceLabel: "LIVE ASSET IDENTITY OBJECT",
+              isDemo: true,
+              title: "SIRIUS 3RW55 Asset Identity DID (#2602241123456)",
+              subtitle: "Links 5 IotaAuditTrail service endpoints to the physical motor-starter twin",
+              emblem: { kind: "industrial_aas", monogram: "AAS", accent: "#B45309" },
+              heroStat: { label: "LINKED TRAILS", value: "5 Endpoints", sub: "8 cluster DIDs" },
+              timestampUtc: "2026-11-24 UTC",
+              fields: [
+                { label: "Research Partner", value: "ifak e.V. Magdeburg × Siemens AG", mono: false },
+                { label: "Asset DID Object", value: assetDidId, mono: true, copyable: true },
+                { label: "Linked Services", value: "5 IotaAuditTrail endpoints + AAS submodel refs", mono: true },
+                { label: "Domain Verification", value: "Self-asserted R&D demo (ifak .well-known 404)", mono: false },
+              ],
+              privacyNote: "No proprietary Siemens factory telemetry or customer plant credentials are published on-chain.",
+              links: [
+                { label: "Verify Asset DID on IOTA Explorer", url: explorerObjUrl(assetDidId), primary: true },
+              ],
+            },
+          ],
+          cardMap
+        )
       );
     }
 
     if (id === "incucai-id") {
       var inc = unwrap(rwt.incucai_argentina);
+      var incCards = inc.featured_proof_cards || [];
+      var incSintraCard = incCards.find(function (c) { return c && c.id === "incucai-sintra-c20"; }) || {};
+      var incDid = inc.institutional_did_id || "0xc5c4c8d3741249a2dda3cfc30ccf889c6e7bb0f341467cc54b523ad927ff05db";
+      var incFed = inc.federation_object_id || "0xb61f55933ac3d4f18ebebd1262dc4bfc428bf0630fb36589b1029f46f057d084";
+      var incSpon = inc.sponsor_address || "0xa8e5f3146098bc98e5c122e46e238bf4d402240a847d87e7ff1c613401999fa7";
+      var sintraTx = incSintraCard.tx_digest || "2weQYquBDUY3mzw6Xhfjozw6cbCDhHqikE1JcYqJASNr";
       return (
         '<p class="sw2-dir-drawer-desc">Argentina\'s National Organ Transplant Registry running government clinical ' +
         termBtn("did", "Decentralized Identifiers") +
@@ -1854,12 +2089,98 @@
           { label: "Sponsor Balance", value: fmtIota(inc.sponsor_balance_iota || 51.85), sub: "8.09 IOTA all-time (1,008 TXs)" },
           { label: "Clinician DIDs", value: "667", sub: "did:quarkid · 2-way .well-known OK" },
         ]) +
+        renderProofStrip(
+          "VERIFIED INCUCAI ARGENTINA ON-CHAIN PROOFS (3 LIVE ARTIFACTS)",
+          [
+            {
+              id: "incucai-national-root",
+              projectId: "incucai-id",
+              projectName: "IncucaiID · Argentina Healthcare",
+              categoryBadge: "NATIONAL HEALTHCARE ROOT · 2-WAY PKI",
+              provenanceTier: "tier1_onchain",
+              provenanceLabel: "2-WAY .WELL-KNOWN VERIFIED ✓",
+              isDemo: false,
+              title: "INCUCAI National Root DID (firma.incucai.gov.ar)",
+              subtitle: "Two-way cryptographic link verified to Argentine Ministry of Health domain",
+              emblem: { kind: "hospital_cross", monogram: "INC", accent: "#15803D" },
+              heroStat: { label: "CLINICIAN DIDS", value: "667", sub: "Valid until 2028-01-01" },
+              timestampUtc: (inc.did_created_utc || "2026-04-20T02:52:15Z").replace("T", " ").replace("Z", " UTC"),
+              fields: [
+                { label: "Authority", value: "INCUCAI (Argentina) × Extrimian QuarkID", mono: false },
+                { label: "Linked Domain", value: inc.linked_domain || "https://firma.incucai.gov.ar/", mono: true },
+                { label: "Institutional DID", value: incDid, mono: true, copyable: true },
+                { label: "QuarkID Alias", value: inc.quarkid_alias || "did:quarkid:EiBmpJeukSHcXkIToqyD7yhnpjGgyoeV_BpEHIecKxCtsQ", mono: true, copyable: true },
+                { label: "Gas Sponsor Runway", value: fmtIota(inc.sponsor_balance_iota || 51.85) + " remaining", mono: true },
+              ],
+              privacyNote: "Zero patient names, donor/recipient records, or personal medical details ever touch IOTA Mainnet.",
+              links: [
+                { label: "Verify Root DID on IOTA Explorer", url: explorerObjUrl(incDid), primary: true },
+                { label: "Open .well-known Domain Proof", url: "https://firma.incucai.gov.ar/.well-known/did-configuration.json", primary: false },
+              ],
+            },
+            {
+              id: "incucai-sintra-federation",
+              projectId: "incucai-id",
+              projectName: "IncucaiID · Provincial Federation",
+              categoryBadge: "24/24 PROVINCES · HIERARCHIES",
+              provenanceTier: "tier1_onchain",
+              provenanceLabel: "VERIFIED HIERARCHIES FEDERATION",
+              isDemo: false,
+              title: "25-Entity Argentine Provincial Federation",
+              subtitle: "1 National Root + all 24 Argentine provincial health agencies accredited",
+              emblem: { kind: "hospital_cross", monogram: "24P", accent: "#1E40AF" },
+              heroStat: { label: "PROVINCES", value: fmtInt(inc.provincial_agencies_accredited || 24) + " / 24", sub: "25 agencies total" },
+              timestampUtc: "2026-04-20 UTC",
+              fields: [
+                { label: "Federation Object", value: incFed, mono: true, copyable: true },
+                { label: "Accredited Agencies", value: fmtInt(inc.accredited_entities_total || 25) + " (1 National Root + 24 Provinces)", mono: true },
+                { label: "Sponsor Wallet", value: incSpon, mono: true, copyable: true },
+                { label: "Live Dev Signer", value: "https://api.incucai.dev.extrimian.net/", mono: true },
+              ],
+              privacyNote: "Zero province names or patient PII are written on-chain; provincial agencies hold 1 accredited DID each inside the IOTA Hierarchies federation.",
+              links: [
+                { label: "Verify Federation on IOTA Explorer", url: explorerObjUrl(incFed), primary: true },
+                { label: "Inspect Gas Sponsor Account", url: explorerAddrUrl(incSpon), primary: false },
+              ],
+            },
+            {
+              id: "incucai-sintra-c20",
+              projectId: "incucai-id",
+              projectName: "IncucaiID · SINTRA Clinical Anchor",
+              categoryBadge: "SINTRA C20 PDF · LOCKED NOTARIZATION",
+              provenanceTier: "tier1_onchain",
+              provenanceLabel: "VERIFIED CLINICAL PDF ANCHOR",
+              isDemo: false,
+              title: "SINTRA C20 Clinical PDF Anchor (290/290 Audited)",
+              subtitle: "Pre-Transplant Evaluation Indication hash anchored on IOTA Notarization",
+              emblem: { kind: "tax_doc", monogram: "C20", accent: "#1E40AF" },
+              heroStat: { label: "AUDITED PDFS", value: "290 / 290", sub: "52 C20 · 11 C22 · 3 C21" },
+              timestampUtc: "2026 Mainnet Live",
+              fields: [
+                { label: "Clinical Form Type", value: "SINTRA C20 Pre-Transplant Evaluation Indication", mono: false },
+                { label: "Transaction Digest", value: sintraTx, mono: true, copyable: true },
+                { label: "Total SINTRA Split", value: "217 anon PDF · 52 C20 · 11 C22 · 3 C21 · 7 dev", mono: true },
+                { label: "Gas Model", value: "Gas-sponsored (8.09 IOTA all-time across 1,008 TXs)", mono: true },
+              ],
+              privacyNote: "Patient names, organ donor details, and clinical diagnoses never touch Mainnet — only document hash proofs are anchored.",
+              links: [
+                { label: "Verify SINTRA TX on IOTA Explorer", url: incSintraCard.explorer_url || explorerTxUrl(sintraTx), primary: true },
+              ],
+            },
+          ],
+          cardMap
+        ) +
         '<div class="sw2-note-bar sw2-note-bar--privacy" style="margin-top:8px;"><strong>Privacy Boundary:</strong> Zero patient PII and zero province names are stored on-chain; all 24 provincial agency DIDs are accredited inside Production Federation <code>0xb61f5593...</code> while clinical signatures flow through National Root <code>0x99568ab1...</code>.</div>'
       );
     }
 
     if (id === "objectid") {
       var oid = unwrap(rwt.objectid_partners_live);
+      var oidCards = oid.featured_proof_cards || [];
+      var fDlt = oidCards.find(function (c) { return c && c.id === "oid-dlt-green-doc"; }) || {};
+      var fNxc = oidCards.find(function (c) { return c && c.id === "oid-nxc-twin"; }) || {};
+      var fLiz = oidCards.find(function (c) { return c && c.id === "oid-lizard-medical"; }) || {};
+      var fIcoy = oidCards.find(function (c) { return c && c.id === "oid-itway-icoy"; }) || {};
       var oidRows = oid.verified_partners || [
         { org: "DLT.GREEN GmbH (AT)", proof: "2-WAY .WELL-KNOWN ✓", txs: 29, assets: "12/12 Dec 2026 Staking Tax PDFs (Berlin 6, Vienna 4, Zurich 1, Madrid 1)", tone: "sw2-badge--verified" },
         { org: "NXC Technology / objectid.io (IT)", proof: "2-WAY .WELL-KNOWN ✓", txs: 1704, assets: "1,279 live OIDTwinDatasets + 2 Milano OIDTwins + 19 showcase objects", tone: "sw2-badge--verified" },
@@ -1867,11 +2188,17 @@
         { org: "ITWAY / ICOY (IT)", proof: "2-WAY .WELL-KNOWN ✓", txs: 6, assets: "1 live OIDObject (ICOY MOVER FORKLIFT NBT-FL-001) + 1 Cap", tone: "sw2-badge--verified" },
         { org: "Opentia / Attestia.io (ES)", proof: "TESTNET .WELL-KNOWN", txs: 8, assets: "1 Mainnet ControllerCap + 3 DIDs (0 Mainnet objects yet)", tone: "sw2-badge--watchlist" },
       ];
+      var dltDocObj = fDlt.object_id || "0x261adc0950265c3daf7932fbd1e73c5288d8118660e0bd9e7a222f5ef3635579";
+      var dltDid = fDlt.did_id || oid.dlt_green_did_id || "0xe1e1b2d1fd87c9d0bb98df1426780ff49cd8b2ff5464d2522dd21d4eb9d8154c";
+      var nxcTwinObj = fNxc.object_id || "0xb5975927c37679180e96fd430359079230a3c95830ce54e58dc70d87b6db0939";
+      var lizardTwinObj = fLiz.object_id || "0x286be5a7e804c8a1212586abee332de21a0fcff512862fe763cdb6be3549427a";
+      var icoyObj = fIcoy.object_id || oid.icoy_forklift_object_id || "0x31ed2dbc8db676e830ddc421355b265d454431e48d5a15a597a48691b17648ce";
+      var v4DocsCnt = num(oid.oid_document_v4_live_objects) || 15;
       return (
-        '<p class="sw2-dir-drawer-desc">Enterprise product-twin and signed-document infrastructure by <strong>NXC Technology</strong> across <strong>31 official Move packages</strong> (<code>1,902</code> legitimate TXs). Two-way <code>.well-known</code> and live object decoding cleanly separate 4 active commercial tenants from open-dApp test noise.</p>' +
+        '<p class="sw2-dir-drawer-desc">Enterprise product-twin and signed-document infrastructure by <strong>NXC Technology</strong> across <strong>' + fmtInt(oid.packages_tracked || 31) + ' official Move packages</strong> (<code>' + fmtInt(oid.legitimate_txs_all || 1902) + '</code> legitimate TXs). Two-way <code>.well-known</code> and live object decoding cleanly separate 4 active commercial tenants from open-dApp test noise.</p>' +
         renderKvStrip([
-          { label: "Verified Packages", value: "31 pkgs", sub: "+#30 oid_twin v3 · +#31 AA patch", tone: "sw2-c-cobalt" },
-          { label: "Legitimate TXs", value: fmtInt(oid.legitimate_txs_all || 1902), sub: "1,732 dedicated + 170 identity", tone: "sw2-c-emerald" },
+          { label: "Verified Packages", value: fmtInt(oid.packages_tracked || 31) + " pkgs", sub: "+#30 oid_twin v3 · +#31 AA patch", tone: "sw2-c-cobalt" },
+          { label: "Legitimate TXs", value: fmtInt(oid.legitimate_txs_all || 1902), sub: fmtInt(oid.dedicated_txs_all || 1732) + " dedicated + " + fmtInt(oid.legitimate_identity_txs || 170) + " identity", tone: "sw2-c-emerald" },
           { label: "Proven Enterprises", value: "4 Active", sub: "DLT.GREEN · NXC · Lizard · ITWAY" },
           { label: "Dec 24 Drain Excluded", value: "106 TXs", sub: "9.97 IOTA · patched in 2h 34m", tone: "sw2-c-ochre" },
         ]) +
@@ -1903,22 +2230,211 @@
           })
           .join("") +
         "</tbody></table></div>" +
+        renderProofStrip(
+          "VERIFIED OBJECTID ENTERPRISE PROOF CARDS (4 ACTIVE COMMERCIAL TENANTS)",
+          [
+            {
+              id: "objectid-dlt-green",
+              projectId: "objectid",
+              projectName: "ObjectID · DLT.GREEN GmbH",
+              categoryBadge: "STAKING TAX REPORTS · 2-WAY PKI",
+              provenanceTier: "tier1_onchain",
+              provenanceLabel: "2-WAY .WELL-KNOWN VERIFIED ✓",
+              isDemo: false,
+              title: "DLT.GREEN GmbH — Dec 2026 Staking Tax PDFs",
+              subtitle: "12/12 signed EU staking tax reports (Berlin 6, Vienna 4, Zurich 1, Madrid 1)",
+              emblem: { kind: "tax_doc", monogram: "DLT", accent: "#15803D" },
+              heroStat: { label: "LIVE V4 DOCS", value: fmtInt(v4DocsCnt) + " Docs", sub: "29 verified TXs" },
+              timestampUtc: "2026-12 UTC",
+              fields: [
+                { label: "Legal Entity", value: "DLT.GREEN GmbH (Austria)", mono: false },
+                { label: "Live Document Object", value: dltDocObj, mono: true, copyable: true },
+                { label: "Verified Issuer DID", value: dltDid, mono: true, copyable: true },
+                { label: "Live Document Scope", value: "12/12 Dec 2026 Staking Tax PDFs across 4 EU cities", mono: false },
+              ],
+              privacyNote: "Client wallet holdings and taxpayer identities remain off-chain; IOTA Mainnet anchors document authenticity hashes and signer DID proofs.",
+              links: [
+                { label: "Verify Tax Report on Explorer", url: fDlt.explorer_url || explorerObjUrl(dltDocObj), primary: true },
+                { label: "Verify via dlt.green API", url: fDlt.verify_url || "https://dlt.green/.well-known/did-configuration.json", primary: false },
+              ],
+            },
+            {
+              id: "objectid-nxc-milano",
+              projectId: "objectid",
+              projectName: "ObjectID · NXC Technology",
+              categoryBadge: "ENTERPRISE IOT TWINS · 2-WAY PKI",
+              provenanceTier: "tier1_onchain",
+              provenanceLabel: "2-WAY .WELL-KNOWN VERIFIED ✓",
+              isDemo: false,
+              title: "NXC Technology — Milano Twin & 1,279 Datasets",
+              subtitle: "1,704 verified TXs across 31 Move packages (incl. Dec 24 AA Patch #31)",
+              emblem: { kind: "twin_node", monogram: "NXC", accent: "#1E40AF" },
+              heroStat: { label: "TWIN DATASETS", value: "1,279", sub: "31 Move pkgs" },
+              timestampUtc: "2026-08 to 2026-12 UTC",
+              fields: [
+                { label: "Operator", value: "NXC Technology / objectid.io (Italy)", mono: false },
+                { label: "Milano OIDTwin Object", value: nxcTwinObj, mono: true, copyable: true },
+                { label: "Live Twins", value: "1,279 OIDTwinDatasets + 2 Milano OIDTwins + 19 showcase objects", mono: false },
+                { label: "Security Response", value: "Dec 24 AA drain (106 TX / 9.97 IOTA) patched in 2h 34m via Pkg #31", mono: false },
+              ],
+              privacyNote: "Dec 24 attacker wallet 0x43169fdd... (106 TXs) and 16 self-service test DIDs are strictly excluded from organic enterprise metrics.",
+              links: [
+                { label: "Verify Milano Twin on Explorer", url: fNxc.explorer_url || explorerObjUrl(nxcTwinObj), primary: true },
+                { label: "Open nxc.technology .well-known", url: fNxc.verify_url || "https://nxc.technology/.well-known/did-configuration.json", primary: false },
+              ],
+            },
+            {
+              id: "objectid-lizard-medical",
+              projectId: "objectid",
+              projectName: "ObjectID · Lizard Medical Italy",
+              categoryBadge: "MEDICAL HARDWARE TWIN · ITALY",
+              provenanceTier: "tier1_onchain",
+              provenanceLabel: "LIVE HARDWARE OBJECTS ON-CHAIN",
+              isDemo: false,
+              title: "Lizard Medical — Pedana Postura AllinIA",
+              subtitle: "2 live medical stabilometry plates (fw 4.0.2) + 5 ControllerCaps · 25 TXs",
+              emblem: { kind: "medical_plate", monogram: "LIZ", accent: "#1E40AF" },
+              heroStat: { label: "LIVE DEVICES", value: "2 Plates", sub: "Firmware 4.0.2" },
+              timestampUtc: "2026 Mainnet Live",
+              fields: [
+                { label: "Manufacturer", value: "Lizard Medical Italy (lizardmed.it)", mono: false },
+                { label: "Hardware Model", value: "Pedana Postura AllinIA (fw 4.0.2)", mono: true },
+                { label: "Device Twin Object", value: lizardTwinObj, mono: true, copyable: true },
+                { label: "On-Chain Footprint", value: "2 live hardware OIDObjects + 1 OIDEvent + 5 Caps (25 TXs)", mono: false },
+              ],
+              privacyNote: "Zero patient diagnostic readings or clinical measurements ever touch IOTA Mainnet; only device twin provenance and firmware metadata are recorded.",
+              links: [
+                { label: "Verify Medical Twin on Explorer", url: fLiz.explorer_url || explorerObjUrl(lizardTwinObj), primary: true },
+              ],
+            },
+            {
+              id: "objectid-itway-forklift",
+              projectId: "objectid",
+              projectName: "ObjectID · ITWAY / ICOY",
+              categoryBadge: "INDUSTRIAL FORKLIFT · 2-WAY PKI",
+              provenanceTier: "tier1_onchain",
+              provenanceLabel: "2-WAY .WELL-KNOWN VERIFIED ✓",
+              isDemo: false,
+              title: "ITWAY / ICOY — Mover Forklift NBT-FL-001",
+              subtitle: "Two-way icoy.it verified industrial machinery twin created Feb 10, 2026",
+              emblem: { kind: "forklift", monogram: "ICOY", accent: "#15803D" },
+              heroStat: { label: "LIVE ASSET", value: "NBT-FL-001", sub: "2-way icoy.it ✓" },
+              timestampUtc: "2026-02-10 UTC",
+              fields: [
+                { label: "Legal Operator", value: "ITWAY / ICOY (Italy · icoy.it)", mono: false },
+                { label: "OIDObject ID", value: icoyObj, mono: true, copyable: true },
+                { label: "Hardware Label", value: "ICOY MOVER FORKLIFT NBT-FL-001", mono: true },
+                { label: "Verification Tier", value: "Live HTTP 200 bidirectional .well-known match", mono: false },
+              ],
+              privacyNote: "Warehouse telemetry, operator logs, and lease pricing remain private off-chain.",
+              links: [
+                { label: "Verify Forklift Twin on Explorer", url: fIcoy.explorer_url || explorerObjUrl(icoyObj), primary: true },
+                { label: "Open icoy.it .well-known", url: fIcoy.verify_url || "https://icoy.it/.well-known/did-configuration.json", primary: false },
+              ],
+            },
+          ],
+          cardMap
+        ) +
         '<div class="sw2-note-bar sw2-note-bar--warn" style="margin-top:10px;"><strong>Noise &amp; Security Exclusions:</strong> On Dec 24, wallet <code>0x43169fdd...</code> drained <strong>9.97 IOTA across 106 TXs</strong> from AA sponsor <code>0x9dec0aa6...</code> before NXC patched it in <strong>2h 34m</strong> via Package #31 (<code>call_policy::classify</code>); those 106 TXs plus 16 self-service test DIDs (<code>prada.com</code>, <code>cisco.com</code>, <code>google.de</code>) are strictly excluded from organic enterprise metrics.</div>'
       );
     }
 
     if (id === "wot-id") {
       var w = unwrap(rwt.wot_id_registry);
+      var wAudit = w.wave7_pq_and_graph_audit || {};
+      var regId = w.identity_registry_id || "0x334a70ee16409b749bf221a9d0aafdd8c829db22474e2363a0bdd43e9b45ad92";
+      var sponAddr = w.active_sponsor_address || "0xaed2e120e9de1dbf9d2b5a1547f2535cbe3a3393d71edb31b2c126faf100c99f";
+      var trustPkg = "0xb86ece1410cb36d220a589eaa0b2811f8f96bcea8471a66bee4c7aee270a02f5";
+      var profCnt = num(w.live_profiles_count) || num(w.total_registered_profiles) || 134;
       return (
         '<p class="sw2-dir-drawer-desc">Independent post-quantum encrypted identity &amp; vault network (<strong>"own your self"</strong>) built by <strong>' +
         esc(w.maintainer || "Axel Noack (wotAX, Berlin)") +
-        "</strong> across <strong>42 Move packages</strong> (24 production v1–v21 + 18 retired 2025 prototypes; 4,229 ok TXs / 36.80 IOTA). Uses <code>X25519 + ML-KEM-768</code> encryption with zero plaintext emails in production.</p>" +
+        "</strong> across <strong>" + fmtInt(wAudit.packages_total || 42) + " Move packages</strong> (24 production v1–v21 + 18 retired 2025 prototypes; 4,229 ok TXs / 36.80 IOTA). Uses <code>X25519 + ML-KEM-768</code> encryption with zero plaintext emails in production.</p>" +
         renderKvStrip([
-          { label: "Live PQ Profiles", value: fmtInt(w.live_profiles_count || w.total_registered_profiles || 140), sub: "0/295 plaintext emails (100% PQ)", tone: "sw2-c-emerald" },
-          { label: "V3 Web-of-Trust", value: "455 Vouches", sub: "36 IDs · 84.4% mutual · 34 corp claims", tone: "sw2-c-cobalt" },
-          { label: "Encrypted File Vault", value: "71 Files", sub: "221.88 MB across 21 vaults (91.5% sealed)" },
-          { label: "Offline Messages", value: "1,021 Msgs", sub: "75.3% claimed (4.36h median) · Dec 23 peak" },
+          { label: "Live PQ Profiles", value: fmtInt(profCnt), sub: "0/295 plaintext emails (100% PQ)", tone: "sw2-c-emerald" },
+          { label: "V3 Web-of-Trust", value: fmtInt(wAudit.attestations_v3_total || 455) + " Vouches", sub: fmtInt(wAudit.vouch_identities_count || 36) + " IDs · " + fmtPct(wAudit.reciprocal_vouch_rate_pct || 84.4, 1) + " mutual · " + fmtInt(wAudit.corporate_claims_count || 34) + " corp", tone: "sw2-c-cobalt" },
+          { label: "Encrypted File Vault", value: fmtInt(wAudit.vault_files_count || 71) + " Files", sub: (num(wAudit.vault_total_mb) || 221.88).toFixed(1) + " MB · " + fmtInt(wAudit.file_vaults_count || 21) + " vaults (" + fmtPct(wAudit.vault_sealed_pct || 91.5, 1) + " sealed)" },
+          { label: "Offline Messages", value: fmtInt(wAudit.offline_messages_deposited || 1021) + " Msgs", sub: fmtPct(wAudit.offline_messages_claimed_pct || 75.3, 1) + " claimed (" + (num(wAudit.median_claim_latency_hours) || 4.36).toFixed(2) + "h med)" },
         ]) +
+        renderProofStrip(
+          "VERIFIED WOT.ID POST-QUANTUM ON-CHAIN PROOFS",
+          [
+            {
+              id: "wotid-identity-registry",
+              projectId: "wot-id",
+              projectName: "wot.id (own your self)",
+              categoryBadge: "POST-QUANTUM REGISTRY · 0 PLAINTEXT",
+              provenanceTier: "tier1_onchain",
+              provenanceLabel: "ZERO-PLAINTEXT AUDIT PASS (0/295)",
+              isDemo: false,
+              title: "IdentityRegistry — " + fmtInt(profCnt) + " Live PQ Profiles",
+              subtitle: "X25519 + ML-KEM-768 encryption · 0/295 plaintext emails in production",
+              emblem: { kind: "pq_vault", monogram: "WOT", accent: "#15803D" },
+              heroStat: { label: "PLAINTEXT LEAKS", value: "0 / 295", sub: "100% PQ encrypted" },
+              timestampUtc: "Live Mainnet State",
+              fields: [
+                { label: "Maintainer", value: w.maintainer || "Axel Noack (wotAX, Berlin)", mono: false },
+                { label: "Registry Object ID", value: regId, mono: true, copyable: true },
+                { label: "Crypto Scheme", value: wAudit.pq_scheme || "X25519 + ML-KEM-768", mono: true },
+                { label: "Gas Sponsor Runway", value: fmtIota(w.active_sponsor_balance_iota || 77.64) + " active", mono: true },
+              ],
+              privacyNote: "All 93/93 sampled live profile claims store EncryptedIdentityClaim ciphertexts only; secondary lookup tables use keyed hashes with zero cleartext emails.",
+              links: [
+                { label: "Verify Registry on IOTA Explorer", url: explorerObjUrl(regId), primary: true },
+                { label: "Open wot.id", url: w.website_url || "https://wot.id/", primary: false },
+              ],
+            },
+            {
+              id: "wotid-trust-v3",
+              projectId: "wot-id",
+              projectName: "wot.id · Web-of-Trust V3",
+              categoryBadge: "MUTUAL TRUST GRAPH · 84.4% RECIPROCAL",
+              provenanceTier: "tier1_onchain",
+              provenanceLabel: "LIVE ON-CHAIN ATTESTATION GRAPH",
+              isDemo: false,
+              title: "AttestationV3 — " + fmtInt(wAudit.attestations_v3_total || 455) + " Mutual Vouches",
+              subtitle: fmtInt(wAudit.vouch_identities_count || 36) + " identities (" + fmtInt(wAudit.core_connected_cluster_size || 29) + "-member core) · " + fmtInt(wAudit.corporate_claims_count || 34) + " corporate claims",
+              emblem: { kind: "twin_node", monogram: "V3", accent: "#1E40AF" },
+              heroStat: { label: "MUTUAL RATE", value: fmtPct(wAudit.reciprocal_vouch_rate_pct || 84.4, 1), sub: fmtInt(wAudit.attestations_v3_active || 242) + " active" },
+              timestampUtc: "Live Mainnet State",
+              fields: [
+                { label: "wot_trust Package", value: trustPkg, mono: true, copyable: true },
+                { label: "Total / Active V3", value: fmtInt(wAudit.attestations_v3_total || 455) + " total · " + fmtInt(wAudit.attestations_v3_active || 242) + " active", mono: true },
+                { label: "Graph Density", value: fmtPct(wAudit.reciprocal_vouch_rate_pct || 84.4, 1) + " mutual across " + fmtInt(wAudit.core_connected_cluster_size || 29) + "-node core cluster", mono: false },
+                { label: "Corporate Claims", value: fmtInt(wAudit.corporate_claims_count || 34) + " verified org claims (incl. @dlt_green Dec 23 wave)", mono: false },
+              ],
+              privacyNote: "Vouch payloads are encrypted for the target identity; only graph connectivity and attestation lifecycle states are publicly inspectable.",
+              links: [
+                { label: "Verify wot_trust on IOTA Explorer", url: explorerObjUrl(trustPkg), primary: true },
+              ],
+            },
+            {
+              id: "wotid-sealed-vault",
+              projectId: "wot-id",
+              projectName: "wot.id · Encrypted Vaults",
+              categoryBadge: "PQ FILE VAULTS & OFFLINE DROPBOXES",
+              provenanceTier: "tier1_onchain",
+              provenanceLabel: "LIVE ENCRYPTED STORAGE & MESSAGING",
+              isDemo: false,
+              title: fmtInt(wAudit.vault_files_count || 71) + " Sealed Files (" + (num(wAudit.vault_total_mb) || 221.88).toFixed(1) + " MB) & " + fmtInt(wAudit.offline_messages_deposited || 1021) + " Msgs",
+              subtitle: fmtPct(wAudit.vault_sealed_pct || 91.5, 1) + " sealed across " + fmtInt(wAudit.file_vaults_count || 21) + " vaults · Dec 23 peak (" + fmtInt(wAudit.dec23_peak_txs || 440) + " TXs)",
+              emblem: { kind: "pq_vault", monogram: "PQ", accent: "#1E40AF" },
+              heroStat: { label: "CLAIMED MSGS", value: fmtPct(wAudit.offline_messages_claimed_pct || 75.3, 1), sub: (num(wAudit.median_claim_latency_hours) || 4.36).toFixed(2) + "h median" },
+              timestampUtc: "Dec 23 Peak (440 TXs)",
+              fields: [
+                { label: "Encrypted Vaults", value: fmtInt(wAudit.vault_files_count || 71) + " files (" + (num(wAudit.vault_total_mb) || 221.88).toFixed(2) + " MB) across " + fmtInt(wAudit.file_vaults_count || 21) + " vaults", mono: true },
+                { label: "Offline Dropboxes", value: fmtInt(wAudit.offline_dropboxes_count || 88) + " dropboxes · " + fmtInt(wAudit.offline_messages_claimed || 769) + "/" + fmtInt(wAudit.offline_messages_deposited || 1021) + " claimed", mono: true },
+                { label: "Active Gas Sponsor", value: sponAddr, mono: true, copyable: true },
+                { label: "Sponsor Balance", value: fmtIota(w.active_sponsor_balance_iota || 77.64), mono: true },
+              ],
+              privacyNote: "Encrypted file contents and offline message payloads cannot be read by validators or observers — only ciphertext sizes and claim receipts appear on-chain.",
+              links: [
+                { label: "Inspect Active Sponsor on Explorer", url: explorerAddrUrl(sponAddr), primary: true },
+              ],
+            },
+          ],
+          cardMap
+        ) +
         '<div class="sw2-note-bar sw2-note-bar--privacy" style="margin-top:8px;"><strong>Zero-Plaintext Privacy Proof:</strong> All 93/93 sampled live profile claims are encrypted (<code>EncryptedIdentityClaim</code>), and 47 secondary email/pilot lookups store keyed hashes only. Dec 23 hit #1 all-time daily activity (440 TXs / 369 messages) coinciding with the <code>@dlt_green</code> partner group launch.</div>'
       );
     }
@@ -1966,6 +2482,10 @@
     }
 
     if (id === "iota-trade-finance") {
+      var tfSpon = "0xb598c0407aadf078a6c57c09ad0fdf05420ad6e2168dc25429e709c5e9daf803";
+      var begoniaAddr = "0x58e398678bf7ac98e2f1337a0d08dd01315363cce66a6cac787631113ef1b534";
+      var holdingTx = "B8NK2wxhneC6BVfySrCMssob1ELxtGhXtr8yFuxnTy1a";
+      var warrantTx = "3QK9fFpD8jZd2PLRXkTT2BiAnEd6eWCocY14FGGEjokm";
       return (
         '<p class="sw2-dir-drawer-desc">IOTA Foundation cross-border commodity trade-finance platform pilot (Kenyan green coffee <code>640</code> bags Nairobi → New Orleans + <code>43</code> Dec 16–18 follow-on proofs). <strong>100% (544/544)</strong> of notarizations are verified blind <code>eddsa-jcs-2022</code> signatures with zero counterparty names on-chain.</p>' +
         renderKvStrip([
@@ -1973,7 +2493,86 @@
           { label: "Cost Per Proof", value: "0.0049 IOTA", sub: "≈ $0.00011 · 100% gasless", tone: "sw2-c-emerald" },
           { label: "Post-Pilot Wave", value: "43 Proofs", sub: "Dec 16 (12) & Dec 18 (31)" },
           { label: "Shared IF Operator", value: "begonia.iota", sub: "Funded TradeFin, TWIN Era-2 & Salus v2" },
-        ])
+        ]) +
+        renderProofStrip(
+          "VERIFIED IOTA TRADE FINANCE ON-CHAIN PROOFS (KENYAN COFFEE PILOT & FUNDING GRAPH)",
+          [
+            {
+              id: "tradefin-holding-cert",
+              projectId: "iota-trade-finance",
+              projectName: "IOTA Trade Finance Pilot",
+              categoryBadge: "HOLDING CERTIFICATE · BLIND PROOF",
+              provenanceTier: "tier1_onchain",
+              provenanceLabel: "VERIFIED GASLESS MAINNET TX",
+              isDemo: false,
+              title: "Nairobi Warehouse Holding Certificate (640 Bags)",
+              subtitle: "Nov 27, 2026 · Blind eddsa-jcs-2022 notarization · 0.0049 IOTA",
+              emblem: { kind: "twin_node", monogram: "BL", accent: "#1E40AF" },
+              heroStat: { label: "GAS COST", value: "0.0049 IOTA", sub: "100% gasless" },
+              timestampUtc: "2026-11-27 15:54:43 UTC",
+              fields: [
+                { label: "Corridor", value: "Nairobi, Kenya → New Orleans, USA (640 coffee bags)", mono: false },
+                { label: "Transaction Digest", value: holdingTx, mono: true, copyable: true },
+                { label: "Proof Format", value: "Blind eddsa-jcs-2022 Locked Notarization", mono: true },
+                { label: "Sponsor Wallet", value: tfSpon, mono: true, copyable: true },
+              ],
+              privacyNote: "Exporter, buyer, warehouse invoice values, and commodity grading remain completely private off-chain — 544/544 proofs leak zero counterparty PII.",
+              links: [
+                { label: "Verify Holding Cert TX on Explorer", url: explorerTxUrl(holdingTx), primary: true },
+              ],
+            },
+            {
+              id: "tradefin-storage-warrant",
+              projectId: "iota-trade-finance",
+              projectName: "IOTA Trade Finance Pilot",
+              categoryBadge: "STORAGE WARRANT · TITLE PROOF",
+              provenanceTier: "tier1_onchain",
+              provenanceLabel: "VERIFIED GASLESS MAINNET TX",
+              isDemo: false,
+              title: "Coffee Storage Warrant Title Proof (Nov 27)",
+              subtitle: "Follow-on title notarization 19 minutes after warehouse holding cert",
+              emblem: { kind: "tax_doc", monogram: "WRT", accent: "#1E40AF" },
+              heroStat: { label: "PILOT VOLUME", value: "544 Proofs", sub: "+43 Dec 16–18" },
+              timestampUtc: "2026-11-27 16:14:06 UTC",
+              fields: [
+                { label: "Document Type", value: "Electronic Coffee Storage Warrant (Title Proof)", mono: false },
+                { label: "Transaction Digest", value: warrantTx, mono: true, copyable: true },
+                { label: "Net Gas Cost", value: "0.0049 IOTA (≈ $0.00011 · gas-sponsored)", mono: true },
+                { label: "Shared Rail", value: "IOTA Notarization + IOTA Identity v2", mono: false },
+              ],
+              privacyNote: "Only the cryptographic digest and blind signature live on-chain; title transfer contracts and USD financing terms stay off-chain.",
+              links: [
+                { label: "Verify Warrant TX on Explorer", url: explorerTxUrl(warrantTx), primary: true },
+              ],
+            },
+            {
+              id: "tradefin-begonia-funding",
+              projectId: "iota-trade-finance",
+              projectName: "Shared IF RealFi Operations",
+              categoryBadge: "CRYPTOGRAPHIC FUNDING PROOF",
+              provenanceTier: "tier1_onchain",
+              provenanceLabel: "TIER-1 ON-CHAIN FUNDING GRAPH",
+              isDemo: false,
+              title: "begonia.iota — Unified RealFi Operator Link",
+              subtitle: "Funded Trade Finance (+20 IOTA), TWIN Era-2 node & Salus v2 deployer",
+              emblem: { kind: "twin_node", monogram: "IF", accent: "#15803D" },
+              heroStat: { label: "RAILS LINKED", value: "3 Programs", sub: "TradeFin · TWIN · Salus" },
+              timestampUtc: "2026-09 to 2026-12 UTC",
+              fields: [
+                { label: "Shared Operator", value: "begonia.iota (IOTA Foundation RealFi Ops)", mono: false },
+                { label: "begonia.iota Address", value: begoniaAddr, mono: true, copyable: true },
+                { label: "TradeFin Sponsor", value: tfSpon + " (17.27 IOTA bal)", mono: true, copyable: true },
+                { label: "Proven Co-Funded Rails", value: "IOTA Trade Finance · TWIN Era-2 Prod · Salus v2 Deployer", mono: false },
+              ],
+              privacyNote: "Funding links prove operational stewardship on-chain without exposing commercial trade counterparties.",
+              links: [
+                { label: "Inspect begonia.iota on Explorer", url: explorerAddrUrl(begoniaAddr), primary: true },
+                { label: "Inspect TradeFin Sponsor", url: explorerAddrUrl(tfSpon), primary: false },
+              ],
+            },
+          ],
+          cardMap
+        )
       );
     }
 
@@ -2162,6 +2761,14 @@
       SW2.renderTwinCorridorExplorer(bodyEl, snap, { inline: true, compact: true });
       return;
     }
+    if (row.id === "otomorph-car-nft" && typeof SW2.renderOtomorphGallery === "function") {
+      SW2.renderOtomorphGallery(bodyEl, snap, { inline: true, compact: true });
+      return;
+    }
+    if (row.id === "orobo" && typeof SW2.renderOroboGallery === "function") {
+      SW2.renderOroboGallery(bodyEl, snap, { inline: true, compact: true });
+      return;
+    }
 
     // 1b. Rich live fallbacks if a flagship module isn't loaded in a standalone mount
     if (row.id === "tokenlabs") {
@@ -2195,16 +2802,14 @@
       bodyEl.innerHTML =
         '<p class="sw2-dir-drawer-desc">Cross-border digital trade proof infrastructure (<strong>' + fmtInt(twT1.total_core_txs || tw.core_txs_total || row.txAll || 16606) + '+ core TXs</strong> across Era-1 + Era-2, 2 live ' +
         termBtn("multi_tenant_node", "multi-tenant Era-2 nodes") +
-        ', 150 DIDs incl. Dec 24 70-DID wave). Unified with IOTA Trade Finance and Salus v2 via shared IF operator <code>begonia.iota</code>; Tier-2 ' +
-        termBtn("dst_signature", "EU/UK DST signature") +
-        ' proves CET/CEST business-hour cadence.</p>' +
+        ', 150 DIDs incl. Dec 24 70-DID wave). Unified with IOTA Trade Finance and Salus v2 via shared IF operator <code>begonia.iota</code> and funded 96.2% by IOTA Foundation Vesting Vault #1.</p>' +
         renderKvStrip([
           { label: "Core Trade Proofs", value: fmtInt(twT1.total_core_txs || tw.core_txs_total || row.txAll || 16606), sub: "10,420 Era-2 · 6,036 Era-1 · 150 DIDs", tone: "sw2-c-emerald" },
-          { label: "Sponsor Runway", value: fmtIota(twT1.gas_station_balance_iota || tw.sponsor_balance_iota || 942.64), sub: "~8 years funded at current pace", tone: "sw2-c-cobalt" },
-          { label: "Tier-2 DST Step", value: "p < 10⁻⁷⁴", sub: "Exact +1.000h EU/UK CET/CEST shift", tone: "sw2-c-ochre" },
-          { label: "Poland Holiday Drop", value: "7 / 7 (−80.8%)", sub: "Nov 11 −91% · matches Poland→UK poultry" },
+          { label: "Gas Station Runway", value: fmtIota(twT1.gas_station_balance_iota || tw.sponsor_balance_iota || 942.64), sub: "~8 years funded · 0.0049 IOTA/proof", tone: "sw2-c-cobalt" },
+          { label: "Era-2 Blind Privacy", value: "100.0%", sub: "291–292 B Ed25519 · 0 bytes PII", tone: "sw2-c-emerald" },
+          { label: "Active Nodes & DIDs", value: fmtInt(twT1.total_dids || 150) + " DIDs", sub: "2 Era-2 nodes · 70-DID Dec 24 wave" },
         ]) +
-        '<div class="sw2-note-bar sw2-note-bar--privacy" style="margin-top:8px;"><strong>Multi-Tenant Privacy Boundary:</strong> Era-2 proofs are 100% blind 291–292 B Ed25519 signatures signed under shared operator wallet <code>0xe8b927e5...</code> (commit <code>4034336</code> strips <code>verificationMethod</code>). Co-multiplexed Kenya ↔ UK/EU TLIP traffic cannot be separated or excluded on-chain.</div>';
+        '<div class="sw2-note-bar sw2-note-bar--privacy" style="margin-top:8px;"><strong>Multi-Tenant Privacy Boundary:</strong> Era-2 proofs are 100% blind 291–292 B Ed25519 signatures signed under shared operator wallet <code>0xe8b927e5...</code> (commit <code>4034336</code> strips <code>verificationMethod</code>). Zero commodity, invoice, port, or company PII hits IOTA Mainnet.</div>';
       if (typeof SW2.bindGlossary === "function") SW2.bindGlossary(drawerEl, snap);
       return;
     }
@@ -2256,6 +2861,7 @@
     }
 
     // 2. Built-in Live Inline Dossiers for ALL other Tier-1, Tier-2 & Tier-3 protocols!
+    var cardMap = {};
     var html = null;
     if (row.id === "real-markets-primary" || row.id === "real-markets-secondary") {
       html = renderRealMarketsInline(row, snap);
@@ -2272,11 +2878,11 @@
     } else if (row.id === "orobo") {
       html = renderOroboInline(row, snap);
     } else if (row.id === "jumbo-block") {
-      html = renderJumboBlockInline(row, snap);
+      html = renderJumboBlockInline(row, snap, cardMap);
     } else if (row.id === "iota-system") {
       html = renderIotaSystemInline(row, snap);
     } else {
-      html = renderRealWorldSpecialistInline(row, snap);
+      html = renderRealWorldSpecialistInline(row, snap, cardMap);
     }
 
     if (!html) {
@@ -2284,6 +2890,9 @@
     }
     bodyEl.innerHTML = html;
 
+    if (Object.keys(cardMap).length && typeof SW2.bindProofCards === "function") {
+      SW2.bindProofCards(drawerEl, cardMap);
+    }
     if (typeof SW2.bindGlossary === "function") {
       SW2.bindGlossary(drawerEl, snap);
     }

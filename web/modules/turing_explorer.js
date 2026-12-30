@@ -462,6 +462,152 @@
     return parts.join('');
   }
 
+  function extractFirstHexObject(str) {
+    var m = String(str || '').match(/0x[0-9a-fA-F]{64}/);
+    return m ? m[0] : null;
+  }
+
+  function turingIssuerEmblem(ocItem, isExternal) {
+    var id = String((ocItem && ocItem.id) || '').toLowerCase();
+    if (id.indexOf('fubon') >= 0) {
+      return { kind: 'insurance_cert', monogram: 'FUB', accent: '#15803D', bg: '#F0FDF4', border: '#15803D' };
+    }
+    if (id.indexOf('pet') >= 0) {
+      return { kind: 'pet_receipt', monogram: 'PET', accent: '#15803D', bg: '#F0FDF4', border: '#15803D' };
+    }
+    if (id.indexOf('hospitality') >= 0) {
+      return { kind: 'ticket', monogram: 'THG', accent: '#1E40AF', bg: '#EFF6FF', border: '#1E40AF' };
+    }
+    return {
+      kind: 'insurance_cert',
+      monogram: isExternal ? 'EXT' : 'TSP',
+      accent: isExternal ? '#15803D' : '#1E40AF',
+      bg: isExternal ? '#F0FDF4' : '#EFF6FF',
+      border: isExternal ? '#15803D' : '#1E40AF'
+    };
+  }
+
+  function buildTuringIssuerProofCard(ocItem, livePr, data) {
+    var isExternal = (ocItem.entity_role ||
+      (ocItem.id === 'fubon-insurance-taiwan' || ocItem.id === 'petlinker-taiwan'
+        ? 'external_partner'
+        : 'turing_internal_portal_or_pilot')) === 'external_partner';
+    var em = turingIssuerEmblem(ocItem, isExternal);
+    var fub30 = data.fubon30 || {};
+    var isFubon = String(ocItem.id || '').indexOf('fubon') >= 0;
+    var isPet = String(ocItem.id || '').indexOf('pet') >= 0;
+    var isHosp = String(ocItem.id || '').indexOf('hospitality') >= 0;
+
+    var hexObj = extractFirstHexObject(ocItem.schema_or_did) ||
+      (livePr && Array.isArray(livePr.dids) && livePr.dids[0] ? extractFirstHexObject(livePr.dids[0]) : null);
+    var explorerUrl = hexObj
+      ? (isHosp ? 'https://iotascan.com/mainnet/object/' + hexObj : 'https://iotascan.com/mainnet/object/' + hexObj)
+      : 'https://iotascan.com/mainnet/object/0x27a956101ffe7f51b9beec6a604bcbf567023b14e79982bf36b1b88b490e105f';
+
+    var heroStat = isFubon
+      ? {
+          label: '30D ON-CHAIN VOLUME',
+          value: fub30.tx_30d ? fmtInt(fub30.tx_30d) + ' TXs' : '88,298+ TXs',
+          sub: fub30.share_of_institutional_tx_pct ? Number(fub30.share_of_institutional_tx_pct).toFixed(1) + '% of 30D institutional volume' : '02:00 AM Taipei nightly batch'
+        }
+      : isPet
+        ? { label: 'DID STATUS', value: '1 DID Live', sub: 'Counter-signed Oct 12, 2026 · 0 TXs yet' }
+        : isHosp
+          ? { label: 'NAMED VOUCHERS', value: '22 / 1,742', sub: 'Decoded Move VcData · 0x3a21f41a' }
+          : { label: 'LIVE SCHEMAS', value: '3 Portals/QA', sub: 'TrainingCertificate/v1 · Exam · Award' };
+
+    var fields = [
+      { label: 'Verified Role', value: isExternal ? 'External Partner Organization' : 'Turing Space Internal Portal / Pilot Brand', mono: false },
+      { label: 'Jurisdiction & Sector', value: (ocItem.country || 'Global') + (ocItem.sector ? ' · ' + ocItem.sector : ''), mono: false },
+      { label: 'On-Chain Anchor / DID', value: ocItem.schema_or_did || '—', mono: true, copyable: true }
+    ];
+    if (ocItem.well_known_url) {
+      fields.push({ label: 'Two-Way .well-known URL', value: ocItem.well_known_url, mono: true, copyable: true });
+    }
+    if (isFubon && fub30.net_gas_30d_iota !== undefined) {
+      fields.push({
+        label: '30D Gasless Subsidy',
+        value: fmtIota(fub30.net_gas_30d_iota, 2) + (fub30.cost_per_notice_usd ? ' (~$' + Number(fub30.cost_per_notice_usd).toFixed(5) + '/notice)' : ''),
+        mono: true
+      });
+    }
+    if (livePr && livePr.onchain_rpc_verified) {
+      fields.push({
+        label: 'Live RPC Check (0 SU)',
+        value: 'Verified on IOTA Mainnet RPC' + (livePr.linked_dids_count ? ' · ' + livePr.linked_dids_count + ' linked DID' + (livePr.linked_dids_count > 1 ? 's' : '') : ''),
+        mono: false
+      });
+    }
+    fields.push({ label: 'Forensic Summary', value: ocItem.verified_summary || ocItem.use_case || '—', mono: false });
+
+    var links = [
+      { label: isHosp ? 'Inspect Package on IOTA Explorer' : 'Verify DID on IOTA Explorer', url: explorerUrl, primary: true }
+    ];
+    if (ocItem.well_known_url) {
+      links.push({ label: 'Verify Live .well-known Proof', url: ocItem.well_known_url, primary: false });
+    } else if (ocItem.source_url) {
+      links.push({ label: 'Open Reference Documentation', url: ocItem.source_url, primary: false });
+    }
+
+    return {
+      id: 'turing-' + (ocItem.id || 'issuer'),
+      projectId: 'turingcerts',
+      projectName: 'TuringCerts · Strictly On-Chain Proof',
+      categoryBadge: isExternal ? 'EXTERNAL PARTNER · TWO-WAY DID' : 'TURING INTERNAL · ON-CHAIN PROOF',
+      provenanceTier: 'tier1_onchain',
+      provenanceLabel: isExternal ? 'VERIFIED ON-CHAIN (.WELL-KNOWN ✓)' : 'VERIFIED ON-CHAIN (INTERNAL)',
+      isDemo: false,
+      title: ocItem.name,
+      subtitle: ocItem.use_case || 'Cryptographically verified TuringCerts identity on IOTA Mainnet',
+      emblem: { kind: em.kind, monogram: em.monogram, accent: em.accent },
+      heroStat: heroStat,
+      timestampUtc: 'Live 0-SU RPC Verified',
+      fields: fields,
+      privacyNote: 'Every v2 notarization uses salted Selective-Disclosure Credentials (SD-JWTs) with zero customer PII on-chain. Across all ' + fmtInt(data.auditedDidsCount) + ' audited DIDs, ' + fmtInt(data.sharedPoolDids || 1624) + ' shared-pool DIDs and ' + fmtInt(data.privateUuidCount) + ' private UUID wallets remain cryptographically shielded.',
+      links: links
+    };
+  }
+
+  function buildTuringSchemaProofCard(rd, data) {
+    var slug = rd.slug || rd.name || '';
+    var stLow = String(rd.on_chain_status || '').toLowerCase();
+    var isLiveProd = stLow === 'verified_live';
+    var isDidOnly = stLow === 'verified_did_anchored' || stLow === 'did_verified';
+    var isPilot = stLow === 'verified_live_pilot';
+    var schemaUrl = 'https://schema-registry.turingspace.co/schemas/' + slug;
+    var accent = (isLiveProd || isDidOnly) ? '#15803D' : (isPilot ? '#1E40AF' : '#B45309');
+
+    return {
+      id: 'turing-schema-' + slug.replace(/[^a-z0-9]+/gi, '-').toLowerCase(),
+      projectId: 'turingcerts',
+      projectName: 'Turing Space Public Schema Registry (0 SU)',
+      categoryBadge: isLiveProd ? 'LIVE PRODUCTION SCHEMA' : (isDidOnly ? 'DID ANCHORED ON-CHAIN' : (isPilot ? 'LIVE MAINNET PILOT' : 'TEMPLATE ONLY · 0 ON-CHAIN TX')),
+      provenanceTier: (isLiveProd || isDidOnly || isPilot) ? 'tier1_onchain' : 'tier2_demo',
+      provenanceLabel: isLiveProd ? 'LIVE ON-CHAIN' : (isDidOnly ? 'DID VERIFIED ON-CHAIN' : (isPilot ? 'PILOT ON-CHAIN' : 'OFF-CHAIN TEMPLATE ONLY')),
+      isDemo: !(isLiveProd || isDidOnly || isPilot),
+      title: slug,
+      subtitle: rd.sector || rd.name || 'TuringCerts Verifiable Credential Template',
+      emblem: { kind: isLiveProd ? 'insurance_cert' : (isDidOnly ? 'pet_receipt' : 'twin_node'), monogram: 'VCT', accent: accent },
+      heroStat: {
+        label: 'SCHEMA REGISTRY',
+        value: isLiveProd ? 'Live Prod' : (isDidOnly ? 'DID Live' : (isPilot ? 'Pilot Live' : '0 Mainnet TX')),
+        sub: 'Updated ' + (String(rd.updated_at_utc || '').slice(0, 10) || '—')
+      },
+      timestampUtc: String(rd.updated_at_utc || '').slice(0, 10) || 'Live Registry',
+      fields: [
+        { label: 'Schema Slug (vct)', value: slug, mono: true, copyable: true },
+        { label: 'Target Program / Sector', value: rd.sector || rd.name || '—', mono: false },
+        { label: 'Registry Last Updated', value: String(rd.updated_at_utc || '').slice(0, 10) || '—', mono: true },
+        { label: 'Forensic Verification Note', value: rd.note || '—', mono: false }
+      ],
+      privacyNote: 'Schemas in schema-registry.turingspace.co define the credential template only. Templates with 0 Mainnet TXs are tracked as early rollout signals and are never counted as active on-chain volume.',
+      links: [
+        { label: 'Open Live Schema Definition', url: schemaUrl, primary: true },
+        { label: 'Browse All 27 Public Schemas', url: 'https://schema-registry.turingspace.co/schemas', primary: false }
+      ]
+    };
+  }
+
   function renderTuringExplorer(container, snapshot) {
     if (!container) return;
     var data = extractTuringData(snapshot);
@@ -482,6 +628,8 @@
         '.sw2-tur-offchain-summary{list-style:none;cursor:pointer;padding:14px 4px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}' +
         '.sw2-tur-offchain-summary::-webkit-details-marker{display:none;}' +
         '.sw2-tur-offchain-body{border-top:1px solid #eaeaea;padding:16px 0 18px;}' +
+        '.sw2-tur-em-mini{font-family:"IBM Plex Mono",monospace;font-size:10.5px;font-weight:700;border:1px solid;padding:2px 5px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;line-height:1.2;}' +
+        '.sw2-tur-schema-btn{appearance:none;background:none;border:0;padding:0;font:inherit;color:#1e40af;cursor:pointer;text-align:left;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px;}' +
         '@media (max-width:820px){' +
           '.sw2-tur-onchain-grid{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 22px;}' +
           '.sw2-tur-comp-grid{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 22px;}' +
@@ -664,20 +812,24 @@
               ? 'Internal · Move VC ✓'
               : 'Internal · Portal ✓');
           var proofCls = isExternal ? 'sw2-badge--verified' : 'sw2-badge--confirmed';
+          var emObj = turingIssuerEmblem(ocItem, isExternal);
           var oKey = ocItem.id || (ocItem.name + '|' + oi);
           var oExp = state.expandedOnchain === oKey;
           html += '<div class="sw2-ledger-item">' +
-            '<button type="button" class="sw2-ledger-row sw2-tur-onchain-grid' + (oExp ? ' is-active' : '') + '" data-tur-onchain="' + esc(oKey) + '" aria-expanded="' + (oExp ? 'true' : 'false') + '">' +
-              '<div style="min-width:0;">' +
-                '<div style="font-size:13px;font-weight:600;color:#111111;">' + esc(ocItem.name) + '</div>' +
-                '<div class="sw2-mono sw2-c-muted" style="font-size:11px;">' + esc(isExternal ? 'External Partner' : 'Turing Space Internal') + ' · ' + esc(ocItem.country || 'Global') + '</div>' +
+            '<button type="button" class="sw2-ledger-row sw2-tur-onchain-grid' + (oExp ? ' is-active' : '') + '" data-tur-onchain="' + esc(oKey) + '" aria-haspopup="dialog">' +
+              '<div style="min-width:0;display:flex;align-items:flex-start;gap:8px;">' +
+                '<span class="sw2-tur-em-mini" style="color:' + emObj.accent + ';border-color:' + emObj.border + ';background:' + emObj.bg + ';margin-top:2px;">' + esc(emObj.monogram) + '</span>' +
+                '<div style="min-width:0;">' +
+                  '<div style="font-size:13px;font-weight:600;color:#111111;">' + esc(ocItem.name) + '</div>' +
+                  '<div class="sw2-mono sw2-c-muted" style="font-size:11px;">' + esc(isExternal ? 'External Partner' : 'Turing Space Internal') + ' · ' + esc(ocItem.country || 'Global') + '</div>' +
+                '</div>' +
               '</div>' +
               '<div><span class="sw2-badge ' + proofCls + '">' + esc(proofBadge) + '</span></div>' +
               '<div class="sw2-tur-hide-mob" style="font-size:12px;color:#334155;">' + esc(ocItem.use_case || '—') + '</div>' +
               '<div class="sw2-tur-hide-mob" style="text-align:right;">' +
-                '<span class="sw2-mono sw2-c-cobalt" style="font-size:11px;">Proof ↗</span>' +
+                '<span class="sw2-mono sw2-c-cobalt" style="font-size:11px;font-weight:600;">Card ↗</span>' +
               '</div>' +
-              '<div class="sw2-mono sw2-c-muted" style="text-align:right;font-size:12px;">' + (oExp ? '▴' : '▾') + '</div>' +
+              '<div class="sw2-mono sw2-c-muted" style="text-align:right;font-size:12px;">' + (oExp ? '▴' : '↗') + '</div>' +
             '</button>';
 
           if (oExp) {
@@ -809,7 +961,9 @@
                 ? '<span class="sw2-badge sw2-badge--confirmed">Pilot On-Chain</span>'
                 : '<span class="sw2-badge sw2-badge--watchlist">Template Only · 0 TX</span>';
           html += '<tr>' +
-            '<td class="sw2-mono" style="font-weight:600;font-size:11.5px;">' + esc(rd.slug || rd.name) + '</td>' +
+            '<td class="sw2-mono" style="font-weight:600;font-size:11.5px;">' +
+              '<button type="button" class="sw2-tur-schema-btn" data-tur-schema-card="' + esc(ri) + '" aria-haspopup="dialog">' + esc(rd.slug || rd.name) + '</button>' +
+            '</td>' +
             '<td><strong>' + esc(rd.sector || rd.name) + '</strong></td>' +
             '<td class="sw2-mono sw2-c-muted" style="font-size:11px;">' + esc(String(rd.updated_at_utc || '').slice(0, 10) || '—') + '</td>' +
             '<td>' + rBadge + '</td>' +
@@ -976,13 +1130,40 @@
         });
       }
 
-      // Bind strictly on-chain verified issuer row drawers
+      // Bind strictly on-chain verified issuer rows -> open Proof Card modal/sheet (or fallback inline drawer!)
       var oRows = container.querySelectorAll('[data-tur-onchain]');
       for (var or = 0; or < oRows.length; or++) {
         oRows[or].addEventListener('click', function () {
           var k = this.getAttribute('data-tur-onchain');
-          state.expandedOnchain = state.expandedOnchain === k ? null : k;
-          render();
+          var matched = null;
+          for (var mIdx = 0; mIdx < onchainCos.length; mIdx++) {
+            var cand = onchainCos[mIdx];
+            if ((cand.id || (cand.name + '|' + mIdx)) === k) {
+              matched = cand;
+              break;
+            }
+          }
+          if (matched && typeof NS.openProofCard === 'function') {
+            NS.openProofCard(buildTuringIssuerProofCard(matched, data.proofById[matched.id] || null, data));
+          } else {
+            state.expandedOnchain = state.expandedOnchain === k ? null : k;
+            render();
+          }
+        });
+      }
+
+      // Bind live Schema Registry rows -> open Schema Proof Card modal/sheet
+      var schBtns = container.querySelectorAll('[data-tur-schema-card]');
+      for (var sb = 0; sb < schBtns.length; sb++) {
+        schBtns[sb].addEventListener('click', function () {
+          var rIdx = parseInt(this.getAttribute('data-tur-schema-card'), 10);
+          var rdItem = isFinite(rIdx) ? data.radarList[rIdx] : null;
+          if (!rdItem) return;
+          if (typeof NS.openProofCard === 'function') {
+            NS.openProofCard(buildTuringSchemaProofCard(rdItem, data));
+          } else if (typeof window !== 'undefined') {
+            window.open('https://schema-registry.turingspace.co/schemas/' + (rdItem.slug || ''), '_blank', 'noopener,noreferrer');
+          }
         });
       }
 
